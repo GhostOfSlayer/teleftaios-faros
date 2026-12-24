@@ -307,7 +307,11 @@ func offer_nights(count: int, current: int) -> void:
 		b.text = ["Α΄", "Β΄", "Γ΄", "Δ΄"][i]
 		_style_button(b, 30)
 		b.custom_minimum_size = Vector2(88, 88)
-		b.modulate.a = 1.0 if i + 1 == current else 0.6
+		for look: String in ["normal", "hover"]:      # solid, because the tower may stand right behind
+			var f: StyleBoxFlat = b.get_theme_stylebox(look)
+			f.bg_color = Color(0.03, 0.06, 0.12, 0.94)
+			if i + 1 == current: f.border_color = GOLD
+		if i + 1 != current: b.add_theme_color_override("font_color", Color(GOLD, 0.65))
 		b.pressed.connect(func() -> void: night_chosen.emit(i + 1))
 		nights.add_child(b)
 

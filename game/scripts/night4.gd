@@ -220,7 +220,8 @@ func _shine(v: float, i: int) -> void:
 func _sail(dt: float) -> void:
 	var lead := absf(beam.x - sail)
 	var going := free_sail or state == PLAY and beam.on > 0.95 and lead < 2.6
-	speed = move_toward(speed, 0.62 if going else 0.0, dt * 0.5)
+	# far out they almost stand still, so they are there for as long as one looks at them
+	speed = move_toward(speed, 0.62 * clampf((sail + 48.0) / 6.0, 0.015, 1.0) if going else 0.0, dt * 0.5)
 	sail -= speed * dt
 	_place_boats()
 	if state == PLAY:

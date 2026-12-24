@@ -17,6 +17,7 @@ func _ready() -> void:
 			Save.start()
 			Save.unlocked = maxi(Save.unlocked, int(h[1]))
 			Save.night = int(h[1])
+			Save.store()
 	Save.start()
 	Save.rewind(Save.night)
 	RenderingServer.global_shader_parameter_set("beam_on", 0.0)
