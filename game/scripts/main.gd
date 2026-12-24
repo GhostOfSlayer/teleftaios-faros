@@ -50,6 +50,7 @@ var locked_times := 0
 var stuck := 0.0
 var sea_time := 0.0
 var answered := false
+var sea_look := 0.0            # seconds left of the camera looking out to sea
 var said_rotten := false
 var dawn := 0.0
 var cut := 0.0
@@ -180,7 +181,7 @@ func _build_world() -> void:
 	add_child(motes)
 
 	lamp_halo = _halo(parts.lamp.position, 5.0, Vector3(1.0, 0.72, 0.38))
-	answer_halo = _halo(Vector3(34, 0.6, -62), 7.0, Vector3(1.0, 0.75, 0.42))
+	answer_halo = _halo(Vector3(20, 0.6, -62), 7.0, Vector3(1.0, 0.75, 0.42))
 
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -571,10 +572,12 @@ func _hints(dt: float) -> void:
 	sea_time = sea_time + dt if beam.x > 13.6 else 0.0
 	if sea_time > 2.2 and not answered:
 		answered = true
+		sea_look = 7.5
 		play("answer")
 		ui.say("sea", 7.0)
 		var m: ShaderMaterial = answer_halo.material_override
 		var tw := create_tween()
+		tw.tween_interval(1.6)
 		for i in 3:
 			tw.tween_method(func(v: float) -> void: m.set_shader_parameter("power", v), 0.0, 1.5, 0.5)
 			tw.tween_method(func(v: float) -> void: m.set_shader_parameter("power", v), 1.5, 0.0, 1.1)
@@ -612,6 +615,10 @@ func _camera(dt: float, snap: bool) -> void:
 			elif at_rope != "":
 				f = Vector3(clampf(lerpf(2.6, beam.x, 0.55), 0.6, 9.5), 2.4, -1)
 				dist = lerpf(14.5, 20.0, tall)
+	sea_look -= dt
+	if sea_look > 0.0:
+		f = Vector3(11.0, 3.4, -1.0)
+		dist = lerpf(15.0, 19.0, tall)
 	f.x = clampf(f.x, -6.0, 11.0)
 	var r := 1.0 if snap else 1.0 - exp(-1.9 * dt)
 	cam_focus = cam_focus.lerp(f, r)
