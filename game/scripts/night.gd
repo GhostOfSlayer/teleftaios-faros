@@ -5,6 +5,7 @@ extends Node3D
 
 enum { TITLE, FIRST_DARK, KINDLING, PLAY, READING, ENDING, OVER, ASKING }
 
+const MARK_GAP := 124.0                   # two marks closer than this could take each other's tap
 const ACTORS := "res://models/n1/"        # the keeper, the cat and the rope wheel belong to every night
 
 var number := 1
@@ -412,19 +413,42 @@ func read(key: String, on_slate := false, then := Callable()) -> void:
 func _spot_at(p: Vector2) -> String:
 	var best := ""
 	var bd := 62.0
-	for s: String in spots:
-		if spot_on(s) and not cam.is_position_behind(spots[s].mark):
-			var d := _mark_at(s).distance_to(p)
-			if d < bd:
-				bd = d
-				best = s
+	var at := _marks_at()
+	for s: String in at:
+		var d: float = at[s].distance_to(p)
+		if d < bd:
+			bd = d
+			best = s
 	return best
 
-func _mark_at(s: String) -> Vector2:
-	var p := cam.unproject_position(spots[s].mark)
-	if spots[s].has("edge"):
-		var size := get_viewport().get_visible_rect().size
-		p = p.clamp(Vector2(44, 140), size - Vector2(44, 150))
+## Where each usable spot shows on the screen. Those that wait at the side of it
+## never cover another one: of two in the same place, the farther stands above.
+func _marks_at() -> Dictionary:
+	var out := {}
+	var size := get_viewport().get_visible_rect().size
+	var low := Vector2(44, 140)
+	var high := size - Vector2(44, 150)
+	var waiting: Array[Array] = []           # [how far outside, name, place]
+	for s: String in spots:
+		if not spot_on(s) or cam.is_position_behind(spots[s].mark):
+			continue
+		var p := cam.unproject_position(spots[s].mark)
+		var q := p.clamp(low, high)
+		if spots[s].has("edge") and q != p: waiting.append([p.distance_to(q), s, q])
+		else: out[s] = p
+	waiting.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for h in waiting:
+		var q := _free_place(h[2], out.values(), -1.0)
+		out[h[1]] = q if q.y >= low.y else _free_place(h[2], out.values(), 1.0)
+	return out
+
+func _free_place(p: Vector2, taken: Array, way: float) -> Vector2:
+	for k in taken.size() + 1:            # each step passes one of them for good
+		var before := p
+		for o: Vector2 in taken:
+			if p.distance_to(o) < MARK_GAP - 0.1:
+				p.y = o.y + way * sqrt(MARK_GAP * MARK_GAP - (p.x - o.x) * (p.x - o.x))
+		if p == before: break
 	return p
 
 func _pick(p: Vector2) -> Variant:
@@ -638,10 +662,11 @@ func _camera(dt: float, snap: bool) -> void:
 
 func _marks(dt: float) -> void:
 	ui.marks.clear()
-	for s: String in spots:
-		if spot_on(s) and goal != s and ui.letter.modulate.a < 0.3 and not cam.is_position_behind(spots[s].mark):
+	var at := _marks_at()
+	for s: String in at:
+		if goal != s and ui.letter.modulate.a < 0.3:
 			var near := clampf(1.6 - keeper.at.distance_to(spots[s].stand) / 5.0, 0.35, 1.0)
-			ui.marks.append({at = _mark_at(s), a = near * spots[s].get("faint", 1.0)})
+			ui.marks.append({at = at[s], a = near * spots[s].get("faint", 1.0)})
 	ui.dial = move_toward(ui.dial, 1.0 if at_rope != "" else 0.0, dt * 3.5)
 	ui.hand = move_toward(ui.hand, 1.0 if at_rope != "" and not ever_dragged else 0.0, dt * 2.0)
 	ui.dial_x = beam.x
@@ -670,10 +695,9 @@ func _report(dt: float) -> void:
 	test_clock = 0.1
 	var size := get_viewport().get_visible_rect().size
 	var pts := {}
-	for s: String in spots:
-		if spot_on(s):
-			var p := _mark_at(s)
-			pts[s] = [p.x / size.x, p.y / size.y]
+	var at := _marks_at()
+	for s: String in at:
+		pts[s] = [at[s].x / size.x, at[s].y / size.y]
 	var ground := {}
 	var points := test_points()
 	for g: String in points:

@@ -97,8 +97,16 @@ func tap(s: String) -> void:              # a spot must be on and in sight, as f
 	if not await until(func() -> bool: return night.spot_on(s), "spot " + s): return
 	await wait(0.6)
 	var size := root.get_visible_rect().size
-	var p := night._mark_at(s)
-	if not Rect2(Vector2.ZERO, size).grow(-10).has_point(p) or night.cam.is_position_behind(night.spots[s].mark):
+	var at := night._marks_at()
+	for a: String in at:
+		for b: String in at:              # half a finger to the wrong side must not open the other one
+			if a < b and a != "cat" and b != "cat" and at[a].distance_to(at[b]) < Night.MARK_GAP - 1.0 and (night.spots[a].has("edge") or night.spots[b].has("edge")):
+				print("  too close in ", path, ": ", a, " and ", b, " ", roundi(at[a].distance_to(at[b])))
+	if not at.has(s):
+		failed = true
+		return
+	var p: Vector2 = at[s]
+	if not Rect2(Vector2.ZERO, size).grow(-10).has_point(p):
 		print("  out of sight in ", path, ": ", s, " ", p)
 	elif night._spot_at(p) != s:
 		print("  covered in ", path, ": ", s, " by ", night._spot_at(p))
