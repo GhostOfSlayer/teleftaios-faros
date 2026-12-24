@@ -1,50 +1,38 @@
 class_name Beam
 extends RefCounted
-## The light: where it falls and what that makes possible. All puzzle rules live here.
+## The light: an ellipse on the ground. Inside it is the past, outside it is now.
 
-const R := Vector2(3.6, 4.5)
-const Z := -1.0
-const MIN_X := -4.5
-const MAX_X := 15.0
-const START_X := 2.8
-
-const STAIRS: Array[Vector2] = [Vector2(0, -0.68), Vector2(0, 0.68), Vector2(2.6, -0.68), Vector2(2.6, 0.68)]
-const DOOR: Array[Vector2] = [Vector2(5.0, -1.24), Vector2(5.45, -1.24), Vector2(5.9, -1.24)]
-const LETTER := Vector2(8.25, -2.4)
-const CHAIR := Vector2(9.25, -2.55)
-const JAR := Vector2(7.45, -3.94)
-
-var x := START_X
+var r := Vector2(3.6, 4.5)
+var x := 0.0
+var min_x := -4.5
+var max_x := 15.0
 var on := 0.0            # 0 dark, 1 fully lit
-var unbolted := false    # opened from the inside, holds while the light stays on the door
+var aim := 0.0           # last night: shows where the light would fall before it burns
+var track := Callable()  # how far back the light falls at each x; straight if unset
 
+
+func centre() -> Vector2:
+	return Vector2(x, track.call(x) if track.is_valid() else -1.0)
 
 func dist(p: Vector2) -> float:
 	if on < 0.02:
 		return INF
-	return ((p - Vector2(x, Z)) / (R * on)).length()
+	return ((p - centre()) / (r * on)).length()
 
 func lit(p: Vector2, margin := 0.98) -> bool:
 	return dist(p) < margin
 
-func stairs_whole() -> bool:
-	return STAIRS.all(func(p: Vector2) -> bool: return lit(p, 0.99))
+func all_lit(points: Array[Vector2], margin := 0.99) -> bool:
+	return points.all(func(p: Vector2) -> bool: return dist(p) < margin)
 
-func door_gone() -> bool:
-	return DOOR.all(func(p: Vector2) -> bool: return dist(p) > 1.02)
-
-func door_whole() -> bool:
-	return DOOR.all(func(p: Vector2) -> bool: return lit(p, 1.0))
-
-func door_open() -> bool:
-	return unbolted or door_gone()
+func all_dark(points: Array[Vector2], margin := 1.02) -> bool:
+	return points.all(func(p: Vector2) -> bool: return dist(p) > margin)
 
 func move_to(nx: float) -> void:
-	x = clampf(nx, MIN_X, MAX_X)
-	if door_gone():
-		unbolted = false
+	x = clampf(nx, min_x, max_x)
 
 func apply() -> void:
-	RenderingServer.global_shader_parameter_set("beam_c", Vector2(x, Z))
-	RenderingServer.global_shader_parameter_set("beam_r", R)
+	RenderingServer.global_shader_parameter_set("beam_c", centre())
+	RenderingServer.global_shader_parameter_set("beam_r", r)
 	RenderingServer.global_shader_parameter_set("beam_on", on)
+	RenderingServer.global_shader_parameter_set("beam_aim", aim)

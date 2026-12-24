@@ -7,6 +7,7 @@ signal stepped(stone: bool)
 
 const SPEED := 2.3
 
+var nav: Nav
 var body: MeshInstance3D
 var lantern: MeshInstance3D
 var boots: Array[MeshInstance3D] = []
@@ -17,12 +18,13 @@ var gait := 0.0
 var pace := 0.0
 var last_step := 0
 var sitting := false
+var riding := false           # on something that moves with the water
 
 
 func place(p: Vector2, facing: float) -> void:
 	at = p
 	rotation.y = facing
-	position = Vector3(p.x, Nav.height(p), p.y)
+	position = Vector3(p.x, nav.height(p), p.y)
 
 func walk(p: PackedVector2Array) -> void:
 	sitting = false
@@ -54,7 +56,7 @@ func _process(dt: float) -> void:
 		gait += dt * 8.2
 	pace = move_toward(pace, 1.0 if walking() else 0.0, dt * 5.0)
 	if not sitting:
-		position = Vector3(at.x, lerpf(position.y, Nav.height(at), 1.0 - exp(-16.0 * dt)), at.y)
+		position = Vector3(at.x, nav.height(at) if riding else lerpf(position.y, nav.height(at), 1.0 - exp(-16.0 * dt)), at.y)
 	var t := Time.get_ticks_msec() / 1000.0
 	var s := sin(gait)
 	body.position.y = absf(s) * 0.035 * pace + 0.006 * sin(t * 1.7)
@@ -69,6 +71,6 @@ func _process(dt: float) -> void:
 	var n := floori(gait / PI)
 	if n != last_step and walking():
 		last_step = n
-		stepped.emit(Nav.on_terrace(at) or Nav.on_stairs(at))
+		stepped.emit(nav.stone(at))
 	if done:
 		arrived.emit()

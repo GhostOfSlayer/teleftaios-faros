@@ -1,12 +1,13 @@
-"""Synthesises every sound of the game. Run: python tools/make_audio.py game/audio  (needs numpy and ffmpeg)"""
+"""Synthesises every sound of the game. Run: python tools/make_audio.py game/audio [NAME...]  (needs numpy and ffmpeg; with names it writes only those)"""
 import numpy as np, subprocess, sys, os
-OUT, SR = sys.argv[1], 44100
+OUT, SR, ONLY = sys.argv[1], 44100, sys.argv[2:]
 rng = np.random.default_rng(5)
 N = {n: i for i, n in enumerate("C C# D D# E F F# G G# A A# B".split())}
 hz = lambda s: 440 * 2 ** ((N[s[:-1]] + 12 * (int(s[-1]) - 4) - 9) / 12)
 BEAT = 60 / 80; BARS = 16; LEN = int(BARS * 3 * BEAT * SR)
 
 def save(name, x, peak, br="96k"):
+    if ONLY and name not in ONLY: return
     x = np.atleast_2d(x); x = x / (np.abs(x).max() + 1e-9) * peak
     raw = (x.T * 32767).astype("<i2").tobytes()
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(x.shape[0]), "-i", "-", "-c:a", "libvorbis", "-b:a", br, f"{OUT}/{name}.ogg"], input=raw, check=True)
@@ -99,3 +100,71 @@ n = int(2.4 * SR); t = np.arange(n) / SR; x = noise(2.4, bp(160, 130)) * (.5 + .
 x = np.zeros(int(4.5 * SR))
 for k, nn in enumerate(("E5", "A5", "B5")): p = pluck(hz(nn), 3, .3, .5); i = int(k * .28 * SR); x[i:i + len(p)] += p
 save("answer", verb(x, 3, .9), .4)
+
+# ---------------------------------------------------------------- one more instrument for every place that is given light
+def melody():                                 # start and length in seconds of every note of the lullaby
+    t = 0
+    for n, d in MEL:
+        if n: yield t * BEAT, d * BEAT, hz(n)
+        t += d
+
+# the coffee house: a bouzouki that trembles on the long notes and answers with low strings
+x = np.zeros(LEN)
+for t, d, f in melody():
+    k = max(1, int(d / .094)) if d > 1 else 1
+    for i in range(k): add(x, t + i * d / k + rng.uniform(0, .006), pluck(f, .9, .95, (.62 if i == 0 else .26 + .12 * np.sin(np.pi * i / k)))); add(x, t + i * d / k + .004, pluck(f * 2.004, .7, .8, .20 if i == 0 else .09))
+for b, c in enumerate(CH):
+    c = c.split(); add(x, b * 3 * BEAT, pluck(hz(c[0]), 1.6, .5, .7))
+    for q in (1, 2):
+        for i, n in enumerate(c[1:]): add(x, (b * 3 + q) * BEAT + .012 * i, pluck(hz(n), .7, .7, .3))
+save("cafe", verb(x, 1.3, .3), .5, "104k")
+
+# the school: a music box, a little late, like someone learning the tune
+def bell_tone(f, d, k=5.0): n = int(d * SR); t = np.arange(n) / SR; return (np.sin(TAU * f * t) * np.exp(-t * k * .5) + .45 * np.sin(TAU * f * 3.01 * t) * np.exp(-t * k * 1.6) + .18 * np.sin(TAU * f * 6.3 * t) * np.exp(-t * k * 4)) * np.minimum(1, t / .002)
+x = np.zeros(LEN)
+for t, d, f in melody(): add(x, t + rng.uniform(.01, .05), bell_tone(f * 2, 2.2, 3.2) * .6)
+for b, c in enumerate(CH):
+    c = c.split()
+    for q, i in ((0, 1), (1, 2), (2, 3)): add(x, (b * 3 + q) * BEAT + .02, bell_tone(hz(c[i]) * 2, 1.4, 5) * .2)
+save("school", verb(x, 1.8, .45), .42, "96k")
+
+# the orchard: a shepherd's flute with breath in it, slow turns between the notes
+f = np.zeros(LEN); a = np.zeros(LEN); last = hz("E5")
+for t, d, g in melody():
+    i, j = int(t * SR), int((t + d) * SR); g *= 2 if g < 500 else 1; m = int(.05 * SR); f[i:] = g; f[i:i + m] = np.linspace(last, g, m); last = g
+    if d > 1.4: q = int(.09 * SR); w = i + int(.02 * SR); f[w:w + q] = g * 1.122
+    e = np.ones(j - i); r = int(.07 * SR); e[:r] = np.linspace(.3, 1, r); q = min(int(.3 * SR), (j - i) // 2); e[-q:] *= np.linspace(1, .15, q); a[i:j] = e
+a = shape(a, lambda q: np.exp(-(q / 11) ** 2)); vib = np.sin(TAU * 4.7 * np.arange(LEN) / SR)
+ph = np.cumsum(f * (1 + .005 * vib)) / SR * TAU
+v = np.sin(ph) + .22 * np.sin(2 * ph) + .09 * np.sin(3 * ph) + .45 * shape(rng.standard_normal(LEN), lambda q: np.exp(-((q - 1500) / 1100) ** 2))
+save("orchard", verb(v * a * (1 + .12 * vib), 2.2, .5), .4, "96k")
+
+# the chapel: a few low voices holding the harmony, and a far bell
+x = np.zeros(LEN)
+for b, c in enumerate(CH):
+    n_ = int(3 * BEAT * 1.35 * SR); t = np.arange(n_) / SR; e = np.sin(np.pi * np.arange(n_) / n_) ** .8
+    for i, n in enumerate(c.split()):
+        for k in range(3):
+            g = hz(n) * (1 + .003 * (k - 1)); p = np.cumsum(g * (1 + .004 * np.sin(TAU * (4.6 + .3 * k) * t + k * 2 + i))) / SR * TAU
+            add(x, b * 3 * BEAT, e * (.5 if i else .8) * (np.sin(p) + .5 * np.sin(2 * p) + .30 * np.sin(3 * p) + .16 * np.sin(4 * p) + .05 * np.sin(5 * p)) / 3)
+for b in (0, 8): add(x, b * 3 * BEAT, 1.1 * bell_tone(hz("A3"), 6, 1.2))
+save("chapel", verb(x, 3.6, .9), .42, "96k")
+
+# the boat: a small accordion, two reeds a hair apart
+x = np.zeros(LEN)
+def reed(f, d, amp):
+    n = int((d + .12) * SR); t = np.arange(n) / SR; e = np.minimum(1, t / .07) * np.minimum(1, (d + .12 - t) / .14)
+    return amp * e * sum(sum(np.sin(TAU * f * q * k * t + k) / k ** 1.35 for k in range(1, 9) if f * k < 7000) for q in (1, 1.0045)) * (1 + .06 * np.sin(TAU * 3.1 * t))
+for t, d, f in melody(): add(x, t, reed(f, d, .5))
+for b, c in enumerate(CH):
+    c = c.split(); add(x, b * 3 * BEAT, reed(hz(c[0]), BEAT * .8, .42))
+    for q in (1, 2):
+        for n in c[1:]: add(x, (b * 3 + q) * BEAT, reed(hz(n), BEAT * .42, .13))
+save("boat", verb(shape(x, lambda q: 1 / (1 + (q / 2600) ** 2)), 1.6, .35), .42, "96k")
+
+x = np.zeros(int(1.5 * SR))
+for t0, d, c in ((0, .16, 3100), (.22, .10, 3500), (.37, .20, 2900), (.66, .12, 3400), (.86, .22, 3000)): q = noise(d, bp(c, 900)); q *= np.sin(np.pi * np.arange(len(q)) / len(q)) ** .6; i = int(t0 * SR); x[i:i + len(q)] += q
+save("chalk", x, .2, "64k")
+n = int(1.9 * SR); t = np.arange(n) / SR; x = noise(1.9, bp(240, 200)) * (.6 + .4 * np.sin(TAU * 9 * t)) + .25 * np.sin(TAU * (900 + 120 * np.sin(TAU * 2.2 * t)) * t) * np.maximum(0, np.sin(TAU * 2.2 * t)) ** 6; save("roll", x * np.sin(np.pi * t / 1.9) ** .5, .35, "64k")
+n = int(2.6 * SR); t = np.arange(n) / SR; x = noise(2.6, bp(1100, 700)) * (.5 + .5 * np.sin(TAU * 13 * t + 3 * np.sin(TAU * 1.7 * t))) + .5 * np.sin(np.cumsum(420 + 160 * t + 90 * np.sin(TAU * 11 * t)) / SR * TAU) * (np.sin(TAU * 11 * t) > .5); save("pour", x * np.minimum(1, t / .3) * np.minimum(1, (2.6 - t) / .5), .22, "64k")
+save("bell", verb(np.concatenate([bell_tone(hz("E5"), 3.5, 1.6), np.zeros(SR)]), 2.6, .6), .4, "80k")

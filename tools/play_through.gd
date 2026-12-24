@@ -1,0 +1,335 @@
+extends SceneTree
+## Plays every way through every night without a screen, by the same taps on marks and ropes a player has.
+## Run: godot --headless --path game --script ../tools/play_through.gd [-- PATH...]
+## With a screen (xvfb-run and --rendering-driver opengl3) and "shots=DIR" it also takes pictures.
+
+const PATHS: Array[String] = ["1", "2:orchard+cafe", "2:cafe+school", "2:school+orchard", "2:orchard+school", "2:cafe+orchard", "2:school+cafe", "3:chapel", "3:boat", "4:home", "4:harbour", "4:sea"]
+
+var night: Night
+var land: Nav
+var shots := ""
+var path := ""
+var shot_n := 0
+var failed := false
+var fails := 0
+
+func _init() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	var wanted: Array[String] = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("shots="): shots = a.substr(6)
+		elif a.begins_with("size="): root.size = Vector2i(int(a.substr(5).get_slice("x", 0)), int(a.get_slice("x", 1)))
+		elif a == "en": Texts.lang = "en"
+		else: wanted.append(a)
+	Save.keep = false
+	Save.loaded = true
+	for p in PATHS if wanted.is_empty() else wanted:
+		await _play(p)
+	print("FAILED %d" % fails if fails else "every way reaches the dawn")
+	quit(1 if fails else 0)
+
+func _play(p: String) -> void:
+	path = p
+	failed = false
+	shot_n = 0
+	Engine.time_scale = 4.0 if shots != "" else 12.0
+	var n := int(p[0])
+	var way := p.substr(2)
+	Save.night = n
+	Save.lit.clear()
+	Save.rewind(n)
+	for k: String in ["beam_on", "beam_aim", "dawn"]:
+		RenderingServer.global_shader_parameter_set(k, 0.0)
+	night = load("res://scripts/night%d.gd" % n).new()
+	root.add_child(night)
+	night.quality = 9                     # do not lower the picture for a slow computer
+	await wait(0.5)
+	land = night.nav
+	await wait(2.5)
+	await shot("title")
+	night._begin()
+	match n:
+		1: await _first()
+		2: await _village(way)
+		3: await _cove(way)
+		4: await _last(way)
+	if not failed:
+		if await until(func() -> bool: return night.dawn > 0.75, "dawn", 120): await shot("dawn")
+		if await until(func() -> bool: return night.state == Night.OVER, "the end card", 60):
+			await wait(2.5)
+			await shot("end")
+			print("ok  ", p, "   ", night.ui.end2.text.replace("\n", " / "))
+	if failed: fails += 1
+	night.queue_free()
+	await wait(0.2)
+
+# ---- a player's hands
+
+func wait(secs: float) -> void:
+	await create_timer(secs).timeout
+
+func until(f: Callable, what: String, secs := 40.0) -> bool:
+	var t := 0.0
+	while not failed and not f.call():
+		await process_frame
+		t += root.get_process_delta_time()
+		if t > secs:
+			failed = true
+			print("STUCK ", path, ": ", what, "  state ", night.state, " at ", night.keeper.at, " light ", night.beam.x, " said ", night.ui.thought_key)
+			await shot("STUCK")
+	return not failed
+
+func shot(what: String) -> void:
+	if shots == "":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_jpg("%s/%s-%02d-%s.jpg" % [shots, path.replace(":", "-").replace("+", "-"), shot_n, what], 0.85)
+	shot_n += 1
+
+func still() -> void:
+	await process_frame
+	await until(func() -> bool: return not night.keeper.walking() and night.goal == "" and night.state != Night.KINDLING, "stop walking")
+	await wait(0.4)
+
+func tap(s: String) -> void:              # a spot must be on and in sight, as for a finger
+	if not await until(func() -> bool: return night.spot_on(s), "spot " + s): return
+	await wait(0.6)
+	var size := root.get_visible_rect().size
+	var p := night._mark_at(s)
+	if not Rect2(Vector2.ZERO, size).grow(-10).has_point(p) or night.cam.is_position_behind(night.spots[s].mark):
+		print("  out of sight in ", path, ": ", s, " ", p)
+	elif night._spot_at(p) != s:
+		print("  covered in ", path, ": ", s, " by ", night._spot_at(p))
+	night.go_spot(s)
+	await still()
+
+func go(p: Vector2) -> void:
+	night.go_to(p)
+	await still()
+
+func turn(x: float) -> void:
+	night._turn(x)
+	await until(func() -> bool: return absf(night.beam.x - x) < 0.02, "light to %.1f" % x)
+	await wait(0.8)
+
+func light(rope: String) -> void:
+	await tap(rope)
+	if not await until(func() -> bool: return night.state == Night.ASKING, "question at " + rope): return
+	await wait(0.6)
+	await shot("ask")
+	night._answer(true)
+	await until(func() -> bool: return night.state == Night.PLAY and night.beam.on > 0.99, "light at " + rope)
+	await wait(1.0)
+	await shot("lit")
+
+func letter(what: String) -> void:
+	if not await until(func() -> bool: return night.state == Night.READING and night.ui.letter.modulate.a > 0.95, "letter " + what): return
+	await shot(what)
+	night._tap(Vector2(100, 100))
+	await wait(0.2)
+
+func said(key: String) -> void:
+	if night.ui.thought_key != key:
+		print("  expected to hear ", key, " but heard ", night.ui.thought_key, " in ", path)
+
+func at(what: String, f: Callable) -> void:
+	if not f.call(): await until(func() -> bool: return false, "should be " + what, 0.1)
+
+# ---- the ways
+
+func _first() -> void:
+	await tap("tower")
+	await until(func() -> bool: return night.state == Night.PLAY, "lit")
+	await shot("alive")
+	await tap("rope_a")
+	await turn(0.4)
+	await go(Vector2(6.2, -2.2))
+	await at("inside", func() -> bool: return night.land.in_room(night.keeper.at))
+	await tap("letter")
+	await tap("rope_b")
+	await turn(7.6)
+	await tap("letter")
+	await letter("letter")
+	await tap("chair")
+
+func _village(way: String) -> void:
+	await wait(3.0)
+	await shot("village")
+	var a := way.get_slice("+", 0)
+	var b := way.get_slice("+", 1)
+	await call("_" + a)
+	await call("_" + b)
+	for p: String in ["orchard", "cafe", "school"]:
+		if p != a and p != b:
+			await tap("rope_" + p)
+			said("no_more")
+			await shot("no-more")
+	await tap("rope_" + a)                 # the first place can be lit again
+	await at("lit again", func() -> bool: return night.active == a and night.state == Night.PLAY)
+	await tap("bench")
+	await wait(3.0)
+	await shot("bench")
+
+func _orchard() -> void:
+	await light("rope_orchard")
+	await turn(-9.4)
+	await tap("cutting")
+	await turn_away_check()
+	await tap("bed_b")
+	await shot("planted")
+	await tap("rope_orchard")
+	await turn(-13.4)
+	await wait(1.0)
+	await shot("grown")
+	await go(Vector2(-4.6, -0.4))
+	await at("on the terrace", func() -> bool: return night.land.on_terrace(night.keeper.at))
+	await wait(1.5)
+	await shot("terrace")
+	await tap("rope_terrace")
+	await turn(-1.2)
+	await tap("tin")
+	await letter("markos")
+	await go(Vector2(-7.8, 0.6))
+	await at("down again", func() -> bool: return not night.land.on_terrace(night.keeper.at))
+
+func turn_away_check() -> void:            # a cutting withers outside the light
+	await go(Vector2(-14.0, 0.2))
+	await wait(3.0)
+	said("withered")
+	await at("empty handed", func() -> bool: return night.carrying == "")
+	await tap("cutting")
+
+func _cafe() -> void:
+	await light("rope_cafe")
+	await tap("cafe_door")
+	said("cafe_locked")
+	for k in 2:
+		await tap("slate")
+		await letter("slate")
+		await letter("slate-mine")
+		await tap("rope_cafe")
+		await turn(-1.5)
+		if k == 0: await shot("half")
+		await turn(3.1)
+		said("answered")
+	await tap("pot")
+	await shot("key")
+	await tap("cafe_door")
+	await go(Vector2(3.4, -3.4))
+	await at("in the coffee house", func() -> bool: return night.land.in_cafe(night.keeper.at))
+	await wait(2.0)
+	await shot("inside")
+	await tap("list")
+	await letter("stratis")
+	await tap("coffee")
+	await go(Vector2(3.05, 0.9))
+	await at("outside", func() -> bool: return not night.land.in_cafe(night.keeper.at))
+
+func _school() -> void:
+	await light("rope_school")
+	await turn(13.8)
+	for i in 3: await tap("cart")
+	said("cart_there")
+	await shot("cart")
+	await tap("rope_school")
+	await turn(10.8)
+	await shot("dark")
+	await go(Vector2(16.7, -2.15))
+	await at("in the school", func() -> bool: return night.land.in_school(night.keeper.at))
+	await wait(1.5)
+	await shot("inside")
+	await tap("rope_class")
+	await turn(17.2)
+	await shot("class")
+	await tap("board")
+	await letter("anthi")
+	await tap("rope_class")
+	await turn(11.0)
+	await go(Vector2(14.0, 1.6))
+	await at("outside", func() -> bool: return not night.land.in_school(night.keeper.at))
+
+func _cove(way: String) -> void:
+	await wait(3.0)
+	await shot("cove")
+	if way == "chapel":
+		await light("chapel")
+		await turn(8.6)
+		await shot("low")
+		await go(Vector2(8.6, 0.6))
+		await shot("bed")
+		await go(Vector2(10.6, -1.6))
+		await at("on the middle rock", func() -> bool: return night.on_rock(night.keeper.at) == "middle")
+		await go(Vector2(18.0, -0.6))
+		said("log_down")
+		await tap("middle")
+		await turn(21.3)
+		await wait(1.5)
+		await shot("log")
+		await go(Vector2(18.0, -0.4))
+		await at("on the chapel rock", func() -> bool: return night.on_rock(night.keeper.at) == "chapel_top")
+		await shot("chapel")
+		await tap("chapel_top")
+		await go(Vector2(20.6, -2.9))
+		await wait(1.5)
+		await shot("inside")
+		await tap("votive")
+		await tap("note")
+		await letter("note")
+		await tap("bench")
+	else:
+		await light("boat")
+		await turn(-8.6)
+		await shot("low")
+		await go(Vector2(-11.2, -1.1))
+		await at("on the raft", func() -> bool: return night.land.on_raft(night.keeper.at))
+		await shot("raft")
+		await tap("raft")
+		await turn(-15.8)
+		await wait(2.5)
+		await shot("raft-up")
+		await go(Vector2(-13.4, -1.2))
+		await at("on the rock", func() -> bool: return night.on_rock(night.keeper.at) == "ledge")
+		await tap("letter")
+		await letter("letter")
+		await tap("deck")
+	await wait(3.0)
+	await shot("sit")
+
+func _last(way: String) -> void:
+	await tap("tower")
+	await tap("rope_a")
+	await wait(1.6)
+	await shot("ring")
+	await turn({home = 5.0, harbour = -18.0, sea = 24.0}[way])
+	await wait(1.5)
+	await shot("aim")
+	said("l_" + way)
+	night._choose()
+	await until(func() -> bool: return night.state != Night.KINDLING, "lit")
+	await shot("lit")
+	match way:
+		"home":
+			await go(Vector2(6.2, -2.2))
+			await at("inside", func() -> bool: return night.land.in_room(night.keeper.at))
+			await tap("chair")
+			await wait(3.0)
+			await shot("sit")
+		"harbour":
+			var k := 0
+			while night.state == Night.PLAY and not failed and k < 80:
+				night._turn(maxf(-34.0, night.sail - 1.2))
+				await wait(1.0)
+				if k % 6 == 0: await shot("sail")
+				k += 1
+			await wait(4.0)
+			await shot("past")
+		"sea":
+			await until(func() -> bool: return night.ui.thought_key == "s_wait", "silence")
+			await shot("silence")
+			await until(func() -> bool: return night.ui.thought_key == "s_one", "one light")
+			await shot("one")
+			await until(func() -> bool: return night.ui.thought_key == "s_eleven", "eleven lights", 90)
+			await wait(1.0)
+			await shot("eleven")

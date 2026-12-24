@@ -1,99 +1,87 @@
 class_name Nav
 extends RefCounted
-## Walkable grid of the island. Rebuilt whenever the light changes what exists.
+## Walkable grid of one night's land. Each land says what is free, how high it is, and
+## which cells are gates: places that open and close with the light.
 
 const CELL := 0.2
-const X0 := -9.0
-const Z0 := -5.0
-const W := 112
-const H := 48
-const TERRACE := Rect2(2.6, -4.9, 10.2, 6.1)
-const HOUSE := Rect2(4.6, -4.3, 5.4, 3.1)
-const ROOM := Rect2(4.95, -3.95, 4.7, 2.42)
-const BLOCKS: Array[Rect2] = [            # furniture, the same places in both times
-	Rect2(7.35, -3.12, 1.7, 1.0), Rect2(6.95, -2.85, 0.4, 0.5), Rect2(9.05, -2.8, 0.45, 0.5),
-	Rect2(8.4, -4.0, 1.4, 0.5), Rect2(4.9, -4.0, 0.95, 1.2), Rect2(6.25, -4.0, 0.5, 0.45), Rect2(6.75, -3.95, 0.45, 0.8),
-	Rect2(7.5, -1.05, 1.3, 0.5), Rect2(-1.3, 0.95, 0.6, 0.4)]
-const ROUNDS: Array[Vector3] = [           # x, z, radius
-	Vector3(-7.6, -2.3, 1.55), Vector3(-2.6, -3.3, 0.4), Vector3(1.1, -3.0, 0.35), Vector3(11.55, -2.3, 0.45),
-	Vector3(-3.35, 1.95, 0.45), Vector3(4.75, -0.62, 0.22), Vector3(6.18, -0.8, 0.25), Vector3(3.0, 0.85, 0.25),
-	Vector3(10.3, -0.75, 0.3), Vector3(12.45, 0.5, 0.15), Vector3(10.6, 0.5, 0.15)]
 
-var grid := AStarGrid2D.new()
 var beam: Beam
+var grid := AStarGrid2D.new()
+var x0 := 0.0
+var z0 := 0.0
+var w := 0
+var h := 0
+var levels: Array[float] = [0.0]      # heights a tap can mean, from the top down
+var gates: Array[Vector3i] = []       # cell x, cell y, gate
+var last_state := -1
 
 
 func _init(b: Beam) -> void:
 	beam = b
-	grid.region = Rect2i(0, 0, W, H)
+
+func build(area: Rect2) -> void:
+	x0 = area.position.x
+	z0 = area.position.y
+	w = int(area.size.x / CELL) + 1
+	h = int(area.size.y / CELL) + 1
+	grid.region = Rect2i(0, 0, w, h)
 	grid.cell_size = Vector2(CELL, CELL)
-	grid.offset = Vector2(X0, Z0)
+	grid.offset = Vector2(x0, z0)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	for j in H:
-		for i in W:
-			grid.set_point_solid(Vector2i(i, j), not _free(pos(Vector2i(i, j))))
+	for j in h:
+		for i in w:
+			var p := pos(Vector2i(i, j))
+			var g := gate(p)
+			if g > 0:
+				gates.append(Vector3i(i, j, g))
+			grid.set_point_solid(Vector2i(i, j), g > 0 or not walkable(p))
 	refresh()
 
-static func pos(c: Vector2i) -> Vector2:
-	return Vector2(X0 + c.x * CELL, Z0 + c.y * CELL)
+# ---- what each land answers
 
-static func cell(p: Vector2) -> Vector2i:
-	return Vector2i(clampi(roundi((p.x - X0) / CELL), 0, W - 1), clampi(roundi((p.y - Z0) / CELL), 0, H - 1))
+func walkable(_p: Vector2) -> bool:
+	return true
 
-static func on_stairs(p: Vector2) -> bool:
-	return p.x > -0.05 and p.x < 2.75 and absf(p.y) < 0.55
+func height(_p: Vector2) -> float:
+	return 0.0
 
-static func in_door(p: Vector2) -> bool:
-	return p.x > 5.1 and p.x < 5.8 and p.y > -1.6 and p.y < -1.0
+func gate(_p: Vector2) -> int:
+	return 0
 
-static func in_room(p: Vector2) -> bool:
-	return HOUSE.has_point(p)
+func open(_gate: int, _p: Vector2) -> bool:
+	return true
 
-static func on_terrace(p: Vector2) -> bool:
-	return TERRACE.has_point(p)
+func state() -> int:                  # changes whenever a gate may have changed
+	return 0
 
-static func height(p: Vector2) -> float:
-	if on_terrace(p) and p.x > 2.62:
-		return 1.5
-	if on_stairs(p) and p.x > 0.0:
-		return minf(1.5, 1.5 / 8.0 * (floorf(p.x / 0.325) + 1.0))
-	return smoothstep(-4.0, -7.0, p.x) * smoothstep(-0.6, -2.0, p.y) * 0.45
+func stone(_p: Vector2) -> bool:      # what the steps sound like
+	return false
 
-func _free(p: Vector2) -> bool:
-	if on_stairs(p) or in_door(p):
-		return true
-	for b in BLOCKS:
-		if b.has_point(p):
-			return false
-	for r in ROUNDS:
-		if p.distance_to(Vector2(r.x, r.y)) < r.z:
-			return false
-	if in_room(p):
-		return ROOM.has_point(p)
-	if HOUSE.grow(0.2).has_point(p):
-		return false
-	if TERRACE.grow(0.3).has_point(p):
-		return Rect2(2.75, -4.6, 9.75, 5.6).has_point(p)
-	if p.x > 0.0 and p.x < 2.8 and absf(p.y) < 1.15:
-		return false
-	var e := Vector2((p.x - 2.6) / 13.2, (p.y + 1.6) / 7.4).length()
-	return e < 0.76 and p.y > -4.2
+func within(_p: Vector2) -> bool:     # taps outside do nothing
+	return true
+
+# ---- the grid
+
+func update() -> void:
+	if state() != last_state:
+		refresh()
 
 func refresh() -> void:
-	for j in H:
-		for i in W:
-			var p := pos(Vector2i(i, j))
-			if on_stairs(p):
-				grid.set_point_solid(Vector2i(i, j), not beam.stairs_whole())
-			elif in_door(p):
-				grid.set_point_solid(Vector2i(i, j), not beam.door_open())
+	last_state = state()
+	for g in gates:
+		var c := Vector2i(g.x, g.y)
+		grid.set_point_solid(c, not open(g.z, pos(c)))
+
+func pos(c: Vector2i) -> Vector2:
+	return Vector2(x0 + c.x * CELL, z0 + c.y * CELL)
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i(clampi(roundi((p.x - x0) / CELL), 0, w - 1), clampi(roundi((p.y - z0) / CELL), 0, h - 1))
 
 func path(from: Vector2, to: Vector2) -> PackedVector2Array:
-	var a := nearest_free(from)
-	var ids := grid.get_id_path(a, cell(to), true)
 	var out := PackedVector2Array()
-	for c in ids:
+	for c in grid.get_id_path(nearest_free(from), cell(to), true):
 		out.append(pos(c))
 	return smooth(out)
 
@@ -106,8 +94,8 @@ func nearest_free(p: Vector2) -> Vector2i:
 		return c
 	var best := c
 	var bd := INF
-	for j in range(maxi(0, c.y - 5), mini(H, c.y + 6)):
-		for i in range(maxi(0, c.x - 5), mini(W, c.x + 6)):
+	for j in range(maxi(0, c.y - 5), mini(h, c.y + 6)):
+		for i in range(maxi(0, c.x - 5), mini(w, c.x + 6)):
 			var q := Vector2i(i, j)
 			if not grid.is_point_solid(q) and pos(q).distance_to(p) < bd:
 				bd = pos(q).distance_to(p)
@@ -130,7 +118,6 @@ func smooth(p: PackedVector2Array) -> PackedVector2Array:
 func _clear(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / 0.1)
 	for k in n + 1:
-		var q := a.lerp(b, float(k) / maxi(n, 1))
-		if grid.is_point_solid(cell(q)):
+		if grid.is_point_solid(cell(a.lerp(b, float(k) / maxi(n, 1)))):
 			return false
 	return true
