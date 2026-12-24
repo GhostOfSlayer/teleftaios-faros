@@ -1,0 +1,284 @@
+class_name Ui
+extends CanvasLayer
+## Titles, thoughts, oil drops, the rope dial, the letter and the end card.
+
+signal language_changed
+
+const GOLD := Color(1.0, 0.80, 0.48)
+const PALE := Color(0.90, 0.92, 0.98)
+const INK := Color(0.16, 0.11, 0.08)
+
+class Canvas extends Control:
+	var ui: Ui
+	func _draw() -> void:
+		ui.paint(self)
+
+var canvas := Canvas.new()
+var title := Label.new()
+var sub := Label.new()
+var tap := Label.new()
+var thought := Label.new()
+var letter := Panel.new()
+var letter_text := Label.new()
+var letter_close := Label.new()
+var end_box := VBoxContainer.new()
+var end1 := Label.new()
+var end2 := Label.new()
+var again := Button.new()
+var lang_btn := Button.new()
+var sound_btn := Button.new()
+var veil := ColorRect.new()
+
+var marks: Array[Dictionary] = []    # {at: Vector2, a: float}
+var drops := 5
+var drops_a := 0.0
+var dial := 0.0                      # 0 hidden, 1 shown
+var dial_x := 0.0
+var hand := 0.0                      # "drag here" hint
+var thought_key := ""
+var thought_left := 0.0
+var sound_on := true
+var time := 0.0
+
+
+func _ready() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	veil.color = Color(0.012, 0.02, 0.045)
+	for c: Control in [veil, canvas]:
+		c.set_anchors_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(c)
+	canvas.ui = self
+	_label(root, title, 74, Color(1.0, 0.90, 0.72), 0.13)
+	_label(root, sub, 30, PALE, 0.27)
+	_label(root, tap, 32, PALE, 0.82)
+	_label(root, thought, 31, PALE, 0.74)
+	thought.modulate.a = 0.0
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.015, 0.03, 0.065, 0.66)
+	plate.set_corner_radius_all(26)
+	plate.set_content_margin_all(14)
+	thought.add_theme_stylebox_override("normal", plate)
+	thought.remove_theme_color_override("font_shadow_color")
+
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color(0.93, 0.87, 0.73)
+	paper.set_corner_radius_all(5)
+	paper.shadow_color = Color(0, 0, 0, 0.55)
+	paper.shadow_size = 26
+	letter.add_theme_stylebox_override("panel", paper)
+	letter.set_anchors_preset(Control.PRESET_CENTER)
+	letter.offset_left = -315
+	letter.offset_right = 315
+	letter.offset_top = -330
+	letter.offset_bottom = 330
+	letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	letter.rotation = -0.012
+	letter.pivot_offset = Vector2(315, 330)
+	root.add_child(letter)
+	letter_text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	letter_text.offset_left = 46
+	letter_text.offset_right = -46
+	letter_text.offset_top = 40
+	letter_text.offset_bottom = -70
+	letter_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	letter_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	letter_text.add_theme_font_size_override("font_size", 30)
+	letter_text.add_theme_color_override("font_color", INK)
+	letter_text.add_theme_constant_override("line_spacing", 5)
+	letter.add_child(letter_text)
+	letter_close.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	letter_close.offset_top = -56
+	letter_close.offset_bottom = -14
+	letter_close.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter_close.add_theme_font_size_override("font_size", 24)
+	letter_close.add_theme_color_override("font_color", Color(INK, 0.62))
+	letter.add_child(letter_close)
+	letter.modulate.a = 0.0
+
+	end_box.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	end_box.anchor_top = 0.09
+	end_box.offset_left = 40
+	end_box.offset_right = -40
+	end_box.add_theme_constant_override("separation", 16)
+	end_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(end_box)
+	for l: Label in [end1, end2]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_color_override("font_color", Color(0.20, 0.07, 0.08))
+		end_box.add_child(l)
+	end1.add_theme_font_size_override("font_size", 54)
+	end2.add_theme_font_size_override("font_size", 30)
+	_style_button(again, 30)
+	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	again.custom_minimum_size = Vector2(330, 88)
+	end_box.add_child(again)
+	end_box.modulate.a = 0.0
+	end_box.visible = false
+
+	_style_button(lang_btn, 25)
+	_style_button(sound_btn, 25)
+	for i in 2:
+		var b: Button = [lang_btn, sound_btn][i]
+		b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		b.offset_right = -18 - 98 * i
+		b.offset_left = b.offset_right - 88
+		b.offset_top = 18
+		b.offset_bottom = 106
+		root.add_child(b)
+	lang_btn.pressed.connect(func() -> void:
+		Texts.lang = "en" if Texts.lang == "el" else "el"
+		retext()
+		language_changed.emit())
+	sound_btn.pressed.connect(func() -> void:
+		sound_on = not sound_on
+		AudioServer.set_bus_mute(0, not sound_on)
+		canvas.queue_redraw())
+	root.move_child(canvas, -1)
+	retext()
+
+func _label(root: Control, l: Label, size: int, col: Color, y: float) -> void:
+	l.anchor_right = 1.0
+	l.anchor_top = y
+	l.anchor_bottom = y
+	l.offset_left = 24
+	l.offset_right = -24
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(0.01, 0.02, 0.05, 0.7))
+	l.add_theme_constant_override("shadow_outline_size", 9)
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(l)
+
+func _style_button(b: Button, size: int) -> void:
+	for s: String in ["normal", "hover", "pressed", "focus"]:
+		var f := StyleBoxFlat.new()
+		f.bg_color = Color(0.03, 0.06, 0.12, 0.62 if s != "pressed" else 0.9)
+		f.set_corner_radius_all(44)
+		f.set_border_width_all(2)
+		f.border_color = Color(GOLD, 0.75 if s == "hover" else 0.4)
+		b.add_theme_stylebox_override(s, f)
+	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_color_override("font_color", GOLD)
+	b.add_theme_color_override("font_hover_color", GOLD)
+	b.focus_mode = Control.FOCUS_NONE
+
+func retext() -> void:
+	title.text = Texts.t("title")
+	sub.text = Texts.t("night")
+	tap.text = Texts.t("tap")
+	letter_text.text = Texts.t("letter")
+	letter_close.text = Texts.t("close")
+	end1.text = Texts.t("end1")
+	end2.text = Texts.t("end2")
+	again.text = Texts.t("again")
+	lang_btn.text = "EN" if Texts.lang == "el" else "ΕΛ"
+	if thought_key != "":
+		thought.text = Texts.t(thought_key)
+	canvas.queue_redraw()
+
+func say(key: String, secs := 5.5) -> void:
+	thought_key = key
+	thought.text = Texts.t(key)
+	thought_left = secs
+
+func hush() -> void:
+	thought_left = 0.0
+
+func fade(c: CanvasItem, a: float, secs := 0.8) -> Tween:
+	var tw := create_tween()
+	tw.tween_property(c, "modulate:a", a, secs)
+	return tw
+
+func _process(dt: float) -> void:
+	time += dt
+	thought_left -= dt
+	thought.modulate.a = move_toward(thought.modulate.a, 1.0 if thought_left > 0.0 else 0.0, dt * 2.2)
+	# words sit above the dial when the dial is up, and grow upwards
+	var y := lerpf(0.90, 0.745, dial)
+	thought.anchor_top = y
+	thought.anchor_bottom = y
+	var line := thought.get_theme_font("font").get_string_size(thought.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x + 60.0
+	var side := maxf(24.0, (canvas.size.x - line) / 2.0)
+	thought.offset_left = side
+	thought.offset_right = -side
+	thought.offset_top = -thought.get_minimum_size().y
+	thought.offset_bottom = 0
+	tap.self_modulate.a = 0.6 + 0.4 * sin(time * 2.2)
+	canvas.queue_redraw()
+
+func paint(c: Control) -> void:
+	var s := c.size
+	for m in marks:
+		var a: float = m.a
+		if a < 0.01:
+			continue
+		var p: Vector2 = m.at
+		var k := fmod(time * 0.7, 1.0)
+		c.draw_circle(p, 9.0, Color(GOLD, 0.95 * a), true, -1, true)
+		c.draw_arc(p, 19.0, 0, TAU, 40, Color(GOLD, 0.75 * a), 2.5, true)
+		c.draw_arc(p, 19.0 + 20.0 * k, 0, TAU, 40, Color(GOLD, 0.55 * a * (1.0 - k)), 2.0, true)
+	if drops_a > 0.01:
+		c.draw_string(c.get_theme_default_font(), Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
+		for i in 5:
+			_drop(c, Vector2(40 + i * 38, 76), i < drops, drops_a)
+	if sound_btn.visible:
+		_speaker(c, sound_btn.position + sound_btn.size / 2)
+	if dial > 0.01:
+		_dial(c, s)
+
+func _drop(c: Control, p: Vector2, full: bool, a: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 25:
+		var t := TAU * i / 24.0
+		var r := 11.0
+		var q := Vector2(sin(t) * r, -cos(t) * r)
+		if q.y < 0:
+			q = Vector2(q.x * (1.0 - 0.62 * pow(-q.y / r, 1.4)), q.y * 1.7)
+		pts.append(p + q)
+	if full:
+		c.draw_colored_polygon(pts.slice(0, 24), Color(1.0, 0.70, 0.24, a))
+	c.draw_polyline(pts, Color(GOLD if full else PALE, (0.9 if full else 0.4) * a), 1.8, true)
+
+func _speaker(c: Control, p: Vector2) -> void:
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-17, -6), p + Vector2(-9, -6), p + Vector2(1, -14), p + Vector2(1, 14), p + Vector2(-9, 6), p + Vector2(-17, 6)]), GOLD)
+	if sound_on:
+		c.draw_arc(p + Vector2(2, 0), 9, -0.9, 0.9, 12, GOLD, 2.5, true)
+		c.draw_arc(p + Vector2(2, 0), 17, -0.9, 0.9, 16, GOLD, 2.5, true)
+	else:
+		c.draw_line(p + Vector2(8, -8), p + Vector2(20, 8), GOLD, 2.5, true)
+		c.draw_line(p + Vector2(20, -8), p + Vector2(8, 8), GOLD, 2.5, true)
+
+func _dial(c: Control, s: Vector2) -> void:
+	# the top of a big brass wheel that turns with the light
+	var r := 620.0
+	var mid := Vector2(s.x / 2, s.y - 118 + r + (1.0 - dial) * 160)
+	var half := minf(0.5, (s.x / 2 - 30) / r)
+	c.draw_arc(mid, r + 34, -PI / 2 - half, -PI / 2 + half, 60, Color(0.02, 0.04, 0.09, 0.72 * dial), 92, true)
+	c.draw_arc(mid, r + 78, -PI / 2 - half, -PI / 2 + half, 60, Color(GOLD, 0.75 * dial), 3, true)
+	var step := 0.045
+	var off := fposmod(dial_x * 0.09, step)
+	var a := -half
+	var k := ceili((-half - off) / step)
+	while k * step + off < half:
+		a = k * step + off
+		var edge := 1.0 - pow(absf(a) / half, 3.0)
+		var major := posmod(k - floori(dial_x * 0.09 / step), 5) == 0
+		var d := Vector2(sin(a), -cos(a))
+		c.draw_line(mid + d * (r + (40 if major else 54)), mid + d * (r + 74), Color(GOLD, (0.95 if major else 0.5) * dial * edge), 3.0 if major else 2.0, true)
+		k += 1
+	for sgn: float in [-1.0, 1.0]:
+		var p := Vector2(s.x / 2 + sgn * (62 + 5 * sin(time * 2.4)), s.y - 128 + (1.0 - dial) * 160)
+		c.draw_polyline(PackedVector2Array([p + Vector2(-9 * sgn, -13), p + Vector2(7 * sgn, 0), p + Vector2(-9 * sgn, 13)]), Color(GOLD, dial), 4, true)
+	if hand > 0.01:
+		var q := Vector2(s.x / 2 + 120 * sin(time * 1.9), s.y - 60)
+		c.draw_circle(q, 22, Color(1, 0.95, 0.85, 0.35 * hand), true, -1, true)
+		c.draw_arc(q, 22, 0, TAU, 30, Color(1, 0.95, 0.85, 0.9 * hand), 2.5, true)

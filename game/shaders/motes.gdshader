@@ -1,0 +1,25 @@
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include "beam.gdshaderinc"
+// golden dust that rises where the two times meet
+varying float glow;
+void vertex() {
+	float s = float(INSTANCE_ID);
+	float r1 = fract(sin(s * 12.9898) * 43758.5453);
+	float r2 = fract(sin(s * 78.233) * 24634.6345);
+	float t = fract(TIME * (0.05 + 0.07 * r1) + r2);
+	float a = r1 * TAU * 7.0 + TIME * 0.04 * (r2 - 0.5);
+	float k = 1.0 + (r2 - 0.5) * 0.07;
+	vec3 p = vec3(beam_c.x + cos(a) * beam_r.x * beam_on * k, 0.0, beam_c.y + sin(a) * beam_r.y * beam_on * k);
+	p.y = (p.x > 2.6 && p.z < 1.2 ? 1.5 : 0.05) + t * 2.4;
+	p.x += 0.12 * sin(TIME * 0.8 + s);
+	glow = sin(t * PI) * smoothstep(0.1, 0.8, beam_on) * (0.4 + 0.6 * r2);
+	vec3 right = INV_VIEW_MATRIX[0].xyz;
+	vec3 up = INV_VIEW_MATRIX[1].xyz;
+	VERTEX = p + (right * VERTEX.x + up * VERTEX.y) * (0.035 + 0.05 * r1);
+	MODELVIEW_MATRIX = VIEW_MATRIX;
+}
+void fragment() {
+	float d = length(UV - 0.5) * 2.0;
+	ALBEDO = vec3(1.0, 0.70, 0.28) * glow * pow(max(1.0 - d, 0.0), 1.6) * 1.8;
+}
