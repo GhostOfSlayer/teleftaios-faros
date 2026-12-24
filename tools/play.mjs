@@ -1,4 +1,5 @@
 // Plays the first night in Chromium like a player would, and takes pictures.
+// URL_BASE=https://... plays a published version instead.
 // Run: node tools/play.mjs WEB_DIR OUT_DIR WIDTH HEIGHT [all|first|room|extras]  (needs playwright)
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path';
 const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('playwright');
@@ -7,7 +8,8 @@ const [dir, out, W, H] = [process.argv[2], process.argv[3], +process.argv[4], +p
 fs.mkdirSync(out, { recursive: true });
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const srv = http.createServer((q, r) => { const f = path.join(dir, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const proxy = process.env.URL_BASE && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
+const b = await chromium.launch({ proxy, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const pg = await b.newPage({ viewport: { width: W, height: H }, hasTouch: true }); const log = [];
 pg.on('console', m => { if (/error|warn/i.test(m.type()) || /ERROR|SCRIPT/.test(m.text())) log.push(m.text()); }); pg.on('pageerror', e => log.push('PAGE ' + e.message));
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...a);
@@ -19,7 +21,7 @@ const tap = async (name) => { const s = await until(s => s.spots[name], 'spot ' 
 const turn = async (to) => { for (let i = 0; i < 14; i++) { const s = await S(); const d = to - s.x; if (Math.abs(d) < .12) return; const px = Math.max(-W * .42, Math.min(W * .42, d / 7 * W)) * 1; await pg.mouse.move(W / 2, H - 40); await pg.mouse.down(); await pg.mouse.move(W / 2 + px / 2 + Math.sign(px) * 9, H - 40); await pg.mouse.move(W / 2 + px, H - 40); await pg.mouse.up(); let last; do { last = (await S()).x; await pg.waitForTimeout(350); } while (Math.abs((await S()).x - last) > .01); } };
 let ok = true;
 try {
-  await pg.goto(`http://localhost:${srv.address().port}/#test${part === 'room' || part === 'extras' ? '-room' : ''}`); await until(s => s, 'boot', 90); say('booted');
+  await pg.goto(`${process.env.URL_BASE || `http://localhost:${srv.address().port}/`}#test${part === 'room' || part === 'extras' ? '-room' : ''}`); await until(s => s, 'boot', 90); say('booted');
   const go = async (g) => { const s = await S(); await pg.touchscreen.tap(Math.max(8, Math.min(W - 8, s.ground[g][0] * W)), s.ground[g][1] * H); await pg.waitForTimeout(400); await still(); await pg.waitForTimeout(400); return S(); };
   let s;
   if (part !== 'room' && part !== 'extras') {
