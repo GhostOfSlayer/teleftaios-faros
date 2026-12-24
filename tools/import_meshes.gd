@@ -1,9 +1,11 @@
 extends SceneTree
-## Turns the Blender export (meshes.bin + meshes.json) into Godot meshes.
-## Run: godot --headless --path game --script ../tools/import_meshes.gd -- DIR
+## Turns a Blender export (meshes.bin + meshes.json) into Godot meshes.
+## Run: godot --headless --path game --script ../tools/import_meshes.gd -- DIR NAME   (saves to game/models/NAME)
 
 func _init() -> void:
 	var dir: String = OS.get_cmdline_user_args()[0]
+	var out: String = "res://models/" + OS.get_cmdline_user_args()[1]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/meshes.json"))
 	var bin := FileAccess.get_file_as_bytes(dir + "/meshes.bin")
 	var origins := {}
@@ -23,8 +25,10 @@ func _init() -> void:
 				st.add_vertex(pos[i])
 		st.index()
 		var mesh := st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-		ResourceSaver.save(mesh, "res://models/%s.res" % m.name, ResourceSaver.FLAG_COMPRESS)
+		ResourceSaver.save(mesh, "%s/%s.res" % [out, m.name], ResourceSaver.FLAG_COMPRESS)
 		origins[m.name] = m.origin
-	var f := FileAccess.open("res://models/origins.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify({origins = origins, lamp = info.lamp, station_a = info.station_a, station_b = info.station_b}, "  "))
+	info.erase("meshes")
+	info.origins = origins
+	var f := FileAccess.open(out + "/origins.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(info, "  "))
 	quit()

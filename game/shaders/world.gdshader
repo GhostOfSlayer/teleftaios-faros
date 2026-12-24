@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform int era = 0;          // 0 both times, 1 only now, 2 only in the light
 uniform bool front_wall = false;
+uniform float cut_y = 1.82;   // the front wall is taken away above this height
 uniform float lamp = 1.0;     // strength of baked and glowing light
 uniform float highlight = 0.0;
 global uniform float cutaway;
@@ -19,7 +20,7 @@ void fragment() {
 	float d = beam_d(wp, TIME);
 	if (era == 1 && d < 1.0) discard;
 	if (era == 2 && d >= 1.0) discard;
-	if (front_wall && wp.y > 1.82) {
+	if (front_wall && wp.y > cut_y) {
 		float h = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453);
 		if (h < cutaway * 1.02) discard;
 	}
@@ -35,6 +36,7 @@ void fragment() {
 	e += col * COLOR.a * vec3(2.4, 1.5, 0.75) * lamp * (COLOR.a > 0.9 ? 1.0 : 1.25);
 	float rim = exp(-pow((d - 1.0) * 46.0, 2.0)) * step(0.02, beam_on);
 	e += vec3(1.7, 0.95, 0.32) * rim * 0.75;
+	e += vec3(0.45, 0.62, 1.0) * aim_ring(wp, TIME) * 0.8;
 	e += col * highlight * vec3(1.0, 0.8, 0.45);
 	EMISSION = e;
 }

@@ -1,0 +1,691 @@
+class_name Night
+extends Node3D
+## What every night shares: the world and its light, sound, walking, ropes, camera, dawn.
+## Each night (night1.gd to night4.gd) adds its land, its puzzles and its words.
+
+enum { TITLE, FIRST_DARK, KINDLING, PLAY, READING, ENDING, OVER, ASKING }
+
+const ACTORS := "res://models/n1/"        # the keeper, the cat and the rope wheel belong to every night
+
+var number := 1
+var spots := {}                # name: {stand, mark, face}; a spot with "edge" stays reachable from the side of the screen
+var places := {}               # name: {lo, hi, start, alive}; what one jar can light
+var ropes := {}                # spot name: place it belongs to
+var wheels := {}               # spot name: wheel
+var active := ""               # the place the lamp is burning for
+var asking := ""
+var loops: Array[String] = ["sea", "drone", "lullaby"]
+var motes: MultiMeshInstance3D
+var held: Node3D               # what the keeper carries
+var pitch := 0.337             # how steeply the camera looks down
+var pitch_want := 0.337
+var state := TITLE
+var beam := Beam.new()
+var nav: Nav
+var ui := Ui.new()
+var keeper := Keeper.new()
+var cam := Camera3D.new()
+var sun := DirectionalLight3D.new()
+var env := Environment.new()
+var parts := {}
+var mats := {}
+var lamp_halo: MeshInstance3D
+var answer_halo: MeshInstance3D
+var sounds := {}
+var voices: Array[AudioStreamPlayer] = []
+var levels := {}
+
+var goal := ""                 # the spot the keeper is walking to
+var after_walk := Callable()
+var after_letter := Callable()
+var at_rope := ""
+var rope_target := 0.0
+var clicked_x := 0.0
+var press_at := Vector2.ZERO
+var press_x := 0.0
+var pressed := false
+var stuck := 0.0                # seconds since the player last got anywhere
+var dragged := false
+var ever_dragged := false
+var reach := 7.0               # how far the light moves for one drag across the screen
+var dawn := 0.0
+var cut := 0.0
+var time := 0.0
+var cam_focus := Vector3(1.5, 2.6, -1)
+var cam_dist := 20.0
+var revealed := false         # the camera stays wide until the player moves
+var slow := 0.0
+var quality := 0
+var test := false
+var test_clock := 0.0
+var extra := {}
+
+
+func _ready() -> void:
+	if OS.has_feature("web"):
+		test = str(JavaScriptBridge.eval("location.hash")).begins_with("#test")
+	setup()
+	keeper.nav = nav
+	_build_sound()
+	add_child(ui)
+	ui.night_key = "night%d" % number
+	ui.again.pressed.connect(func() -> void: play_night(number))
+	ui.next.pressed.connect(func() -> void: play_night(number + 1))
+	ui.night_chosen.connect(play_night)
+	ui.language_changed.connect(Save.store)
+	ui.ask_yes.pressed.connect(func() -> void: _answer(true))
+	ui.ask_no.pressed.connect(func() -> void: _answer(false))
+	keeper.arrived.connect(_on_arrived)
+	keeper.stepped.connect(func(hard: bool) -> void: play(("step_stone%d" if hard else "step_grass%d") % randi_range(0, 2), -9.0, randf_range(0.92, 1.08)))
+	RenderingServer.global_shader_parameter_set("lamp_pos", parts.lamp.position)
+	beam.apply()
+	_light()
+	_camera(0.0, true)
+	ui.fade(ui.veil, 0.0, 2.5)
+	if Save.quick:
+		Save.quick = false
+		ui.title.modulate.a = 0.0
+		ui.tap.modulate.a = 0.0
+		ui.sub.add_theme_font_size_override("font_size", 46)
+		get_tree().create_timer(3.2).timeout.connect(func() -> void:
+			if state == TITLE: _begin())
+	else:
+		ui.offer_nights(Save.unlocked, number)
+	ui.retext()
+
+## Go to a night, this one again or another, as part of the same visit.
+func play_night(n: int) -> void:
+	Save.night = clampi(n, 1, 4)
+	Save.quick = true
+	get_tree().reload_current_scene()
+
+# ------------------------------------------------------------------ what each night fills in
+
+func setup() -> void:
+	pass
+
+func begin() -> void:                       # the first words, after the title
+	pass
+
+func spot_on(_s: String) -> bool:           # can it be used now?
+	return false
+
+func use(_s: String) -> void:
+	pass
+
+func tick(_dt: float) -> void:              # rules, hints and moving parts
+	pass
+
+func blocked(_to: Vector2) -> String:       # why one cannot walk there: a text key, or "" to stay silent
+	return "no_way"
+
+func before_walk(_to: Vector2) -> void:
+	pass
+
+func view(_tall: float) -> Array:           # where the camera looks, from how far
+	return [Vector3(keeper.at.x, 1.9, -0.8), 14.0]
+
+func inside() -> bool:                      # the front wall is taken away
+	return false
+
+func mix_levels() -> Dictionary:
+	return {}
+
+func test_points() -> Dictionary:           # places on the ground that tools/play.mjs taps
+	return {}
+
+# ------------------------------------------------------------------ building
+
+func build_world(dir: String) -> Dictionary:
+	var info := load_models(dir)
+	for s: String in info.stations:
+		var p: Array = info.stations[s]
+		add_wheel(s, Vector3(p[0], p[1] + 1.15, p[2] + 0.02))
+	keeper.body = _mesh(ACTORS + "keeper_body", mats.actor)
+	keeper.lantern = _mesh(ACTORS + "keeper_lantern", mats.actor)
+	for i in 2:
+		keeper.boots.append(_mesh(ACTORS + "keeper_boot", mats.actor))
+	keeper.glow = OmniLight3D.new()
+	keeper.glow.light_color = Color(1.0, 0.68, 0.36)
+	keeper.glow.omni_range = 4.2
+	keeper.glow.omni_attenuation = 1.3
+	keeper.glow.position = Vector3(0.33, 0.62, 0.45)
+	for n: Node3D in [keeper.body, keeper.lantern, keeper.boots[0], keeper.boots[1], keeper.glow]:
+		keeper.add_child(n)
+	add_child(keeper)
+
+	parts.sea = add_sea(Vector2(230, 170), Vector3(2, -0.85, -45))
+
+	var cone := tube(14, 48, "cone")
+	add_child(cone)
+
+	motes = MultiMeshInstance3D.new()
+	motes.multimesh = MultiMesh.new()
+	motes.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	motes.multimesh.mesh = QuadMesh.new()
+	motes.multimesh.instance_count = 170
+	for i in 170:
+		motes.multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+	motes.material_override = _shader("motes")
+	_never_cull(motes)
+	add_child(motes)
+
+	lamp_halo = _halo(parts.lamp.position, 5.0, Vector3(1.0, 0.72, 0.38))
+
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 42.0
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.2
+	add_child(sun)
+	var sky := Sky.new()
+	sky.sky_material = _shader("sky")
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.15
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	cam.far = 260.0
+	add_child(cam)
+	return info
+
+func _material(kind: String) -> ShaderMaterial:
+	if not mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/world.gdshader")
+		m.set_shader_parameter("era", {now = 1, blank = 1, now_front = 1, past = 2, front = 2, item = 2}.get(kind, 0))
+		m.set_shader_parameter("front_wall", kind in ["front", "now_front"])
+		mats[kind] = m
+	return mats[kind]
+
+func set_cut(y: float) -> void:             # height above which the front wall can be taken away
+	for k: String in ["front", "now_front"]:
+		_material(k).set_shader_parameter("cut_y", y)
+
+func kind_of(n: String) -> String:
+	if n in ["past_cut", "past_door", "past_cafe_door", "past_school_door", "past_sash"]: return "front"
+	if n == "now_cut": return "now_front"
+	if n in ["past_letter", "past_note", "past_tin", "past_list", "past_slate", "past_key"]: return "item"
+	if n in ["now_letter", "now_tin"]: return "blank"
+	if n.begins_with("past"): return "past"
+	if n.begins_with("now"): return "now"
+	return "lamp" if n == "lamp" else "always"
+
+func load_models(dir: String) -> Dictionary:
+	_material("actor")
+	_material("lamp").set_shader_parameter("lamp", 0.0)
+	var path := "res://models/%s/" % dir
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + "origins.json"))
+	for n: String in info.origins:
+		if n == "wheel" or n.begins_with("keeper"):
+			continue
+		var o: Array = info.origins[n]
+		var mi := _mesh(path + n, _material(kind_of(n)))
+		mi.position = Vector3(o[0], o[1], o[2])
+		add_child(mi)
+		parts[n if not parts.has(n) else dir + "_" + n] = mi
+	return info
+
+func add_wheel(rope: String, p: Vector3) -> void:
+	var m := _mesh(ACTORS + "wheel", _material("always"))
+	m.position = p
+	add_child(m)
+	wheels[rope] = m
+
+func add_sea(size: Vector2, p: Vector3, fine := 1.5) -> MeshInstance3D:
+	var sea := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = size
+	plane.subdivide_width = int(size.x / fine)
+	plane.subdivide_depth = int(size.y / fine)
+	sea.mesh = plane
+	sea.position = p
+	sea.material_override = _shader("sea")
+	add_child(sea)
+	return sea
+
+func add_cat(p: Vector3, turn := 0.0) -> void:
+	var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ACTORS + "origins.json")).origins
+	var body := _mesh(ACTORS + "cat", _material("actor"))
+	var tail := _mesh(ACTORS + "cat_tail", _material("actor"))
+	body.position = p
+	body.rotation.y = turn
+	add_child(body)
+	body.add_child(tail)
+	tail.position = Vector3(o.cat_tail[0] - o.cat[0], o.cat_tail[1] - o.cat[1], o.cat_tail[2] - o.cat[2])
+	parts.cat_tail = tail
+
+## A sheet with UVs 0..1 both ways; the shader bends it into shape.
+func tube(long: int, round_: int, shader: String) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in long:
+		for j in round_:
+			for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				st.set_uv(Vector2((i + q.x) / long, float(j + q.y) / round_))
+				st.add_vertex(Vector3(q.x, i, j))
+	st.index()
+	m.mesh = st.commit()
+	m.material_override = _shader(shader)
+	_never_cull(m)
+	return m
+
+func _mesh(n: String, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = load(n + ".res")
+	mi.material_override = m
+	return mi
+
+func _shader(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % n)
+	return m
+
+func _never_cull(g: GeometryInstance3D) -> void:
+	g.custom_aabb = AABB(Vector3(-60, -20, -60), Vector3(120, 60, 120))
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _halo(p: Vector3, size: float, tint: Vector3) -> MeshInstance3D:
+	var h := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	h.mesh = q
+	h.position = p
+	h.material_override = _shader("halo")
+	h.material_override.set_shader_parameter("tint", tint)
+	h.material_override.set_shader_parameter("power", 0.0)
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(h)
+	return h
+
+# ------------------------------------------------------------------ sound
+
+func _build_sound() -> void:
+	for n in loops:
+		levels[n] = 0.0
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://audio/%s.ogg" % n)
+		p.stream.loop = true
+		p.volume_db = -60
+		add_child(p)
+		sounds[n] = p
+	for i in 6:
+		var v := AudioStreamPlayer.new()
+		add_child(v)
+		voices.append(v)
+
+func start_music() -> void:
+	for n: String in levels:
+		sounds[n].play()
+
+func play(n: String, db := 0.0, pitch := 1.0) -> void:
+	for v in voices:
+		if not v.playing:
+			v.stream = load("res://audio/%s.ogg" % n)
+			v.volume_db = db
+			v.pitch_scale = pitch
+			v.play()
+			return
+
+func _mix(dt: float) -> void:
+	if state == TITLE:
+		return
+	var want := mix_levels()
+	for n: String in levels:
+		levels[n] = lerpf(levels[n], want.get(n, 0.0), 1.0 - exp(-1.6 * dt))
+		sounds[n].volume_db = linear_to_db(maxf(levels[n], 0.0005))
+
+# ------------------------------------------------------------------ input
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			pressed = true
+			dragged = false
+			press_at = e.position
+			press_x = rope_target
+		elif pressed:
+			pressed = false
+			if not dragged:
+				_tap(e.position)
+	elif e is InputEventMouseMotion and pressed:
+		if e.position.distance_to(press_at) > 14.0:
+			dragged = true
+		if dragged and at_rope != "":
+			var w := get_viewport().get_visible_rect().size
+			_turn(press_x + (e.position.x - press_at.x) / minf(w.x, 1000.0) * reach)
+	elif e.is_action_pressed("ui_accept") and state in [TITLE, READING]:
+		_tap(Vector2(-1000, -1000))
+
+func _turn(x: float) -> void:
+	rope_target = clampf(x, beam.min_x, beam.max_x)
+	ever_dragged = true
+	stuck = 0.0
+
+func _tap(p: Vector2) -> void:
+	match state:
+		TITLE:
+			_begin()
+		READING:
+			if ui.letter.modulate.a > 0.9:
+				state = PLAY
+				play("paper", -4)
+				ui.fade(ui.letter, 0.0, 0.5)
+				if after_letter.is_valid():
+					after_letter.call()
+		FIRST_DARK, PLAY:
+			var s := _spot_at(p)
+			if s != "":
+				go_spot(s)
+			else:
+				var q: Variant = _pick(p)
+				if q != null:
+					go_to(q)
+
+func _begin() -> void:
+	state = FIRST_DARK
+	start_music()
+	ui.nights.visible = false
+	for l: Label in [ui.title, ui.sub, ui.tap]:
+		ui.fade(l, 0.0, 1.0)
+	begin()
+
+## Say one thing, then another, unless something else has been said by then.
+func say_then(a: String, secs: float, b: String, secs_b := 6.0) -> void:
+	ui.say(a, secs)
+	get_tree().create_timer(secs + 0.5).timeout.connect(func() -> void:
+		if ui.thought_key == a and state in [FIRST_DARK, PLAY, ENDING]: ui.say(b, secs_b))
+
+func read(key: String, on_slate := false, then := Callable()) -> void:
+	state = READING
+	after_letter = then
+	play("chalk" if on_slate and key.begins_with("slate") else "paper")
+	ui.hush()
+	ui.open_letter(key, on_slate)
+
+func _spot_at(p: Vector2) -> String:
+	var best := ""
+	var bd := 62.0
+	for s: String in spots:
+		if spot_on(s) and not cam.is_position_behind(spots[s].mark):
+			var d := _mark_at(s).distance_to(p)
+			if d < bd:
+				bd = d
+				best = s
+	return best
+
+func _mark_at(s: String) -> Vector2:
+	var p := cam.unproject_position(spots[s].mark)
+	if spots[s].has("edge"):
+		var size := get_viewport().get_visible_rect().size
+		p = p.clamp(Vector2(44, 140), size - Vector2(44, 150))
+	return p
+
+func _pick(p: Vector2) -> Variant:
+	var o := cam.project_ray_origin(p)
+	var d := cam.project_ray_normal(p)
+	if d.y > -0.01:
+		return null
+	for h in nav.levels:
+		var q := o + d * ((h - o.y) / d.y)
+		var v := Vector2(q.x, q.z)
+		if h == nav.levels[-1] or absf(nav.height(v) - h) < 0.36:
+			return v if nav.within(v) else null
+	return null
+
+# ------------------------------------------------------------------ walking and using
+
+func go_spot(s: String) -> void:
+	revealed = false
+	_leave_rope()
+	goal = s
+	after_walk = Callable()
+	before_walk(spots[s].stand)
+	keeper.walk(nav.path(keeper.at, spots[s].stand))
+
+func go_to(p: Vector2) -> void:
+	revealed = false
+	_leave_rope()
+	goal = ""
+	after_walk = Callable()
+	before_walk(p)
+	if not nav.reachable(keeper.at, p):
+		var why := blocked(p)
+		if why != "":
+			after_walk = ui.say.bind(why)
+	keeper.walk(nav.path(keeper.at, p))
+
+func _leave_rope() -> void:
+	at_rope = ""
+	rope_target = beam.x
+
+func _on_arrived() -> void:
+	if goal == "":
+		if after_walk.is_valid():
+			after_walk.call()
+			after_walk = Callable()
+		return
+	var s := goal
+	goal = ""
+	if keeper.at.distance_to(spots[s].stand) > 0.6:
+		ui.say(blocked(spots[s].stand))
+		return
+	create_tween().tween_property(keeper, "rotation:y", keeper.rotation.y + angle_difference(keeper.rotation.y, spots[s].face), 0.3)
+	use(s)
+
+func hold_rope(s: String) -> void:
+	at_rope = s
+	rope_target = beam.x
+	clicked_x = beam.x
+	if not ever_dragged:
+		ui.say("rope", 7.0)
+
+# ------------------------------------------------------------------ one jar, one place
+
+## A rope whose place has no light yet asks for oil; a paid place can be lit again for nothing.
+func use_rope(s: String, jars_tonight: int, refusal: String) -> void:
+	var place: String = ropes[s]
+	if active == place:
+		hold_rope(s)
+	elif places[place].get("paid", false):
+		_burn(place, s, true)
+	elif places.values().filter(func(p: Dictionary) -> bool: return p.get("paid", false)).size() >= jars_tonight:
+		ui.say(refusal, 6.5)
+	else:
+		asking = s
+		state = ASKING
+		ui.ask("ask_" + place)
+
+func _answer(yes: bool) -> void:
+	if state != ASKING:
+		return
+	ui.fade(ui.ask_box, 0.0, 0.25).tween_callback(func() -> void: ui.ask_box.visible = false)
+	state = PLAY
+	if yes:
+		_burn(ropes[asking], asking, false)
+
+func _burn(place: String, rope: String, again: bool) -> void:
+	state = KINDLING
+	var tw := create_tween()
+	if active != "":
+		places[active].x = beam.x
+		tw.tween_property(beam, "on", 0.0, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:
+		active = place
+		var p: Dictionary = places[place]
+		beam.min_x = p.lo
+		beam.max_x = p.hi
+		beam.move_to(p.get("x", p.start))
+		if not again:
+			p.paid = true
+			Save.light(place)
+			Save.remember(place)
+			play("ignite")
+			ui.drops -= 1)
+	var lamp: float = mats.lamp.get_shader_parameter("lamp")
+	tw.tween_method(set_lamp, lamp, 1.25, 0.9)
+	tw.tween_property(beam, "on", 1.0, 1.4 if again else 3.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		state = PLAY
+		rope_target = beam.x
+		stuck = 0.0
+		if again: ui.say("rope_again", 3.0)
+		else: ui.say("alive_" + place if Texts.T.has("alive_" + place) else "sea_low", 6.0)
+		hold_rope_quiet(rope))
+
+func hold_rope_quiet(s: String) -> void:
+	at_rope = s
+	rope_target = beam.x
+	clicked_x = beam.x
+
+func set_lamp(v: float) -> void:
+	mats.lamp.set_shader_parameter("lamp", v)
+
+# ------------------------------------------------------------------ dawn
+
+func sit(seat: Vector3, face: float) -> void:
+	state = ENDING
+	_leave_rope()
+	ui.hush()
+	keeper.sitting = true
+	keeper.at = Vector2(seat.x, seat.z)
+	create_tween().tween_property(keeper, "position", seat, 0.7)
+	create_tween().tween_property(keeper, "rotation:y", keeper.rotation.y + angle_difference(keeper.rotation.y, face), 0.5)
+
+## The sky turns, the lamp burns out, the last words, the card.
+func daybreak(delay: float, words: Array[String], light_to: float) -> void:
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_method(_set_dawn, dawn, 1.0, 11.0)
+	tw.parallel().tween_property(beam, "x", light_to, 7.0).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(beam, "on", 0.0, 8.5).set_delay(2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_method(set_lamp, 1.25, 0.0, 7.0).set_delay(3.5)
+	for i in words.size():
+		tw.parallel().tween_callback(ui.say.bind(words[i], 4.6)).set_delay(3.0 + 5.2 * i)
+	tw.tween_interval(1.0 + 2.5 * (words.size() - 1))
+	tw.tween_callback(func() -> void:
+		state = OVER
+		Save.finished(number)
+		ui.hush()
+		ui.retext()
+		ui.end_box.visible = true
+		ui.fade(ui.end_box, 1.0, 1.8))
+
+func _set_dawn(v: float) -> void:
+	dawn = v
+	_light()
+
+func _light() -> void:
+	RenderingServer.global_shader_parameter_set("dawn", dawn)
+	env.ambient_light_color = Color(0.30, 0.42, 0.74).lerp(Color(0.86, 0.68, 0.70), dawn)
+	env.ambient_light_energy = lerpf(1.6, 1.9, dawn)
+	sun.light_color = Color(0.55, 0.70, 1.0).lerp(Color(1.0, 0.66, 0.38), dawn)
+	sun.light_energy = lerpf(1.15, 2.3, dawn)
+	sun.look_at_from_position(Vector3(0.45, 0.80, 0.42).lerp(Vector3(0.95, 0.42, 0.30), dawn) * 20.0, Vector3.ZERO)
+
+# ------------------------------------------------------------------ every frame
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.35 if test else 0.1)
+	time += dt
+	_keep_smooth(dt)
+	if at_rope != "":
+		var k := Input.get_axis("ui_left", "ui_right")
+		if k != 0.0:
+			_turn(rope_target + k * dt * 2.6)
+		var was := beam.x
+		beam.move_to(lerpf(beam.x, rope_target, 1.0 - exp(-7.0 * dt)))
+		for m: MeshInstance3D in wheels.values():
+			m.rotation.z -= (beam.x - was) * 2.6
+		if absf(beam.x - clicked_x) > 0.22:
+			clicked_x = beam.x
+			play("click", -10, randf_range(0.94, 1.06))
+	beam.apply()
+	nav.update()
+	if state == PLAY:
+		stuck += dt
+	tick(dt)
+	_mix(dt)
+	_camera(dt, false)
+	_marks(dt)
+	_animate(dt)
+	if test:
+		_report(dt)
+
+func _camera(dt: float, snap: bool) -> void:
+	var s := get_viewport().get_visible_rect().size
+	var tall := clampf(inverse_lerp(1.5, 0.55, s.x / s.y), 0.0, 1.0)
+	var v := view(tall)
+	var f: Vector3 = v[0]
+	var dist: float = v[1]
+	var r := 1.0 if snap else 1.0 - exp(-1.9 * dt)
+	cam_focus = cam_focus.lerp(f, r)
+	cam_dist = lerpf(cam_dist, dist, r)
+	var sway := Vector3(sin(time * 0.21) * 0.12, sin(time * 0.17 + 1.0) * 0.07, 0)
+	cam.fov = lerpf(46.0, 54.0, tall)
+	pitch = lerpf(pitch, pitch_want, r)
+	cam.position = cam_focus + Vector3(0, sin(pitch), cos(pitch)) * cam_dist + sway
+	cam.look_at(cam_focus + sway * 0.4)
+
+	cut = move_toward(cut, 1.0 if inside() else 0.0, dt * 1.6)
+	RenderingServer.global_shader_parameter_set("cutaway", cut)
+
+func _marks(dt: float) -> void:
+	ui.marks.clear()
+	for s: String in spots:
+		if spot_on(s) and goal != s and ui.letter.modulate.a < 0.3 and not cam.is_position_behind(spots[s].mark):
+			var near := clampf(1.6 - keeper.at.distance_to(spots[s].stand) / 5.0, 0.35, 1.0)
+			ui.marks.append({at = _mark_at(s), a = near * spots[s].get("faint", 1.0)})
+	ui.dial = move_toward(ui.dial, 1.0 if at_rope != "" else 0.0, dt * 3.5)
+	ui.hand = move_toward(ui.hand, 1.0 if at_rope != "" and not ever_dragged else 0.0, dt * 2.0)
+	ui.dial_x = beam.x
+
+func _animate(dt: float) -> void:
+	if parts.has("cat_tail"):
+		parts.cat_tail.rotation.y = 0.35 * sin(time * 0.9) + 0.15 * sin(time * 2.3)
+	var l: float = mats.lamp.get_shader_parameter("lamp")
+	lamp_halo.material_override.set_shader_parameter("power", l * (0.85 + 0.05 * sin(time * 9.0)))
+
+func _keep_smooth(dt: float) -> void:
+	# weaker phones: draw the 3D a little coarser, then drop the shadows
+	if time < 4.0 or quality > 2 or test:
+		return
+	slow = slow + dt if Engine.get_frames_per_second() < 34 else maxf(0.0, slow - dt)
+	if slow > 2.5:
+		slow = 0.0
+		quality += 1
+		get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.65][quality]
+		sun.shadow_enabled = quality < 3
+
+func _report(dt: float) -> void:
+	test_clock -= dt
+	if test_clock > 0.0:
+		return
+	test_clock = 0.1
+	var size := get_viewport().get_visible_rect().size
+	var pts := {}
+	for s: String in spots:
+		if spot_on(s):
+			var p := _mark_at(s)
+			pts[s] = [p.x / size.x, p.y / size.y]
+	var ground := {}
+	var points := test_points()
+	for g: String in points:
+		var p := cam.unproject_position(points[g])
+		ground[g] = [p.x / size.x, p.y / size.y]
+	JavaScriptBridge.eval("window.faros=" + JSON.stringify({ground = ground, state = state, spots = pts, x = beam.x, rope = at_rope, walking = keeper.walking(), at = [keeper.at.x, keeper.at.y], said = ui.thought_key, fps = Engine.get_frames_per_second(), letter = ui.letter.modulate.a, night = number, active = active, cam = [cam_focus.x, cam_dist], buttons = _buttons(size), extra = extra}))
+
+func _buttons(size: Vector2) -> Dictionary:
+	var out := {}
+	for b: Array in [["yes", ui.ask_yes], ["no", ui.ask_no], ["next", ui.next], ["again", ui.again], ["here", ui.here], ["lang", ui.lang_btn]]:
+		var c: Button = b[1]
+		if c.is_visible_in_tree():
+			var q := c.get_global_rect().get_center()
+			out[b[0]] = [q.x / size.x, q.y / size.y]
+	return out

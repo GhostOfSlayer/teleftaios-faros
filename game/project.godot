@@ -64,3 +64,7 @@ lamp_pos={
 "type": "vec3",
 "value": Vector3(0, 8, 0)
 }
+beam_aim={
+"type": "float",
+"value": 0.0
+}

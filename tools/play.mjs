@@ -1,6 +1,7 @@
-// Plays the first night in Chromium like a player would, and takes pictures.
+// Plays the nights in Chromium like a player would, and takes pictures.
 // URL_BASE=https://... plays a published version instead.
-// Run: node tools/play.mjs WEB_DIR OUT_DIR WIDTH HEIGHT [all|first|room|extras]  (needs playwright)
+// Run: node tools/play.mjs WEB_DIR OUT_DIR WIDTH HEIGHT [all|first|room|extras|PATH]  (needs playwright)
+// PATH plays one way through a later night: 2:orchard+cafe 2:school+orchard 2:cafe+school 3:chapel 3:boat 4:home 4:harbour 4:sea; 2:cafe plays only one place
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path';
 const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('playwright');
 const part = process.argv[6] || 'all';
@@ -21,8 +22,50 @@ const tap = async (name) => { const s = await until(s => s.spots[name], 'spot ' 
 const turn = async (to) => { for (let i = 0; i < 14; i++) { const s = await S(); const d = to - s.x; if (Math.abs(d) < .12) return; const px = Math.max(-W * .42, Math.min(W * .42, d / 7 * W)) * 1; await pg.mouse.move(W / 2, H - 40); await pg.mouse.down(); await pg.mouse.move(W / 2 + px / 2 + Math.sign(px) * 9, H - 40); await pg.mouse.move(W / 2 + px, H - 40); await pg.mouse.up(); let last; do { last = (await S()).x; await pg.waitForTimeout(350); } while (Math.abs((await S()).x - last) > .01); } };
 let ok = true;
 try {
-  await pg.goto(`${process.env.URL_BASE || `http://localhost:${srv.address().port}/`}#test${part === 'room' || part === 'extras' ? '-room' : ''}`); await until(s => s, 'boot', 90); say('booted');
+  await pg.goto(`${process.env.URL_BASE || `http://localhost:${srv.address().port}/`}#test${part === 'room' || part === 'extras' ? '-room' : /^\d:/.test(part) ? '-' + part[0] : ''}`); await until(s => s, 'boot', 90); say('booted');
   const go = async (g) => { const s = await S(); await pg.touchscreen.tap(Math.max(8, Math.min(W - 8, s.ground[g][0] * W)), s.ground[g][1] * H); await pg.waitForTimeout(400); await still(); await pg.waitForTimeout(400); return S(); };
+  const press = async (name) => { const s = await until(s => s.buttons[name], 'button ' + name); await pg.waitForTimeout(600); await pg.touchscreen.tap(s.buttons[name][0] * W, s.buttons[name][1] * H); await pg.waitForTimeout(500); };
+  const closeLetter = async (name) => { await until(s => s.letter > .95, 'letter'); if (name) await shot(name); await pg.touchscreen.tap(W / 2, H * .9); await pg.waitForTimeout(900); };
+  const wait = async (ms) => { await pg.waitForTimeout(ms); };
+  // go somewhere, again if the screen had not caught up yet
+  const goTill = async (g, f, what) => { for (let i = 0; i < 6; i++) { if (f(await S())) return; await go(g); } const s = await S(); if (!f(s)) { await shot('STUCK'); throw Error('cannot get to ' + what + ' ' + JSON.stringify(s)); } };
+  const light = async (rope, name) => { await tap(rope); await press('yes'); await until(s => s.state === 3, name + ' lit', 60); await wait(1500); await shot(name); };
+  const play2 = {
+    orchard: async () => {
+      await light('rope_orchard', 'orchard'); await turn(-9.4); await tap('cutting'); say((await S()).said); await tap('bed_b'); say((await S()).said); await shot('planted');
+      await tap('rope_orchard'); await turn(-13.5); await wait(1500); say((await S()).said); await shot('grown'); await goTill('terrace', s => s.spots.rope_terrace, 'the terrace'); await shot('terrace');
+      await tap('tin'); say((await S()).said); await tap('rope_terrace'); await turn(-1.2); await wait(800); await tap('tin'); await closeLetter('markos'); await goTill('below', s => s.at[0] < -6.9 && s.at[1] > -1, 'the ground');
+    },
+    cafe: async () => {
+      await light('rope_cafe', 'cafe'); await tap('cafe_door'); say((await S()).said);
+      for (const k of [1, 2]) { await tap('slate'); await closeLetter('slate'); await closeLetter('slate-mine'); say((await S()).said); await tap('rope_cafe'); await turn(-1.5); await wait(900); if (k === 1) await shot('half-cafe'); await turn(3.1); await wait(900); say((await S()).said); }
+      await tap('pot'); say((await S()).said); await tap('cafe_door'); say((await S()).said); await goTill('cafe', s => s.spots.list, 'the coffee house'); await wait(1800); await shot('inside-cafe'); await tap('list'); await closeLetter('stratis'); await tap('coffee'); say((await S()).said); await goTill('out', s => s.at[1] > .3, 'the street');
+    },
+    school: async () => {
+      await light('rope_school', 'school'); await turn(13.8); for (let i = 0; i < 3; i++) { await tap('cart'); await until(s => s.state === 3, 'cart'); await wait(300); } say((await S()).said); await shot('cart');
+      await tap('rope_school'); await turn(10.8); await wait(900); await shot('school-dark'); await goTill('class_in', s => s.spots.rope_class, 'the classroom'); await wait(1500); await shot('class-dark'); await tap('rope_class'); await turn(17.2); await wait(1200); await shot('class-lit'); await tap('board'); await closeLetter('anthi');
+      await tap('rope_class'); await turn(11); await goTill('street', s => s.at[1] > .3, 'the street');
+    },
+  };
+  if (/^\d:/.test(part)) {
+    const [n, way] = part.split(':'); await wait(3000); await shot('title'); await pg.touchscreen.tap(W / 2, H / 2); await until(s => s.state !== 0, 'start');
+    if (n === '2') {
+      const [a, b = '-'] = way.split('+'); await wait(3000); await shot('village'); say('fps', (await S()).fps); await play2[a](); if (b !== '-') { await play2[b]();
+      const third = { orchard: 'rope_orchard', cafe: 'rope_cafe', school: 'rope_school' }[['orchard', 'cafe', 'school'].find(p => p !== a && p !== b)]; await tap(third); say((await S()).said); await tap('bench'); await wait(3500); await shot('bench'); } else throw 0;
+    } else if (n === '3') {
+      await wait(4000); await shot('cove');
+      if (way === 'chapel') { await light('chapel', 'chapel-rope'); await turn(8.6); await wait(1200); await shot('sea-low'); await go('bed_r'); await shot('on-the-bed'); await goTill('mid', s => s.spots.middle, 'the middle rock'); await tap('middle'); await shot('middle'); await turn(21.4); await wait(1500); await shot('log'); say((await S()).said); await goTill('islet', s => s.spots.chapel_top, 'the chapel rock'); await goTill('chapel', s => s.spots.note, 'the chapel'); await wait(1500); await shot('in-chapel'); await tap('note'); await closeLetter('note'); await tap('votive'); say((await S()).said); await tap('bench'); }
+      else { await light('boat', 'boat-rope'); await turn(-8.8); await wait(1200); await shot('sea-low'); await goTill('raft', s => s.spots.raft, 'the raft'); await shot('on-raft'); await tap('raft'); await turn(-15.8); await wait(3000); await shot('raft-up'); say((await S()).said); await goTill('rock', s => s.spots.ledge, 'the rock'); await tap('letter'); await closeLetter('letter'); await tap('deck'); }
+      await wait(3500); await shot('sit');
+    } else {
+      await wait(5000); await tap('tower'); say((await S()).said); await tap('rope_a'); await wait(1500); await shot('ring'); const to = { home: 5, harbour: -18.6, sea: 24 }[way]; await turn(to); await wait(2500); await shot('aim-' + way); say((await S()).said); await press('here'); await until(s => s.state !== 2, 'lit', 60); await wait(1200); await shot('lit');
+      if (way === 'home') { await goTill('room', s => s.spots.chair, 'the table'); await tap('chair'); await wait(3000); await shot('sit'); }
+      if (way === 'harbour') { const e = Date.now() + 240000; let k = 0; for (;;) { const s = await S(); if (s.state >= 5) break; if (Date.now() > e) throw Error('the boats never left ' + JSON.stringify(s)); await turn(Math.max(-34, s.extra.sail - .9)); if (k++ % 4 === 0) await shot('sail'); } await wait(5000); await shot('past'); }
+      if (way === 'sea') { await until(s => s.said === 's_wait', 'silence', 90); await shot('silence'); await until(s => s.said === 's_one', 'one', 90); await wait(1500); await shot('one'); await until(s => s.said === 's_eleven', 'eleven', 120); await wait(500); await shot('eleven'); }
+    }
+    await until(s => /dawn/.test(s.said), 'dawn', 90); await wait(2500); await shot('dawn'); await until(s => s.state === 6, 'over', 120); await wait(3500); await shot('end'); say('end card');
+    await press('next'); await until(s => s.state !== 6 && s.night === Math.min(4, +n + 1), 'next night', 30); await wait(2500); await shot('next'); say('next night', (await S()).night); throw 0;
+  }
   let s;
   if (part !== 'room' && part !== 'extras') {
   await pg.waitForTimeout(3500); await shot('title');
@@ -45,6 +88,6 @@ try {
   await go('yard'); s = await S(); say('unbolt:', s.said, s.at); if (s.at[1] < -1) throw Error('should be able to leave from inside'); await go('room'); await tap('letter'); await until(s => s.letter > .95, 'letter'); await shot('letter'); await pg.touchscreen.tap(W / 2, H * .9); await until(s => s.letter < .05 && s.state === 3, 'letter closed');
   await tap('jar'); await shot('jar'); await tap('chair'); await until(s => s.state === 5, 'ending'); await pg.waitForTimeout(4000); await shot('sit');
   await until(s => s.said === 'dawn', 'dawn', 90); await pg.waitForTimeout(1500); await shot('dawn'); await until(s => s.state === 6, 'over', 120); await pg.waitForTimeout(3500); await shot('end');
-  const u = Math.min(W, H) / 720, wide = W > H; await pg.touchscreen.tap(W / 2, H * .09 + (wide ? 175 : 215) * u); await until(s => s.state !== 6, 'play again', 30); await pg.waitForTimeout(3000); await shot('again'); say('finished');
+  await press('again'); await until(s => s.state !== 6, 'play again', 30); await pg.waitForTimeout(3000); await shot('again'); say('finished');
 } catch (e) { if (e === 0) say('finished this part'); else { ok = false; say('FAILED', e.message); } }
 console.log([...new Set(log)].slice(0, 12).join('\n')); await b.close(); srv.close(); process.exit(ok ? 0 : 1);

@@ -1,0 +1,78 @@
+class_name Save
+extends RefCounted
+## What the game remembers between nights and visits.
+
+const PATH := "user://faros.cfg"
+const JARS := {orchard = "markos", cafe = "stratis", school = "anthi"}   # place of the second night, whose oil it burns
+const PLACES := 6                                                         # the house, three in the village, two in the cove
+
+static var unlocked := 1             # last night one may start
+static var night := 1                # the one being played
+static var lit: Array[String] = []   # places that were given light in this story
+static var ever: Array[String] = []  # places ever seen in any story
+static var endings: Array[String] = []
+static var quick := false            # came straight from the night before, so no title
+static var keep := true              # tests play without touching the file
+static var loaded := false
+
+
+static func start() -> void:
+	if loaded:
+		return
+	loaded = true
+	var c := ConfigFile.new()
+	if keep and c.load(PATH) == OK:
+		unlocked = clampi(int(c.get_value("faros", "unlocked", 1)), 1, 4)
+		lit.assign(c.get_value("faros", "lit", []))
+		ever.assign(c.get_value("faros", "ever", []))
+		endings.assign(c.get_value("faros", "endings", []))
+		Texts.lang = c.get_value("faros", "lang", "el")
+	night = unlocked
+
+static func store() -> void:
+	if not keep:
+		return
+	var c := ConfigFile.new()
+	c.set_value("faros", "unlocked", unlocked)
+	c.set_value("faros", "lit", lit)
+	c.set_value("faros", "ever", ever)
+	c.set_value("faros", "endings", endings)
+	c.set_value("faros", "lang", Texts.lang)
+	c.save(PATH)
+
+static func light(place: String) -> void:
+	if not lit.has(place):
+		lit.append(place)
+
+static func remember(place: String) -> void:
+	if not ever.has(place):
+		ever.append(place)
+
+static func finished(n: int) -> void:
+	unlocked = maxi(unlocked, mini(n + 1, 4))
+	store()
+
+## Starting a night again undoes what was burned on it and after it.
+static func rewind(n: int) -> void:
+	var later := {1: ["home", "orchard", "cafe", "school", "chapel", "boat"], 2: ["orchard", "cafe", "school", "chapel", "boat"], 3: ["chapel", "boat"], 4: []}
+	for p: String in later[n]:
+		lit.erase(p)
+	# a night chosen from the title may have no story before it
+	if n > 1: light("home")
+	if n > 2:
+		for p: String in ["orchard", "cafe"]:
+			if lit.filter(func(q: String) -> bool: return JARS.has(q)).size() < 2:
+				light(p)
+
+## The jar that the second night left unburned.
+static func left_jar() -> String:
+	for p: String in JARS:
+		if not lit.has(p):
+			return JARS[p]
+	return "anthi"
+
+static func dark_place() -> String:
+	for p: String in JARS:
+		if not lit.has(p):
+			return p
+	return "school"

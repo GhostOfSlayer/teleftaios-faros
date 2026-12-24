@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Titles, thoughts, oil drops, the rope dial, the letter and the end card.
 
 signal language_changed
+signal night_chosen(n: int)
 
 const GOLD := Color(1.0, 0.80, 0.48)
 const PALE := Color(0.90, 0.92, 0.98)
@@ -25,6 +26,21 @@ var end_box := VBoxContainer.new()
 var end1 := Label.new()
 var end2 := Label.new()
 var again := Button.new()
+var next := Button.new()
+var nights := HBoxContainer.new()
+var ask_box := PanelContainer.new()
+var ask_text := Label.new()
+var ask_yes := Button.new()
+var ask_no := Button.new()
+var ask_key := ""
+var here := Button.new()             # last night: "light it here"
+var letter_key := "letter"
+var slate := false                   # chalk on a board instead of ink on paper
+var end_keys: Array[String] = ["end1", "end2"]
+var next_key := "next2"
+var again_key := "again"
+var night_key := "night1"
+var paper := StyleBoxFlat.new()
 var lang_btn := Button.new()
 var sound_btn := Button.new()
 var veil := ColorRect.new()
@@ -38,6 +54,8 @@ var hand := 0.0                      # "drag here" hint
 var thought_key := ""
 var thought_left := 0.0
 var sound_on := true
+var fades := {}
+var lines := VBoxContainer.new()
 var time := 0.0
 
 
@@ -64,8 +82,6 @@ func _ready() -> void:
 	thought.add_theme_stylebox_override("normal", plate)
 	thought.remove_theme_color_override("font_shadow_color")
 
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = Color(0.93, 0.87, 0.73)
 	paper.set_corner_radius_all(5)
 	paper.shadow_color = Color(0, 0, 0, 0.55)
 	paper.shadow_size = 26
@@ -106,19 +122,77 @@ func _ready() -> void:
 	end_box.add_theme_constant_override("separation", 16)
 	end_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(end_box)
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override("panel", plate)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_box.add_child(card)
+	lines.custom_minimum_size.x = 600
+	lines.add_theme_constant_override("separation", 10)
+	card.add_child(lines)
 	for l: Label in [end1, end2]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_theme_color_override("font_color", Color(0.20, 0.07, 0.08))
-		end_box.add_child(l)
+		l.add_theme_color_override("font_color", Color(1.0, 0.95, 0.86))
+		lines.add_child(l)
 	end1.add_theme_font_size_override("font_size", 54)
 	end2.add_theme_font_size_override("font_size", 30)
-	_style_button(again, 30)
-	again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	again.custom_minimum_size = Vector2(330, 88)
-	end_box.add_child(again)
+	for b: Button in [next, again]:
+		_style_button(b, 30)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.custom_minimum_size = Vector2(360, 84)
+		end_box.add_child(b)
 	end_box.modulate.a = 0.0
 	end_box.visible = false
+
+	nights.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	nights.anchor_top = 0.35
+	nights.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	nights.add_theme_constant_override("separation", 14)
+	root.add_child(nights)
+
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.015, 0.03, 0.065, 0.88)
+	box.set_corner_radius_all(26)
+	box.set_content_margin_all(24)
+	ask_box.add_theme_stylebox_override("panel", box)
+	ask_box.anchor_left = 0.5
+	ask_box.anchor_right = 0.5
+	ask_box.anchor_top = 0.94
+	ask_box.anchor_bottom = 0.94
+	ask_box.offset_left = -330
+	ask_box.offset_right = 330
+	ask_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	ask_box.visible = false
+	root.add_child(ask_box)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 20)
+	ask_box.add_child(rows)
+	ask_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ask_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ask_text.add_theme_font_size_override("font_size", 31)
+	ask_text.add_theme_color_override("font_color", PALE)
+	rows.add_child(ask_text)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 20)
+	rows.add_child(cols)
+	for b: Button in [ask_no, ask_yes]:
+		_style_button(b, 29)
+		b.custom_minimum_size = Vector2(0, 84)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cols.add_child(b)
+
+	_style_button(here, 31)
+	here.anchor_left = 0.5
+	here.anchor_right = 0.5
+	here.anchor_top = 0.13
+	here.anchor_bottom = 0.13
+	here.offset_left = -165
+	here.offset_right = 165
+	here.offset_bottom = 88
+	here.modulate.a = 0.0
+	here.visible = false
+	root.add_child(here)
 
 	_style_button(lang_btn, 25)
 	_style_button(sound_btn, 25)
@@ -139,6 +213,7 @@ func _ready() -> void:
 		AudioServer.set_bus_mute(0, not sound_on)
 		canvas.queue_redraw())
 	root.move_child(canvas, -1)
+	_paper()
 	retext()
 
 func _label(root: Control, l: Label, size: int, col: Color, y: float) -> void:
@@ -173,29 +248,82 @@ func _style_button(b: Button, size: int) -> void:
 
 func retext() -> void:
 	title.text = Texts.t("title")
-	sub.text = Texts.t("night")
+	sub.text = Texts.t(night_key)
 	tap.text = Texts.t("tap")
-	letter_text.text = Texts.t("letter")
-	letter_close.text = Texts.t("close")
-	end1.text = Texts.t("end1")
-	end2.text = Texts.t("end2")
-	again.text = Texts.t("again")
+	letter_text.text = Texts.t(letter_key)
+	letter_close.text = Texts.t(("close_board" if letter_key == "letter_anthi" else "close_chalk") if slate else "close")
+	end1.text = Texts.t(end_keys[0])
+	end2.text = "\n".join(end_keys.slice(1).map(Texts.t))
+	again.text = Texts.t(again_key)
+	next.text = Texts.t(next_key)
+	next.visible = next_key != ""
+	ask_text.text = Texts.t(ask_key)
+	ask_yes.text = Texts.t("yes")
+	ask_no.text = Texts.t("no")
+	here.text = Texts.t("here")
 	lang_btn.text = "EN" if Texts.lang == "el" else "ΕΛ"
 	if thought_key != "":
 		thought.text = Texts.t(thought_key)
 	canvas.queue_redraw()
 
 func say(key: String, secs := 5.5) -> void:
+	if not Texts.T.has(key):
+		return
 	thought_key = key
 	thought.text = Texts.t(key)
 	thought_left = secs
+
+## A letter on paper, or words in chalk.
+func open_letter(key: String, on_slate := false) -> void:
+	letter_key = key
+	slate = on_slate
+	_paper()
+	retext()
+	fade(letter, 1.0, 0.7)
+
+func _paper() -> void:
+	paper.bg_color = Color(0.075, 0.115, 0.105) if slate else Color(0.93, 0.87, 0.73)
+	paper.border_color = Color(0.34, 0.21, 0.12)
+	paper.set_border_width_all(16 if slate else 0)
+	letter_text.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85) if slate else INK)
+	letter_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if slate and letter_key != "letter_anthi" else HORIZONTAL_ALIGNMENT_LEFT
+	letter_text.add_theme_font_size_override("font_size", 38 if slate and letter_key != "letter_anthi" else 30)
+	letter_close.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85, 0.55) if slate else Color(INK, 0.62))
+
+func ask(key: String) -> void:
+	ask_key = key
+	retext()
+	hush()
+	ask_box.visible = true
+	ask_box.modulate.a = 0.0
+	fade(ask_box, 1.0, 0.35)
+
+## Round buttons for the nights one may start.
+func offer_nights(count: int, current: int) -> void:
+	if count < 2:
+		return
+	for i in count:
+		var b := Button.new()
+		b.text = ["Α΄", "Β΄", "Γ΄", "Δ΄"][i]
+		_style_button(b, 30)
+		b.custom_minimum_size = Vector2(88, 88)
+		for look: String in ["normal", "hover"]:      # solid, because the tower may stand right behind
+			var f: StyleBoxFlat = b.get_theme_stylebox(look)
+			f.bg_color = Color(0.03, 0.06, 0.12, 0.94)
+			if i + 1 == current: f.border_color = GOLD
+		if i + 1 != current: b.add_theme_color_override("font_color", Color(GOLD, 0.65))
+		b.pressed.connect(func() -> void: night_chosen.emit(i + 1))
+		nights.add_child(b)
 
 func hush() -> void:
 	thought_left = 0.0
 
 func fade(c: CanvasItem, a: float, secs := 0.8) -> Tween:
+	if fades.has(c) and fades[c].is_valid():
+		fades[c].kill()
 	var tw := create_tween()
 	tw.tween_property(c, "modulate:a", a, secs)
+	fades[c] = tw
 	return tw
 
 func _process(dt: float) -> void:
@@ -212,6 +340,7 @@ func _process(dt: float) -> void:
 	thought.offset_right = -side
 	thought.offset_top = -thought.get_minimum_size().y
 	thought.offset_bottom = 0
+	lines.custom_minimum_size.x = clampf(canvas.size.x - 120.0, 560.0, 860.0)
 	tap.self_modulate.a = 0.6 + 0.4 * sin(time * 2.2)
 	canvas.queue_redraw()
 
