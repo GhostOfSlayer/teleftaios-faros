@@ -26,7 +26,7 @@ canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
   if (real > 2) try { Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 }); } catch (e) {}
   const load = document.getElementById('load'), fill = document.getElementById('fill'), msg = document.getElementById('msg');
   const fail = (e) => { console.error(e); msg.textContent = 'Δεν άνοιξε το παιχνίδι: ' + (e && e.message || e); };
-  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3161684,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+  const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9840764,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) fail(missing.join(', '));
   else engine.startGame({ onProgress: (a, b) => { if (b > 0) fill.style.width = Math.max(2, a / b * 100) + '%'; } })
