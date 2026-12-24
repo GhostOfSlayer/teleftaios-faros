@@ -1,0 +1,40 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+#include "beam.gdshaderinc"
+
+uniform int era = 0;          // 0 both times, 1 only now, 2 only in the light
+uniform bool front_wall = false;
+uniform float lamp = 1.0;     // strength of baked and glowing light
+uniform float highlight = 0.0;
+global uniform float cutaway;
+varying vec3 wp;
+varying vec3 wn;
+
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	float d = beam_d(wp, TIME);
+	if (era == 1 && d < 1.0) discard;
+	if (era == 2 && d >= 1.0) discard;
+	if (front_wall && wp.y > 1.82) {
+		float h = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453);
+		if (h < cutaway * 1.02) discard;
+	}
+	vec3 n = wn;
+	if (!FRONT_FACING) { n = -n; NORMAL = -NORMAL; }
+	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = col;
+	vec3 warm = mix(col, vec3(dot(col, vec3(0.35, 0.55, 0.10))), 0.14);
+	float inside = 1.0 - smoothstep(0.93, 1.0, d);
+	float fall = mix(1.0, 0.62, smoothstep(0.2, 1.0, d));
+	float lam = 0.38 + 0.62 * clamp(dot(n, normalize(vec3(-0.55, 0.62, 0.56))) * 0.75 + 0.25, 0.0, 1.0);
+	vec3 e = (warm * 0.95 + 0.012) * inside * fall * lam * vec3(1.78, 1.32, 0.84);
+	e += col * COLOR.a * vec3(2.4, 1.5, 0.75) * lamp * (COLOR.a > 0.9 ? 1.0 : 1.25);
+	float rim = exp(-pow((d - 1.0) * 46.0, 2.0)) * step(0.02, beam_on);
+	e += vec3(1.7, 0.95, 0.32) * rim * 0.75;
+	e += col * highlight * vec3(1.0, 0.8, 0.45);
+	EMISSION = e;
+}

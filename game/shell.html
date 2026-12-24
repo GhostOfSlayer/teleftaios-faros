@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<title>Τελευταίος Φάρος</title>
+<meta name="claude:search" content="A calm 3D puzzle game set on a small Greek island at night. The player turns a lighthouse beam; whatever it lights returns to how it once was, and the player finds the way into a ruined house. Low-poly look, plays in the browser on a phone or computer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#060b17;overflow:hidden;touch-action:none;color:#f5e3c0;font-family:Georgia,"Times New Roman",serif}
+canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#060b17;transition:opacity .9s;text-align:center;padding:24px}
+#load h1{font-size:clamp(32px,9vw,54px);font-weight:400;margin:0;line-height:1.05}
+#bar{width:min(240px,60vw);height:3px;background:#1b2a45;border-radius:2px}
+#fill{height:100%;width:2%;background:#ffcc7a;border-radius:2px;box-shadow:0 0 14px #ffb347;transition:width .25s}
+#msg{margin:0;font-size:17px;color:#aebbd6;max-width:32ch;line-height:1.45}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load"><h1>Τελευταίος Φάρος</h1><div id="bar"><div id="fill"></div></div><p id="msg">Ανάβει η λάμπα…</p></div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+  // very sharp phone screens are drawn at 2x at most, to keep the game smooth
+  const real = window.devicePixelRatio || 1;
+  if (real > 2) try { Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 }); } catch (e) {}
+  const load = document.getElementById('load'), fill = document.getElementById('fill'), msg = document.getElementById('msg');
+  const fail = (e) => { console.error(e); msg.textContent = 'Δεν άνοιξε το παιχνίδι: ' + (e && e.message || e); };
+  const engine = new Engine($GODOT_CONFIG);
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) fail(missing.join(', '));
+  else engine.startGame({ onProgress: (a, b) => { if (b > 0) fill.style.width = Math.max(2, a / b * 100) + '%'; } })
+    .then(() => { load.style.opacity = 0; setTimeout(() => load.remove(), 1000); }, fail);
+}
+</script>
+</body>
+</html>
