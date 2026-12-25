@@ -137,7 +137,7 @@ func use(s: String) -> void:
 			ui.say("cat", 6.5)
 		"chair":
 			sit(Vector3(9.25, 1.72, -2.55), -PI / 2)
-			get_tree().create_timer(2.0).timeout.connect(func() -> void: ui.say("h_sit", 5.0))
+			get_tree().create_timer(2.0, false).timeout.connect(func() -> void: ui.say("h_sit", 5.0))
 			_the_end("home", 8.5, ["h_dawn"], 6.0)
 
 func blocked(to: Vector2) -> String:

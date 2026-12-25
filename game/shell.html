@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Τελευταίος Φάρος</title>
+<meta name="theme-color" content="#060b17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="menu.css">
 <meta name="claude:search" content="A calm 3D puzzle game set on a small Greek island at night. The player turns a lighthouse beam; whatever it lights returns to how it once was, and the player finds the way into a ruined house. Low-poly look, plays in the browser on a phone or computer.">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
@@ -18,6 +23,9 @@ canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
 <div id="load"><h1>Τελευταίος Φάρος</h1><div id="bar"><div id="fill"></div></div><p id="msg">Ανάβει η λάμπα…</p></div>
+<script>window.FAROS_VERSION = '__VERSION__';</script>
+<script src="config.js"></script>
+<script src="menu.js"></script>
 <script src="$GODOT_URL"></script>
 <script>
 {
@@ -30,7 +38,7 @@ canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) fail(missing.join(', '));
   else engine.startGame({ onProgress: (a, b) => { if (b > 0) fill.style.width = Math.max(2, a / b * 100) + '%'; } })
-    .then(() => { load.style.opacity = 0; setTimeout(() => load.remove(), 1000); }, fail);
+    .then(() => { load.style.opacity = 0; farosShell.started(); setTimeout(() => load.remove(), 1000); }, fail);
 }
 </script>
 </body>
