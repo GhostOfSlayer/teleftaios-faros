@@ -1,12 +1,77 @@
-# Τελευταίος Φάρος
+<div align="center">
 
-Ένα ήρεμο 3D παιχνίδι γρίφων. Είσαι ο φύλακας ενός φάρου σε ένα έρημο ελληνικό νησάκι. Ό,τι φωτίζεις γίνεται όπως ήταν παλιά, ό,τι μένει στο σκοτάδι είναι ερείπιο.
+# Τελευταίος Φάρος · The Last Lighthouse
 
-**[Παίξε το εδώ](https://ghostofslayer.github.io/teleftaios-faros/)**
+**Ό,τι φωτίζεις γίνεται όπως ήταν. Whatever you light becomes what it was.**
 
-Τέσσερις νύχτες και τρία τέλη, στον browser, σε κινητό και υπολογιστή, στα ελληνικά και στα αγγλικά. Το παιχνίδι θυμάται σε ποια νύχτα έφτασες. Για να ανοίξεις κατευθείαν μια νύχτα, βάλε στο τέλος του link `#2`, `#3` ή `#4`.
+Ένα ήρεμο 3D παιχνίδι γρίφων για κινητό και υπολογιστή, στα ελληνικά και στα αγγλικά.
+A calm 3D puzzle game for phone and desktop, in Greek and English.
 
-## Τι είναι πού
+[![Play now](https://img.shields.io/badge/▶_Παίξε_τώρα_·_Play_now-ff6a2b?style=for-the-badge)](https://ghostofslayer.github.io/teleftaios-faros/)
+
+![Τρεις οθόνες του παιχνιδιού: ο φάρος στον τίτλο, ένα σπίτι που ζωντανεύει στο φως και το εσωτερικό του ξωκλησιού](docs/media/banner.jpg)
+
+[Ελληνικά](#η-ιστορία) · [English](#the-story)
+
+</div>
+
+## Η ιστορία
+
+Είσαι ο φύλακας ενός φάρου σε ένα έρημο ελληνικό νησάκι. Έμειναν πέντε βάζα λάδι. Κάθε νύχτα ανάβεις τη λάμπα, και όπου πέσει το φως το νησί γίνεται όπως ήταν όταν ζούσε κόσμος. Ό,τι μένει στο σκοτάδι είναι ερείπιο.
+
+## Πώς παίζεται
+
+1. **Άναψε.** Ανέβα στον φάρο και άναψε τη λάμπα.
+2. **Στρέψε το φως.** Πιάσε ένα σχοινί και σύρε. Άλλα υπάρχουν μόνο στο φως και άλλα μόνο στο σκοτάδι.
+3. **Περπάτα και διάβασε.** Πάτα για να πας κάπου. Τα γράμματα λένε ποιοι έμεναν εδώ.
+
+<table><tr>
+<td><img src="docs/media/rope.jpg" alt="Το σχοινί στρέφει το φως του φάρου"></td><td><img src="docs/media/cafe.jpg" alt="Το καφενείο μισό στο φως και μισό στο σκοτάδι"></td><td><img src="docs/media/letter.jpg" alt="Το γράμμα της Λενιώς"></td><td><img src="docs/media/sea.jpg" alt="Η θάλασσα χαμηλώνει μέσα στο φως"></td>
+</tr></table>
+
+## Τι έχει
+
+- 4 νύχτες και 3 τέλη
+- Αποθήκευση της νύχτας που έφτασες
+- Χωρίς λογαριασμό και χωρίς διαφημίσεις
+- Δικά του 3D μοντέλα (Blender) και ήχοι φτιαγμένοι με κώδικα
+
+🎧 Παίζεται καλύτερα με ακουστικά.
+
+## The story
+
+You are the keeper of a lighthouse on a deserted Greek islet. Five jars of oil are left. Each night you light the lamp, and wherever the light falls the island becomes what it was when people lived there. What stays in the dark is a ruin.
+
+## How to play
+
+1. **Light it.** Climb the lighthouse and light the lamp.
+2. **Turn the beam.** Take a rope and drag. Some things exist only in the light, others only in the dark.
+3. **Walk and read.** Tap to go somewhere. The letters tell you who lived here.
+
+Four nights, three endings, progress saved on your device. No account, no ads. Switch language from the ☰ menu.
+
+## Συντελεστές · Credits
+
+- **Παιχνίδι και ιστορία · Game and story:** [GhostOfSlayer](https://github.com/GhostOfSlayer)
+- **Κώδικας, μοντέλα και ήχοι · Code, models and sounds:** φτιαγμένα μαζί με το **Claude** (Anthropic AI) · made together with **Claude** (Anthropic AI)
+- **Μηχανή · Engine:** [Godot](https://godotengine.org) (MIT)
+- **Εργαλεία · Tools:** Blender, Python
+- **Γραμματοσειρά · Font:** GFS Didot, Greek Font Society (SIL OFL)
+
+## Άδεια · License
+
+Ο κώδικας είναι MIT. Η ιστορία, τα κείμενα, τα μοντέλα, οι ήχοι και οι εικόνες έχουν όλα τα δικαιώματα κατοχυρωμένα. Δες το [LICENSE](LICENSE).
+
+The code is MIT. The story, text, models, sounds and images are all rights reserved. See [LICENSE](LICENSE).
+
+---
+
+<details>
+<summary><b>Για προγραμματιστές · For developers</b></summary>
+
+<br>
+
+Για να ανοίξεις κατευθείαν μια νύχτα, βάλε στο τέλος του link `#2`, `#3` ή `#4`. Ο κώδικας έχει spoilers.
 
 | Φάκελος | Τι έχει |
 | --- | --- |
@@ -15,7 +80,7 @@
 | `web_src/` | Ό,τι είναι γύρω από το παιχνίδι στον browser: μενού και ρυθμίσεις, σχόλια, μέτρηση, εγκατάσταση και λειτουργία χωρίς internet. |
 | `tools/` | Μοντέλα προς Godot, σύνθεση των ήχων, έλεγχος κανόνων, αυτόματο παίξιμο. |
 
-## Εντολές
+**Εντολές**
 
 ```sh
 # μοντέλα (Python με bpy και numpy)
@@ -36,11 +101,11 @@ tools/build_web.sh
 node tools/play.mjs web /tmp/pics 390 780
 ```
 
-## Έκδοση, σχόλια και μέτρηση
+**Έκδοση, σχόλια και μέτρηση**
 
 - Ο αριθμός έκδοσης είναι στο `web_src/VERSION`.
 - Τα σχόλια και η ανώνυμη μέτρηση πηγαίνουν σε δύο Google Forms. Τρέξε το `tools/make_forms.gs` στο [script.google.com](https://script.google.com) και βάλε ό,τι τυπώσει στο `web_src/config.js`. Όσο είναι άδειο, δεν στέλνεται τίποτα.
 
-Τα γράμματα είναι GFS Didot (άδεια OFL, στο `game/fonts/OFL.txt`).
-
 Η δημοσιευμένη έκδοση είναι το περιεχόμενο του `web/` στο branch `gh-pages`.
+
+</details>
