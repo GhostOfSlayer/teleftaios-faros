@@ -55,7 +55,7 @@ func _skip_to_room() -> void:
 
 func begin() -> void:
 	ui.say("start", 4.0)
-	get_tree().create_timer(4.6).timeout.connect(func() -> void:
+	get_tree().create_timer(4.6, false).timeout.connect(func() -> void:
 		if state == FIRST_DARK and goal == "": ui.say("goto", 8.0))
 
 func mix_levels() -> Dictionary:

@@ -25,6 +25,7 @@ func _ready() -> void:
 			Save.night = int(h[1])
 			Save.store()
 	Save.start()
+	Shell.start(get_tree())
 	Save.rewind(Save.night)
 	RenderingServer.global_shader_parameter_set("beam_on", 0.0)
 	RenderingServer.global_shader_parameter_set("beam_aim", 0.0)

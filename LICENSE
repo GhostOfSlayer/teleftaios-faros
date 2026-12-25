@@ -41,7 +41,7 @@ copy, change or redistribute them without the owner's written consent:
   language (including the text in game/scripts/texts.gd);
 - the 3D models (blender/*.blend and game/models/);
 - the sounds (game/audio/);
-- the screenshots and images (docs/media/).
+- the images (docs/media/ and web_src/icon-*.png).
 
 
 3. MATERIAL BY OTHERS
