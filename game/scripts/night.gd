@@ -70,11 +70,11 @@ func _ready() -> void:
 	keeper.nav = nav
 	_build_sound()
 	add_child(ui)
+	Shell.note("night %d" % number)
 	ui.night_key = subtitle if subtitle != "" else "night%d" % number
 	ui.again.pressed.connect(func() -> void: play_night(number))
 	ui.next.pressed.connect(func() -> void: play_night(number + 1))
 	ui.night_chosen.connect(play_night)
-	ui.language_changed.connect(Save.store)
 	ui.ask_yes.pressed.connect(func() -> void: _answer(true))
 	ui.ask_no.pressed.connect(func() -> void: _answer(false))
 	keeper.arrived.connect(_on_arrived)
@@ -89,7 +89,7 @@ func _ready() -> void:
 		ui.title.modulate.a = 0.0
 		ui.tap.modulate.a = 0.0
 		ui.sub.add_theme_font_size_override("font_size", 46)
-		get_tree().create_timer(3.2).timeout.connect(func() -> void:
+		get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
 			if state == TITLE: _begin())
 	else:
 		ui.offer_nights(Save.unlocked, number)
@@ -377,6 +377,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			press_x = rope_target
 		elif pressed:
 			pressed = false
+			if dragged and at_rope != "":
+				Shell.note("turn %.1f" % rope_target)
 			if not dragged:
 				_tap(e.position)
 	elif e is InputEventMouseMotion and pressed:
@@ -415,6 +417,7 @@ func _tap(p: Vector2) -> void:
 
 func _begin() -> void:
 	state = FIRST_DARK
+	Shell.count("start %d" % number)
 	start_music()
 	ui.nights.visible = false
 	for l: Label in [ui.title, ui.sub, ui.tap]:
@@ -424,11 +427,13 @@ func _begin() -> void:
 ## Say one thing, then another, unless something else has been said by then.
 func say_then(a: String, secs: float, b: String, secs_b := 6.0) -> void:
 	ui.say(a, secs)
-	get_tree().create_timer(secs + 0.5).timeout.connect(func() -> void:
+	get_tree().create_timer(secs + 0.5, false).timeout.connect(func() -> void:
 		if ui.thought_key == a and state in [FIRST_DARK, PLAY, ENDING]: ui.say(b, secs_b))
 
 func read(key: String, on_slate := false, then := Callable()) -> void:
 	state = READING
+	Shell.note("read " + key)
+	Shell.buzz(15)
 	after_letter = then
 	play("chalk" if on_slate and key.begins_with("slate") else "paper")
 	ui.hush()
@@ -491,6 +496,7 @@ func _pick(p: Vector2) -> Variant:
 # ------------------------------------------------------------------ walking and using
 
 func go_spot(s: String) -> void:
+	Shell.note("to " + s)
 	revealed = false
 	_leave_rope()
 	goal = s
@@ -499,6 +505,7 @@ func go_spot(s: String) -> void:
 	keeper.walk(nav.path(keeper.at, spots[s].stand))
 
 func go_to(p: Vector2) -> void:
+	Shell.note("walk %.1f %.1f" % [p.x, p.y])
 	revealed = false
 	_leave_rope()
 	goal = ""
@@ -556,6 +563,7 @@ func _answer(yes: bool) -> void:
 		return
 	ui.fade(ui.ask_box, 0.0, 0.25).tween_callback(func() -> void: ui.ask_box.visible = false)
 	state = PLAY
+	Shell.note(("yes " if yes else "no ") + asking)
 	if yes:
 		_burn(ropes[asking], asking, false)
 
@@ -576,6 +584,7 @@ func _burn(place: String, rope: String, again: bool) -> void:
 			Save.light(place)
 			Save.remember(place)
 			play("ignite")
+			Shell.buzz(60)
 			ui.drops -= 1)
 	var lamp: float = mats.lamp.get_shader_parameter("lamp")
 	tw.tween_method(set_lamp, lamp, 1.25, 0.9)
@@ -621,6 +630,7 @@ func daybreak(delay: float, words: Array[String], light_to: float) -> void:
 	tw.tween_callback(func() -> void:
 		state = OVER
 		Save.finished(number)
+		Shell.count("done %d" % number)
 		ui.hush()
 		ui.retext()
 		ui.end_box.visible = true
@@ -655,6 +665,7 @@ func _process(dt: float) -> void:
 		if absf(beam.x - clicked_x) > 0.22:
 			clicked_x = beam.x
 			play("click", -10, randf_range(0.94, 1.06))
+			Shell.buzz(8)
 	beam.apply()
 	nav.update()
 	if state == PLAY:
@@ -732,7 +743,7 @@ func _report(dt: float) -> void:
 
 func _buttons(size: Vector2) -> Dictionary:
 	var out := {}
-	for b: Array in [["yes", ui.ask_yes], ["no", ui.ask_no], ["next", ui.next], ["again", ui.again], ["here", ui.here], ["lang", ui.lang_btn]]:
+	for b: Array in [["yes", ui.ask_yes], ["no", ui.ask_no], ["next", ui.next], ["again", ui.again], ["here", ui.here]]:
 		var c: Button = b[1]
 		if c.is_visible_in_tree():
 			var q := c.get_global_rect().get_center()

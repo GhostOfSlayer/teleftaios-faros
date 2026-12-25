@@ -7,7 +7,7 @@ const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('play
 const part = process.argv[6] || 'all';
 const [dir, out, W, H] = [process.argv[2], process.argv[3], +process.argv[4], +process.argv[5]];
 fs.mkdirSync(out, { recursive: true });
-const type = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const type = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css' };
 const srv = http.createServer((q, r) => { const f = path.join(dir, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
 const proxy = process.env.URL_BASE && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
 const b = await chromium.launch({ proxy, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });

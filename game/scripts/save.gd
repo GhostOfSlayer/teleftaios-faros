@@ -3,6 +3,7 @@ extends RefCounted
 ## What the game remembers between nights and visits.
 
 const PATH := "user://faros.cfg"
+const KEY := "faros.save"      # in the browser, where the menu can export, import and erase it
 const JARS := {orchard = "markos", cafe = "stratis", school = "anthi"}   # place of the second night, whose oil it burns
 const PLACES := 6                                                         # the house, three in the village, two in the cove
 
@@ -23,17 +24,31 @@ static func start() -> void:
 		return
 	loaded = true
 	var c := ConfigFile.new()
-	if keep and c.load(PATH) == OK:
+	var web: Variant = Shell.read(KEY) if keep else null
+	if web is Dictionary:
+		unlocked = clampi(int(web.get("unlocked", 1)), 1, 4)
+		lit.assign(web.get("lit", []).filter(func(p: Variant) -> bool: return p is String))
+		ever.assign(web.get("ever", []).filter(func(p: Variant) -> bool: return p is String))
+		endings.assign(web.get("endings", []).filter(func(p: Variant) -> bool: return p is String))
+		crank = bool(web.get("crank", false))
+	elif keep and c.load(PATH) == OK:
 		unlocked = clampi(int(c.get_value("faros", "unlocked", 1)), 1, 4)
 		lit.assign(c.get_value("faros", "lit", []))
 		ever.assign(c.get_value("faros", "ever", []))
 		endings.assign(c.get_value("faros", "endings", []))
 		crank = c.get_value("faros", "crank", false)
 		Texts.lang = c.get_value("faros", "lang", "el")
+		if Shell.web():          # a save from before 1.1 moves to the browser's own storage
+			if Shell.read("faros.settings") == null:
+				Shell.write("faros.settings", {lang = Texts.lang})
+			store()
 	night = unlocked
 
 static func store() -> void:
 	if not keep:
+		return
+	if Shell.web():
+		Shell.write(KEY, {unlocked = unlocked, lit = lit, ever = ever, endings = endings, crank = crank})
 		return
 	var c := ConfigFile.new()
 	c.set_value("faros", "unlocked", unlocked)

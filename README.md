@@ -12,6 +12,7 @@
 | --- | --- |
 | `game/` | Το παιχνίδι στο Godot 4.8. Τα κοινά είναι στο `scripts/night.gd`, κάθε νύχτα στο δικό της `night1.gd` ως `night4.gd` (η τελευταία αρχίζει από το `night4_rock.gd`), οι κανόνες κάθε τόπου στα `land1.gd` ως `land4.gd` και τα κείμενα στο `texts.gd`. |
 | `blender/` | Τα scripts που φτιάχνουν όλα τα μοντέλα, και τα `.blend` για να τα δεις στο Blender. |
+| `web_src/` | Ό,τι είναι γύρω από το παιχνίδι στον browser: μενού και ρυθμίσεις, σχόλια, μέτρηση, εγκατάσταση και λειτουργία χωρίς internet. |
 | `tools/` | Μοντέλα προς Godot, σύνθεση των ήχων, έλεγχος κανόνων, αυτόματο παίξιμο. |
 
 ## Εντολές
@@ -30,11 +31,15 @@ godot --headless --path game --script ../tools/test_rules.gd
 # παίζει μόνο του και τις 13 διαδρομές ως το τέλος (με xvfb-run και shots=DIR βγάζει και εικόνες)
 godot --headless --path game --script ../tools/play_through.gd
 
-# έκδοση για browser, και αυτόματο παίξιμο σε μέγεθος κινητού
-mkdir -p web
-godot --headless --path game --export-release Web ../web/index.html
+# έκδοση για browser (φτιάχνει το web/), και αυτόματο παίξιμο σε μέγεθος κινητού
+tools/build_web.sh
 node tools/play.mjs web /tmp/pics 390 780
 ```
+
+## Έκδοση, σχόλια και μέτρηση
+
+- Ο αριθμός έκδοσης είναι στο `web_src/VERSION`.
+- Τα σχόλια και η ανώνυμη μέτρηση πηγαίνουν σε δύο Google Forms. Τρέξε το `tools/make_forms.gs` στο [script.google.com](https://script.google.com) και βάλε ό,τι τυπώσει στο `web_src/config.js`. Όσο είναι άδειο, δεν στέλνεται τίποτα.
 
 Τα γράμματα είναι GFS Didot (άδεια OFL, στο `game/fonts/OFL.txt`).
 

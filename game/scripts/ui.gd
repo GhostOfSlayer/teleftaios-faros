@@ -2,7 +2,6 @@ class_name Ui
 extends CanvasLayer
 ## Titles, thoughts, oil drops, the rope dial, the letter and the end card.
 
-signal language_changed
 signal night_chosen(n: int)
 
 const GOLD := Color(1.0, 0.80, 0.48)
@@ -42,8 +41,6 @@ var next_key := "next2"
 var again_key := "again"
 var night_key := "night1"
 var paper := StyleBoxFlat.new()
-var lang_btn := Button.new()
-var sound_btn := Button.new()
 var veil := ColorRect.new()
 
 var marks: Array[Dictionary] = []    # {at: Vector2, a: float}
@@ -54,7 +51,6 @@ var dial_x := 0.0
 var hand := 0.0                      # "drag here" hint
 var thought_key := ""
 var thought_left := 0.0
-var sound_on := true
 var fades := {}
 var lines := VBoxContainer.new()
 var time := 0.0
@@ -195,25 +191,17 @@ func _ready() -> void:
 	here.visible = false
 	root.add_child(here)
 
-	_style_button(lang_btn, 25)
-	_style_button(sound_btn, 25)
-	for i in 2:
-		var b: Button = [lang_btn, sound_btn][i]
-		b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		b.offset_right = -18 - 98 * i
-		b.offset_left = b.offset_right - 88
-		b.offset_top = 18
-		b.offset_bottom = 106
-		root.add_child(b)
-	lang_btn.pressed.connect(func() -> void:
-		Texts.lang = "en" if Texts.lang == "el" else "el"
-		retext()
-		language_changed.emit())
-	sound_btn.pressed.connect(func() -> void:
-		sound_on = not sound_on
-		AudioServer.set_bus_mute(0, not sound_on)
-		canvas.queue_redraw())
 	root.move_child(canvas, -1)
+	add_to_group("faros_ui")
+	restyle()
+
+## The words again, after the language or their size was changed in the menu.
+func restyle() -> void:
+	var k := Shell.size
+	for p: Array in [[sub, 30], [tap, 32], [thought, 31], [ask_text, 31], [end2, 30], [ask_no, 29], [ask_yes, 29], [again, 30], [next, 30]]:
+		p[0].add_theme_font_size_override("font_size", roundi(p[1] * k))
+	for b: Button in [next, again]:
+		b.custom_minimum_size = Vector2(360.0 * k + 40.0, 84)
 	_paper()
 	retext()
 
@@ -262,9 +250,9 @@ func retext() -> void:
 	ask_yes.text = Texts.t("yes")
 	ask_no.text = Texts.t("no")
 	here.text = Texts.t("here")
-	lang_btn.text = "EN" if Texts.lang == "el" else "ΕΛ"
 	if thought_key != "":
 		thought.text = Texts.t(thought_key)
+	_fit_letter()
 	canvas.queue_redraw()
 
 func say(key: String, secs := 5.5) -> void:
@@ -273,6 +261,7 @@ func say(key: String, secs := 5.5) -> void:
 	thought_key = key
 	thought.text = Texts.t(key)
 	thought_left = secs
+	Shell.note("said " + key)
 
 ## A letter on paper, or words in chalk.
 func open_letter(key: String, on_slate := false) -> void:
@@ -288,7 +277,6 @@ func _paper() -> void:
 	paper.set_border_width_all(16 if slate else 0)
 	letter_text.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85) if slate else INK)
 	letter_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if slate and letter_key != "letter_anthi" else HORIZONTAL_ALIGNMENT_LEFT
-	letter_text.add_theme_font_size_override("font_size", 38 if slate and letter_key != "letter_anthi" else 30)
 	letter_close.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85, 0.55) if slate else Color(INK, 0.62))
 
 func ask(key: String) -> void:
@@ -298,6 +286,24 @@ func ask(key: String) -> void:
 	ask_box.visible = true
 	ask_box.modulate.a = 0.0
 	fade(ask_box, 1.0, 0.35)
+
+## Larger words get a taller sheet; if a long letter still does not fit, its words shrink to it.
+func _fit_letter() -> void:
+	if not is_inside_tree() or letter_text.text == "":
+		return
+	var tall := minf(660.0 * Shell.size, maxf(660.0, get_viewport().get_visible_rect().size.y - 120.0))
+	letter.offset_top = -tall / 2
+	letter.offset_bottom = tall / 2
+	letter.pivot_offset = Vector2(315, tall / 2)
+	var font := letter_text.get_theme_font("font")
+	var px := roundi((38 if slate and letter_key != "letter_anthi" else 30) * Shell.size)
+	while px > 22:
+		var h := font.get_multiline_string_size(letter_text.text, HORIZONTAL_ALIGNMENT_LEFT, 538.0, px).y
+		var lines_n := h / font.get_height(px)
+		if h + lines_n * 5.0 <= tall - 116.0:
+			break
+		px -= 1
+	letter_text.add_theme_font_size_override("font_size", px)
 
 ## Round buttons for the nights one may start.
 func offer_nights(count: int, current: int) -> void:
@@ -338,7 +344,7 @@ func _process(dt: float) -> void:
 	var y := lerpf(0.90, 0.745, dial)
 	thought.anchor_top = y
 	thought.anchor_bottom = y
-	var line := thought.get_theme_font("font").get_string_size(thought.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x + 60.0
+	var line := thought.get_theme_font("font").get_string_size(thought.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(31 * Shell.size)).x + 60.0
 	var side := maxf(24.0, (canvas.size.x - line) / 2.0)
 	thought.offset_left = side
 	thought.offset_right = -side
@@ -363,8 +369,6 @@ func paint(c: Control) -> void:
 		c.draw_string(c.get_theme_default_font(), Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
 		for i in 5:
 			_drop(c, Vector2(40 + i * 38, 76), i < drops, drops_a)
-	if sound_btn.visible:
-		_speaker(c, sound_btn.position + sound_btn.size / 2)
 	if dial > 0.01:
 		_dial(c, s)
 
@@ -380,15 +384,6 @@ func _drop(c: Control, p: Vector2, full: bool, a: float) -> void:
 	if full:
 		c.draw_colored_polygon(pts.slice(0, 24), Color(1.0, 0.70, 0.24, a))
 	c.draw_polyline(pts, Color(GOLD if full else PALE, (0.9 if full else 0.4) * a), 1.8, true)
-
-func _speaker(c: Control, p: Vector2) -> void:
-	c.draw_colored_polygon(PackedVector2Array([p + Vector2(-17, -6), p + Vector2(-9, -6), p + Vector2(1, -14), p + Vector2(1, 14), p + Vector2(-9, 6), p + Vector2(-17, 6)]), GOLD)
-	if sound_on:
-		c.draw_arc(p + Vector2(2, 0), 9, -0.9, 0.9, 12, GOLD, 2.5, true)
-		c.draw_arc(p + Vector2(2, 0), 17, -0.9, 0.9, 16, GOLD, 2.5, true)
-	else:
-		c.draw_line(p + Vector2(8, -8), p + Vector2(20, 8), GOLD, 2.5, true)
-		c.draw_line(p + Vector2(20, -8), p + Vector2(8, 8), GOLD, 2.5, true)
 
 func _dial(c: Control, s: Vector2) -> void:
 	# the top of a big brass wheel that turns with the light
