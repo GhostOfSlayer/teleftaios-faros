@@ -9,6 +9,7 @@ const MARK_GAP := 124.0                   # two marks closer than this could tak
 const ACTORS := "res://models/n1/"        # the keeper, the cat and the rope wheel belong to every night
 
 var number := 1
+var subtitle := ""             # instead of the name of the night
 var spots := {}                # name: {stand, mark, face}; a spot with "edge" stays reachable from the side of the screen
 var places := {}               # name: {lo, hi, start, alive}; what one jar can light
 var ropes := {}                # spot name: place it belongs to
@@ -69,7 +70,7 @@ func _ready() -> void:
 	keeper.nav = nav
 	_build_sound()
 	add_child(ui)
-	ui.night_key = "night%d" % number
+	ui.night_key = subtitle if subtitle != "" else "night%d" % number
 	ui.again.pressed.connect(func() -> void: play_night(number))
 	ui.next.pressed.connect(func() -> void: play_night(number + 1))
 	ui.night_chosen.connect(play_night)
@@ -98,7 +99,7 @@ func _ready() -> void:
 func play_night(n: int) -> void:
 	Save.night = clampi(n, 1, 4)
 	Save.quick = true
-	get_tree().reload_current_scene()
+	if get_tree().current_scene: get_tree().reload_current_scene()
 
 # ------------------------------------------------------------------ what each night fills in
 
@@ -249,6 +250,29 @@ func add_sea(size: Vector2, p: Vector3, fine := 1.5) -> MeshInstance3D:
 	sea.material_override = _shader("sea")
 	add_child(sea)
 	return sea
+
+## Two seas: the one of now, and inside the light the low one of then, with a wall of water between them.
+func split_sea(rocks: Array[Array], at_high: float, at_low: float, bed: float) -> void:
+	var high: ShaderMaterial = parts.sea.material_override
+	parts.sea.position.y = at_high
+	high.set_shader_parameter("level", 1)
+	high.set_shader_parameter("shore", Vector4(0, 0, 0.01, 0.01))
+	var isles: Array[Vector4] = []
+	for i in rocks:
+		isles.append(Vector4(i[0], i[1], i[2], i[3]))
+	isles.append(Vector4(-1.2, -10.2, 2.4, 1.6))          # what the lighthouse stands on
+	high.set_shader_parameter("isle_n", isles.size())
+	while isles.size() < 6:
+		isles.append(isles[0])
+	high.set_shader_parameter("isles", isles)
+	var low := add_sea(Vector2(60, 24), Vector3(2, at_low, -1), 0.8)
+	low.material_override.set_shader_parameter("level", 2)
+	low.material_override.set_shader_parameter("calm", 0.3)
+	low.material_override.set_shader_parameter("shore", Vector4(0, 0, 0.01, 0.01))
+	var wall := tube(10, 96, "seawall")
+	wall.material_override.set_shader_parameter("top", at_high)
+	add_child(wall)
+	motes.material_override.set_shader_parameter("ground", bed)
 
 func add_cat(p: Vector3, turn := 0.0) -> void:
 	var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ACTORS + "origins.json")).origins
@@ -589,7 +613,7 @@ func daybreak(delay: float, words: Array[String], light_to: float) -> void:
 	tw.tween_method(_set_dawn, dawn, 1.0, 11.0)
 	tw.parallel().tween_property(beam, "x", light_to, 7.0).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_property(beam, "on", 0.0, 8.5).set_delay(2.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_method(set_lamp, 1.25, 0.0, 7.0).set_delay(3.5)
+	tw.parallel().tween_method(set_lamp, float(mats.lamp.get_shader_parameter("lamp")), 0.0, 7.0).set_delay(3.5)
 	for i in words.size():
 		tw.parallel().tween_callback(ui.say.bind(words[i], 4.6)).set_delay(3.0 + 5.2 * i)
 	tw.tween_interval(1.0 + 2.5 * (words.size() - 1))

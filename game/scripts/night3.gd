@@ -40,32 +40,11 @@ func setup() -> void:
 	parts.past_votive.material_override = _material("item")
 	add_wheel("raft", Vector3(-11.8, 0, -1.8))
 	motes.material_override.set_shader_parameter("raised", Vector4(-5.4, 5.4, 1.7, Land3.TOP))
-	motes.material_override.set_shader_parameter("ground", Land3.BED)
-	_split_sea()
+	split_sea(Land3.ISLES, Land3.HIGH, Land3.LOW, Land3.BED)
 	add_cat(Vector3(0.4, Land3.TOP + 0.42, -1.75), 0.4)
 	Texts.fill = {jar = Save.left_jar()}
 	ui.drops = 2
 	keeper.place(Vector2(0.2, 0.0), 0.2)
-
-func _split_sea() -> void:
-	var high: ShaderMaterial = parts.sea.material_override
-	parts.sea.position.y = Land3.HIGH
-	high.set_shader_parameter("level", 1)
-	high.set_shader_parameter("shore", Vector4(0, 0, 0.01, 0.01))
-	var isles: Array[Vector4] = []
-	for i in Land3.ISLES:
-		isles.append(Vector4(i[0], i[1], i[2], i[3]))
-	isles.append(Vector4(-1.2, -10.2, 2.4, 1.6))
-	isles.append(isles[0])
-	high.set_shader_parameter("isle_n", 5)
-	high.set_shader_parameter("isles", isles)
-	var low := add_sea(Vector2(60, 24), Vector3(2, Land3.LOW, -1), 0.8)
-	low.material_override.set_shader_parameter("level", 2)
-	low.material_override.set_shader_parameter("calm", 0.3)
-	low.material_override.set_shader_parameter("shore", Vector4(0, 0, 0.01, 0.01))
-	var wall := tube(10, 96, "seawall")
-	wall.material_override.set_shader_parameter("top", Land3.HIGH)
-	add_child(wall)
 
 func begin() -> void:
 	state = PLAY

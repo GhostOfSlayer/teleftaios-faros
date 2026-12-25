@@ -21,6 +21,7 @@ func _init() -> void:
 	night1()
 	night2()
 	night3()
+	night4_rock()
 	night4()
 	print("FAILED %d" % fails if fails else "all rules hold")
 	quit(1 if fails else 0)
@@ -154,6 +155,47 @@ func night3() -> void:
 	if to_raft.is_empty() or off.is_empty() or boat.is_empty(): bad("night 3 boat has no solution")
 	if not both.is_empty(): bad("night 3 one can walk to the boat without turning the light: %s" % span(both))
 	print("night 3: to the middle rock %s, over the log %s of 2..22 (%d places) | to the raft %s, off it %d places, boat lit %s" % [span(over), span(log_ok), log_ok.size(), span(to_raft), off.size(), span(boat)])
+
+func night4_rock() -> void:
+	var beam := Beam.new()
+	beam.r = Vector2(4.7, 4.8)
+	var nav := Land4.new(beam)
+	var rope := Vector2(3.6, 1.4)
+	var ledge := Vector2(13.5, -2.1)
+	var crank := Vector2(17.4, -0.4)
+	for p: Vector2 in [Vector2(1.5, -1.8), Vector2(5.3, -1.8), Vector2(0.4, 0.2), Vector2(0.2, -0.9)]:
+		if not nav.reachable(rope, p): bad("night 4 cannot reach %s" % p)
+	if nav.reachable(rope, ledge) or nav.reachable(rope, crank) or nav.reachable(ledge, crank): bad("night 4 the rock is open from the start")
+	if not nav.reachable(Vector2(15.3, 0.6), crank): bad("night 4 the crank cannot be reached on top")
+	beam.on = 1.0
+	var day := []
+	var over := []
+	var climb := []
+	for i in 4:
+		var push := []
+		var plant := []
+		nav.stop = i
+		sweep(beam, nav, 1.0, 17.5, func() -> void:
+			var behind := nav.boat_at() - Vector2(1.45, 0)
+			if nav.reachable(rope, behind) and nav.rolls(): push.append(beam.x)
+			if nav.reachable(rope, behind) and beam.lit(nav.boat_at()) and beam.lit(Vector2(5.3, -1.8)) and beam.lit(Land4.JUG): plant.append(beam.x)
+			if nav.reachable(rope, ledge): over.append(beam.x)
+			if beam.dist(Land4.SLATE) > 1.05: day.append(beam.x)
+			for k in 8:                         # what has not been done yet keeps the rock closed
+				nav.sealed = k & 1
+				nav.planted = k & 2
+				nav.boat_y = Land4.UP if k & 4 and nav.sealed and nav.boat_dark() else Land4.DOWN
+				nav.refresh()
+				var up := nav.reachable(ledge, crank)
+				if up and not (k == 7 and i == 3): bad("night 4 the rock is open with %d at stop %d" % [k, i])
+				if up: climb.append(beam.x)
+				if up and nav.reachable(rope, crank): bad("night 4 one can walk all the way, light %.1f" % beam.x)
+			nav.boat_y = Land4.DOWN)
+		if i < 3 and push.is_empty(): bad("night 4 the boat cannot be pushed from stop %d" % i)
+		if plant.is_empty(): bad("night 4 nothing can be planted at stop %d" % i)
+		print("night 4 rock, stop %d: push %s, plant %s" % [i, span(push), span(plant)])
+	if day.is_empty() or over.is_empty() or climb.is_empty(): bad("night 4 the rock has no solution")
+	print("night 4 rock: a day goes by %s, to the ledge %s, up the tree %s" % [span(day), span(over), span(climb)])
 
 func night4() -> void:
 	var beam := Beam.new()

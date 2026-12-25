@@ -22,6 +22,7 @@ var thought := Label.new()
 var letter := Panel.new()
 var letter_text := Label.new()
 var letter_close := Label.new()
+var end_side := false              # on a wide screen the card keeps to the left half
 var end_box := VBoxContainer.new()
 var end1 := Label.new()
 var end2 := Label.new()
@@ -329,6 +330,8 @@ func fade(c: CanvasItem, a: float, secs := 0.8) -> Tween:
 func _process(dt: float) -> void:
 	time += dt
 	thought_left -= dt
+	var screen := get_viewport().get_visible_rect().size
+	end_box.anchor_right = 0.48 if end_side and screen.x > screen.y else 1.0
 	thought.modulate.a = move_toward(thought.modulate.a, 1.0 if thought_left > 0.0 else 0.0, dt * 2.2)
 	# words sit above the dial when the dial is up, and grow upwards
 	var y := lerpf(0.90, 0.745, dial)

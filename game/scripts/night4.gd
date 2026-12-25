@@ -20,6 +20,9 @@ var dark_time := 0.0
 var free_sail := false         # past the rocks, they no longer need the light
 var fade := 0.0
 var look_far := 0.0
+var final := false             # the last picture: the island from the sea
+var lamps := {}                # place: how brightly its lamps burn again
+const LAMP_AT := {home = Vector3(3.9, 4.05, -3.65), orchard = Vector3(-3.95, 2.85, -2.8), cafe = Vector3(0.55, 1.55, -0.6), school = Vector3(4.8, 2.45, -1.65), chapel = Vector3(7.3, 1.3, 0.85), boat = Vector3(-5.3, 1.05, 0.6)}
 
 
 static func shore_line(x: float) -> float:     # how far back the light falls
@@ -32,6 +35,8 @@ static func sea_lane(x: float) -> float:      # and where the boats sail inside 
 
 func setup() -> void:
 	number = 4
+	if Save.fresh_crank: subtitle = "crank_back"
+	Save.fresh_crank = false
 	land = Land1.new(beam)
 	land.no_lock = true
 	nav = land
@@ -93,6 +98,11 @@ func begin() -> void:
 	say_then("l_start", 4.0, "l_start2", 5.0)
 
 func mix_levels() -> Dictionary:
+	if final:
+		var end := {sea = 0.6, drone = 0.4 * (1.0 - dawn), lullaby = 0.18 + 0.05 * lamps.size()}
+		for p: String in lamps:
+			if p in levels: end[p] = 0.42 * lamps[p]
+		return end
 	var room := clampf(1.0 - (keeper.at.distance_to(Vector2(6.5, -1.5)) - 1.5) / 7.0, 0.0, 1.0)
 	var song := beam.on if choice != "sea" else look_far
 	var out := {sea = 0.66 - 0.2 * song, drone = 0.55 * (1.0 - 0.8 * song) * (1.0 - 0.6 * dawn), lullaby = song * (0.45 if choice != "sea" else 0.30)}
@@ -182,7 +192,84 @@ func _the_end(which: String, delay: float, words: Array[String], light_to: float
 	ui.end_keys.assign(["fin", "fin_" + which, "fin_count"])
 	ui.next_key = "last_again"
 	ui.again_key = "from_start"
-	daybreak(delay, words, light_to)
+	var tw := create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(ui.say.bind("f_dark", 4.0))
+	tw.tween_property(beam, "x", light_to, 3.4).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(beam, "on", 0.0, 3.4).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_method(set_lamp, 1.25, 0.0, 3.4)
+	tw.tween_callback(func() -> void: ui.fade(ui.veil, 1.0, 1.5))
+	tw.tween_interval(1.8)
+	tw.tween_callback(func() -> void:
+		_from_the_sea()
+		ui.fade(ui.veil, 0.0, 2.0))
+	tw.tween_interval(2.6)
+	# whoever was given light gives it back, one after the other; the others stay in the dark
+	var notes: Array[float] = [1.0, 1.122, 1.26, 1.5, 1.68, 2.0]
+	var n := 0
+	for p: String in ["home", "orchard", "cafe", "school", "chapel", "boat"]:
+		if Save.lit.has(p):
+			tw.tween_callback(func() -> void:
+				play("answer", -6.0, notes[n])
+				ui.say("f_" + p, 2.0))
+			tw.tween_method(_lamp_of.bind(p), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_SINE)
+			tw.tween_interval(0.9)
+			n += 1
+	tw.tween_callback(ui.say.bind("f_lamps", 6.0))
+	tw.tween_interval(5.0)
+	tw.tween_callback(func() -> void: daybreak(0.5, words, beam.x))
+
+func _lamp_of(v: float, p: String) -> void:
+	lamps[p] = v
+
+## The whole island in one look, all of it in ruins until the lamps come.
+func _from_the_sea() -> void:
+	final = true
+	ui.end_side = true
+	for c in get_children():
+		if c is MeshInstance3D and c != parts.sea or c is MultiMeshInstance3D: c.visible = false
+	var before := parts.keys()
+	var info := load_models("n6")
+	for n: String in parts.keys():
+		if n in before: continue
+		var place := n.get_slice("_", 1)
+		if n.begins_with("past_") or n.begins_with("now_"):
+			var m := _shader("world")
+			m.set_shader_parameter("lamp", 0.0)
+			parts[n].material_override = m
+			parts[n].visible = n.begins_with("now_")
+	var foam: ShaderMaterial = parts.sea.material_override
+	foam.set_shader_parameter("shore", Vector4(0.3, -4.2, 7.5, 6.1))
+	foam.set_shader_parameter("isle_n", 2)
+	foam.set_shader_parameter("isles", [Vector4(6.5, 0.6, 0.9, 0.7), Vector4(-6.2, 0.7, 0.8, 0.6), Vector4(), Vector4(), Vector4(), Vector4()])
+	lamp_halo.position = Vector3(info.lamp[0], info.lamp[1], info.lamp[2])
+	lamp_halo.visible = true
+	for p: String in LAMP_AT:
+		if Save.lit.has(p):
+			parts["glow_" + p] = _halo(LAMP_AT[p], 3.4, Vector3(1.0, 0.68, 0.34))
+	# the eleven, if this was their night: on their way behind the cape, or answering from far away
+	if choice != "home":
+		for i in BOATS:
+			answers[i].visible = true
+			answers[i].position = Vector3(-15.0 + 3.1 * i, 0.0, -40.0 - 2.2 * i + 1.5 * sin(i * 2.1)) if choice == "harbour" else Vector3((i - 5.0) * 5.2 + 1.3 * sin(i * 2.4), 0.9, -58.0)
+	keeper.sitting = true
+	keeper.scale = Vector3.ONE * 0.5
+	keeper.position = Vector3(1.35, 3.42, -3.55) if choice == "home" else Vector3(-1.35, 4.5, -4.9)
+	keeper.rotation.y = 0.3
+	_camera(0.0, true)
+
+func _tick_final() -> void:
+	for p: String in lamps:
+		var v: float = lamps[p] * (1.0 + 0.04 * sin(time * 6.0 + hash(p) % 7))
+		var whole: bool = lamps[p] > 0.35              # it comes back inside the first flash of its lamp
+		parts["past_" + p].visible = whole
+		parts["now_" + p].visible = not whole
+		parts["past_" + p].material_override.set_shader_parameter("lamp", 1.7 * v)
+		parts["glow_" + p].material_override.set_shader_parameter("power", (0.75 * v + 1.3 * sin(PI * minf(lamps[p], 1.0))) * (1.0 - 0.55 * dawn))
+	if choice != "home":
+		for i in BOATS:
+			if choice == "harbour": answers[i].position += Vector3(0.002, 0, -0.002)
+			answers[i].material_override.set_shader_parameter("power", (0.8 + 0.1 * sin(time * 3.0 + i)) * (1.0 - 0.5 * dawn) * minf(1.0, look_far + float(choice == "harbour")))
 
 func play_night(n: int) -> void:
 	# on the last card "next" means another direction, and "again" the whole story
@@ -241,6 +328,9 @@ func _sail(dt: float) -> void:
 			_the_end("harbour", 9.0, ["b_dawn"], SAIL_TO)
 
 func tick(dt: float) -> void:
+	if final:
+		_tick_final()
+		return
 	extra = {sail = sail}
 	parts.past_door.rotation.y = 1.75
 	parts.past_rocker.rotation.z = 0.10 * sin(time * 1.55)
@@ -268,6 +358,10 @@ func tick(dt: float) -> void:
 			ui.say("h_in", 5.0)
 
 func view(tall: float) -> Array:
+	if final:
+		pitch = 0.13
+		pitch_want = 0.13
+		return [Vector3(0.3 - 9.0 * dawn * (1.0 - tall), lerpf(3.3, 5.2, tall) + 0.5 * dawn, -2.0), lerpf(22.0, 33.0, tall) + 2.0 * dawn]
 	match state:
 		TITLE:
 			return [Vector3(lerpf(-4.0, -6.4, tall), 4.2, -2), lerpf(22.0, 24.0, tall)]

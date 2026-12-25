@@ -3,7 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path game --script ../tools/play_through.gd [-- PATH...]
 ## With a screen (xvfb-run and --rendering-driver opengl3) and "shots=DIR" it also takes pictures.
 
-const PATHS: Array[String] = ["1", "2:orchard+cafe", "2:cafe+school", "2:school+orchard", "2:orchard+school", "2:cafe+orchard", "2:school+cafe", "3:chapel", "3:boat", "4:home", "4:harbour", "4:sea"]
+const PATHS: Array[String] = ["1", "2:orchard+cafe", "2:cafe+school", "2:school+orchard", "2:orchard+school", "2:cafe+orchard", "2:school+cafe", "3:chapel", "3:boat", "4:rock", "4:home", "4:harbour", "4:sea"]
 
 var night: Night
 var land: Nav
@@ -40,9 +40,10 @@ func _play(p: String) -> void:
 	Save.night = n
 	Save.lit.clear()
 	Save.rewind(n)
+	if n == 4: Save.light("chapel")
 	for k: String in ["beam_on", "beam_aim", "dawn"]:
 		RenderingServer.global_shader_parameter_set(k, 0.0)
-	night = load("res://scripts/night%d.gd" % n).new()
+	night = load("res://scripts/night%s.gd" % ("4_rock" if p == "4:rock" else str(n))).new()
 	root.add_child(night)
 	night.quality = 9                     # do not lower the picture for a slow computer
 	await wait(0.5)
@@ -54,8 +55,19 @@ func _play(p: String) -> void:
 		1: await _first()
 		2: await _village(way)
 		3: await _cove(way)
-		4: await _last(way)
-	if not failed:
+		4:
+			if way == "rock": await _rock()
+			else: await _last(way)
+	if not failed and p == "4:rock":
+		if await until(func() -> bool: return night.state == Night.OVER, "the way back"): print("ok  ", p)
+	elif not failed:
+		if n == 4:
+			await until(func() -> bool: return night.final, "the island from the sea", 60)
+			await wait(3.0)
+			await shot("dark-island")
+			await until(func() -> bool: return night.ui.thought_key == "f_lamps", "their lamps", 60)
+			await wait(1.0)
+			await shot("lamps")
 		if await until(func() -> bool: return night.dawn > 0.75, "dawn", 120): await shot("dawn")
 		if await until(func() -> bool: return night.state == Night.OVER, "the end card", 60):
 			await wait(2.5)
@@ -304,6 +316,66 @@ func _cove(way: String) -> void:
 		await tap("deck")
 	await wait(3.0)
 	await shot("sit")
+
+func _rock() -> void:
+	await until(func() -> bool: return night.state == Night.PLAY, "the small light")
+	await wait(3.0)
+	await shot("shore")
+	await tap("slate")
+	await letter("slate0")
+	await letter("slate1")
+	await tap("jug")
+	await go(Vector2(-4.0, 0.4))              # out of the light it withers
+	await wait(2.0)
+	said("withered")
+	await tap("shore")
+	await turn(8.4)                            # the slate stays in the dark for a day
+	await wait(1.0)
+	await shot("low")
+	await turn(1.0)
+	said("answered")
+	await wait(6.0)
+	said("r_empty")
+	await shot("empty")
+	await tap("slate")
+	await letter("slate2")
+	await tap("shore")
+	await turn(9.0)
+	await tap("boat")
+	await tap("jug")
+	await shot("cut")
+	await tap("boat")
+	said("r_planted")
+	await shot("planted")
+	await tap("shore")
+	await turn(1.5)
+	await wait(6.0)
+	said("r_far")
+	await shot("far")
+	await turn(9.8)
+	await go(Vector2(16.2, 0.2))
+	said("r_high")
+	for i in 2: await tap("boat")
+	said("r_there")
+	await shot("there")
+	await go(Vector2(12.9, -1.3))
+	await at("on the ledge", func() -> bool: return night.where(night.keeper.at) == "ledge")
+	await shot("ledge")
+	await tap("ledge")
+	await turn(5.0)
+	await wait(7.0)
+	said("r_tree")
+	await shot("tree")
+	night.go_to(Vector2(16.4, 0.2))
+	await until(func() -> bool: return night.keeper.at.x > 13.9 and night.land.in_boat(night.keeper.at), "in the tree")
+	await shot("climb")
+	await still()
+	await at("on the rock", func() -> bool: return night.where(night.keeper.at) == "cliff")
+	await wait(1.0)
+	await shot("cliff")
+	await tap("crank")
+	await wait(1.5)
+	await shot("crank")
 
 func _last(way: String) -> void:
 	await tap("tower")
