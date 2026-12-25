@@ -331,7 +331,8 @@ func _process(dt: float) -> void:
 	time += dt
 	thought_left -= dt
 	var screen := get_viewport().get_visible_rect().size
-	end_box.anchor_right = 0.48 if end_side and screen.x > screen.y else 1.0
+	var aside := end_side and screen.x > screen.y
+	end_box.anchor_right = 0.46 if aside else 1.0
 	thought.modulate.a = move_toward(thought.modulate.a, 1.0 if thought_left > 0.0 else 0.0, dt * 2.2)
 	# words sit above the dial when the dial is up, and grow upwards
 	var y := lerpf(0.90, 0.745, dial)
@@ -343,7 +344,7 @@ func _process(dt: float) -> void:
 	thought.offset_right = -side
 	thought.offset_top = -thought.get_minimum_size().y
 	thought.offset_bottom = 0
-	lines.custom_minimum_size.x = clampf(canvas.size.x - 120.0, 560.0, 860.0)
+	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
 	tap.self_modulate.a = 0.6 + 0.4 * sin(time * 2.2)
 	canvas.queue_redraw()
 

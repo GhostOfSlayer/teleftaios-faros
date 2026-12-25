@@ -1,7 +1,7 @@
 // Plays the nights in Chromium like a player would, and takes pictures.
 // URL_BASE=https://... plays a published version instead.
 // Run: node tools/play.mjs WEB_DIR OUT_DIR WIDTH HEIGHT [all|first|room|extras|PATH]  (needs playwright)
-// PATH plays one way through a later night: 2:orchard+cafe 2:school+orchard 2:cafe+school 3:chapel 3:boat 4:home 4:harbour 4:sea; 2:cafe plays only one place
+// PATH plays one way through a later night: 2:orchard+cafe 2:school+orchard 2:cafe+school 3:chapel 3:boat 4:rock 4:home 4:harbour 4:sea; 2:cafe plays only one place
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path';
 const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)('playwright');
 const part = process.argv[6] || 'all';
@@ -22,7 +22,7 @@ const tap = async (name) => { const s = await until(s => s.spots[name], 'spot ' 
 const turn = async (to) => { for (let i = 0; i < 14; i++) { const s = await S(); const d = to - s.x; if (Math.abs(d) < .12) return; const px = Math.max(-W * .42, Math.min(W * .42, d / 7 * W)) * 1; await pg.mouse.move(W / 2, H - 40); await pg.mouse.down(); await pg.mouse.move(W / 2 + px / 2 + Math.sign(px) * 9, H - 40); await pg.mouse.move(W / 2 + px, H - 40); await pg.mouse.up(); let last; do { last = (await S()).x; await pg.waitForTimeout(350); } while (Math.abs((await S()).x - last) > .01); } };
 let ok = true;
 try {
-  await pg.goto(`${process.env.URL_BASE || `http://localhost:${srv.address().port}/`}#test${part === 'room' || part === 'extras' ? '-room' : /^\d:/.test(part) ? '-' + part[0] : ''}`); await until(s => s, 'boot', 90); say('booted');
+  await pg.goto(`${process.env.URL_BASE || `http://localhost:${srv.address().port}/`}#test${part === 'room' || part === 'extras' ? '-room' : /^4:(?!rock)/.test(part) ? '-4b' : /^\d:/.test(part) ? '-' + part[0] : ''}`); await until(s => s, 'boot', 90); say('booted');
   const go = async (g) => { const s = await S(); await pg.touchscreen.tap(Math.max(8, Math.min(W - 8, s.ground[g][0] * W)), s.ground[g][1] * H); await pg.waitForTimeout(400); await still(); await pg.waitForTimeout(400); return S(); };
   const press = async (name) => { const s = await until(s => s.buttons[name], 'button ' + name); await pg.waitForTimeout(600); await pg.touchscreen.tap(s.buttons[name][0] * W, s.buttons[name][1] * H); await pg.waitForTimeout(500); };
   const closeLetter = async (name) => { await until(s => s.letter > .95, 'letter'); if (name) await shot(name); await pg.touchscreen.tap(W / 2, H * .9); await pg.waitForTimeout(900); };
@@ -57,6 +57,14 @@ try {
       if (way === 'chapel') { await light('chapel', 'chapel-rope'); await turn(8.6); await wait(1200); await shot('sea-low'); await go('bed_r'); await shot('on-the-bed'); await goTill('mid', s => s.spots.middle, 'the middle rock'); await tap('middle'); await shot('middle'); await turn(21.4); await wait(1500); await shot('log'); say((await S()).said); await goTill('islet', s => s.spots.chapel_top, 'the chapel rock'); await goTill('chapel', s => s.spots.note, 'the chapel'); await wait(1500); await shot('in-chapel'); await tap('note'); await closeLetter('note'); await tap('votive'); say((await S()).said); await tap('bench'); }
       else { await light('boat', 'boat-rope'); await turn(-8.8); await wait(1200); await shot('sea-low'); await goTill('raft', s => s.spots.raft, 'the raft'); await shot('on-raft'); await tap('raft'); await turn(-15.8); await wait(3000); await shot('raft-up'); say((await S()).said); await goTill('rock', s => s.spots.ledge, 'the rock'); await tap('letter'); await closeLetter('letter'); await tap('deck'); }
       await wait(3500); await shot('sit');
+    } else if (way === 'rock') {
+      await until(s => s.state === 3, 'the small light', 40); await wait(1500); await shot('shore'); say('fps', (await S()).fps);
+      await tap('slate'); await closeLetter('slate'); await closeLetter('slate-mine'); await tap('shore'); await turn(9); await wait(900); await shot('low'); await turn(2); await until(s => s.said === 'answered' || s.said === 'r_empty', 'a day later', 20); say('answered');
+      await tap('slate'); await closeLetter('her-answer'); await tap('shore'); await turn(9); await tap('jug'); await tap('boat'); say((await S()).said); await shot('planted');
+      await tap('shore'); await turn(9.8); for (let i = 0; i < 3; i++) { await tap('boat'); await until(s => s.state === 3, 'push'); await wait(300); } say((await S()).said); await shot('there');
+      await goTill('ledge', s => s.spots.ledge, 'the ledge'); await tap('ledge'); await turn(5); await until(s => s.said === 'r_tree', 'the tree', 40); say('r_tree'); await shot('tree');
+      await goTill('cliff', s => s.spots.crank, 'the top'); await shot('top'); await tap('crank'); await until(s => s.state === 5, 'crank'); await shot('crank');
+      await until(s => s.state === 1 && s.spots.tower, 'back at the lighthouse', 60); await wait(1500); await shot('back'); say('back'); throw 0;
     } else {
       await wait(5000); await tap('tower'); say((await S()).said); await tap('rope_a'); await wait(1500); await shot('ring'); const to = { home: 5, harbour: -18.6, sea: 24 }[way]; await turn(to); await wait(2500); await shot('aim-' + way); say((await S()).said); await press('here'); await until(s => s.state !== 2, 'lit', 60); await wait(1200); await shot('lit');
       if (way === 'home') { await goTill('room', s => s.spots.chair, 'the table'); await tap('chair'); await wait(3000); await shot('sit'); }

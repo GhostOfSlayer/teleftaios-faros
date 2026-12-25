@@ -188,6 +188,7 @@ func _lit() -> void:
 func _the_end(which: String, delay: float, words: Array[String], light_to: float) -> void:
 	if not Save.endings.has(which):
 		Save.endings.append(which)
+	for p: String in Save.lit: Save.remember(p)     # also when the last night was opened by itself
 	Texts.fill = {e = Save.endings.size(), p = Save.ever.size()}
 	ui.end_keys.assign(["fin", "fin_" + which, "fin_count"])
 	ui.next_key = "last_again"
@@ -361,7 +362,7 @@ func view(tall: float) -> Array:
 	if final:
 		pitch = 0.13
 		pitch_want = 0.13
-		return [Vector3(0.3 - 9.0 * dawn * (1.0 - tall), lerpf(3.3, 5.2, tall) + 0.5 * dawn, -2.0), lerpf(22.0, 33.0, tall) + 2.0 * dawn]
+		return [Vector3(0.3 - 8.0 * dawn * (1.0 - tall), lerpf(3.3, 5.2, tall) + 0.5 * dawn, -2.0), lerpf(22.0, 33.0, tall) + 2.0 * dawn]
 	match state:
 		TITLE:
 			return [Vector3(lerpf(-4.0, -6.4, tall), 4.2, -2), lerpf(22.0, 24.0, tall)]

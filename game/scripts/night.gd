@@ -446,7 +446,8 @@ func _spot_at(p: Vector2) -> String:
 	return best
 
 ## Where each usable spot shows on the screen. Those that wait at the side of it
-## never cover another one: of two in the same place, the farther stands above.
+## never cover another one: of two in the same place, the farther stands below,
+## where there is only shore: above it could hide the way to somewhere else.
 func _marks_at() -> Dictionary:
 	var out := {}
 	var size := get_viewport().get_visible_rect().size
@@ -462,8 +463,8 @@ func _marks_at() -> Dictionary:
 		else: out[s] = p
 	waiting.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for h in waiting:
-		var q := _free_place(h[2], out.values(), -1.0)
-		out[h[1]] = q if q.y >= low.y else _free_place(h[2], out.values(), 1.0)
+		var q := _free_place(h[2], out.values(), 1.0)
+		out[h[1]] = q if q.y <= high.y else _free_place(h[2], out.values(), -1.0)
 	return out
 
 func _free_place(p: Vector2, taken: Array, way: float) -> Vector2:
