@@ -10,7 +10,7 @@
 
 | Φάκελος | Τι έχει |
 | --- | --- |
-| `game/` | Το παιχνίδι στο Godot 4.8. Τα κοινά είναι στο `scripts/night.gd`, κάθε νύχτα στο δικό της `night1.gd` ως `night4.gd`, οι κανόνες κάθε τόπου στα `land1.gd` ως `land3.gd` και τα κείμενα στο `texts.gd`. |
+| `game/` | Το παιχνίδι στο Godot 4.8. Τα κοινά είναι στο `scripts/night.gd`, κάθε νύχτα στο δικό της `night1.gd` ως `night4.gd` (η τελευταία αρχίζει από το `night4_rock.gd`), οι κανόνες κάθε τόπου στα `land1.gd` ως `land4.gd` και τα κείμενα στο `texts.gd`. |
 | `blender/` | Τα scripts που φτιάχνουν όλα τα μοντέλα, και τα `.blend` για να τα δεις στο Blender. |
 | `tools/` | Μοντέλα προς Godot, σύνθεση των ήχων, έλεγχος κανόνων, αυτόματο παίξιμο. |
 
@@ -18,8 +18,8 @@
 
 ```sh
 # μοντέλα (Python με bpy και numpy)
-python blender/build_island.py /tmp/faros      # επίσης build_village.py, build_cove.py, build_harbour.py
-godot --headless --path game --script ../tools/import_meshes.gd -- /tmp/faros n1      # n2, n3, n4
+python blender/build_island.py /tmp/faros      # επίσης build_village.py, build_cove.py, build_harbour.py, build_rock.py, build_view.py
+godot --headless --path game --script ../tools/import_meshes.gd -- /tmp/faros n1      # n2 χωριό, n3 όρμος, n4 λιμάνι, n5 βράχος, n6 το νησί από τη θάλασσα
 
 # ήχοι (numpy και ffmpeg)
 python tools/make_audio.py game/audio
@@ -27,7 +27,7 @@ python tools/make_audio.py game/audio
 # έλεγχος: οι γρίφοι λύνονται πάντα και ο παίκτης δεν κολλάει πουθενά
 godot --headless --path game --script ../tools/test_rules.gd
 
-# παίζει μόνο του και τις 12 διαδρομές ως το τέλος (με xvfb-run και shots=DIR βγάζει και εικόνες)
+# παίζει μόνο του και τις 13 διαδρομές ως το τέλος (με xvfb-run και shots=DIR βγάζει και εικόνες)
 godot --headless --path game --script ../tools/play_through.gd
 
 # έκδοση για browser, και αυτόματο παίξιμο σε μέγεθος κινητού

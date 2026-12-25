@@ -11,6 +11,8 @@ static var night := 1                # the one being played
 static var lit: Array[String] = []   # places that were given light in this story
 static var ever: Array[String] = []  # places ever seen in any story
 static var endings: Array[String] = []
+static var crank := false            # the last night: the lighthouse can turn everywhere again
+static var fresh_crank := false      # it was found just now
 static var quick := false            # came straight from the night before, so no title
 static var keep := true              # tests play without touching the file
 static var loaded := false
@@ -26,6 +28,7 @@ static func start() -> void:
 		lit.assign(c.get_value("faros", "lit", []))
 		ever.assign(c.get_value("faros", "ever", []))
 		endings.assign(c.get_value("faros", "endings", []))
+		crank = c.get_value("faros", "crank", false)
 		Texts.lang = c.get_value("faros", "lang", "el")
 	night = unlocked
 
@@ -37,6 +40,7 @@ static func store() -> void:
 	c.set_value("faros", "lit", lit)
 	c.set_value("faros", "ever", ever)
 	c.set_value("faros", "endings", endings)
+	c.set_value("faros", "crank", crank)
 	c.set_value("faros", "lang", Texts.lang)
 	c.save(PATH)
 
@@ -57,6 +61,7 @@ static func rewind(n: int) -> void:
 	var later := {1: ["home", "orchard", "cafe", "school", "chapel", "boat"], 2: ["orchard", "cafe", "school", "chapel", "boat"], 3: ["chapel", "boat"], 4: []}
 	for p: String in later[n]:
 		lit.erase(p)
+	if n < 4: crank = false
 	# a night chosen from the title may have no story before it
 	if n > 1: light("home")
 	if n > 2:
