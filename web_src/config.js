@@ -1,6 +1,7 @@
 // Where comments and counts go. Empty means nothing is sent.
-// tools/make_forms.gs makes the two Google Forms and prints what to paste here.
 window.FAROS_CONFIG = {
-  feedback: { url: '', fields: { message: '', version: '', device: '', errors: '', moves: '' } },
-  stats: { url: '', fields: { event: '', version: '', lang: '', device: '' } }
+  // url: the link of a Google Form with one "Paragraph" question; field: its "entry.123" number
+  feedback: { url: 'https://docs.google.com/forms/d/e/1FAIpQLSeFziRdTQb21eTipQYVtGHmjUEE5i6EHJO0yKUl-lvLYpculA/viewform', field: 'entry.1311079637' },
+  // the code of the GoatCounter site, the CODE in https://CODE.goatcounter.com
+  goatcounter: 'faros-game'
 };

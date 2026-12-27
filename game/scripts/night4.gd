@@ -188,6 +188,7 @@ func _lit() -> void:
 func _the_end(which: String, delay: float, words: Array[String], light_to: float) -> void:
 	if not Save.endings.has(which):
 		Save.endings.append(which)
+	Shell.count("ending-" + which)
 	for p: String in Save.lit: Save.remember(p)     # also when the last night was opened by itself
 	Texts.fill = {e = Save.endings.size(), p = Save.ever.size()}
 	ui.end_keys.assign(["fin", "fin_" + which, "fin_count"])
