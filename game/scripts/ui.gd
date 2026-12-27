@@ -68,8 +68,8 @@ func _ready() -> void:
 		root.add_child(c)
 	canvas.ui = self
 	_label(root, title, 74, Color(1.0, 0.90, 0.72), 0.13)
-	_label(root, sub, 30, PALE, 0.27)
-	_label(root, tap, 32, PALE, 0.82)
+	_label(root, sub, 30, PALE, 0.20)
+	_label(root, tap, 32, PALE, 0.73)
 	_label(root, thought, 31, PALE, 0.74)
 	thought.modulate.a = 0.0
 	var plate := StyleBoxFlat.new()
@@ -143,7 +143,7 @@ func _ready() -> void:
 	end_box.visible = false
 
 	nights.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	nights.anchor_top = 0.35
+	nights.anchor_top = 0.77
 	nights.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	nights.add_theme_constant_override("separation", 14)
 	root.add_child(nights)
@@ -305,6 +305,15 @@ func _fit_letter() -> void:
 		px -= 1
 	letter_text.add_theme_font_size_override("font_size", px)
 
+## An upright screen has room under the name and at the bottom; a wide one is short, so things sit apart.
+func _place_title() -> void:
+	var s := sub.get_viewport_rect().size
+	var upright := s.y > s.x
+	for p: Array in [[sub, 0.20 if upright else 0.27], [tap, 0.73 if upright else 0.65]]:
+		p[0].anchor_top = p[1]
+		p[0].anchor_bottom = p[1]
+	nights.anchor_top = 0.77 if upright else 0.79
+
 ## Round buttons for the nights one may start.
 func offer_nights(count: int, current: int) -> void:
 	if count < 2:
@@ -351,7 +360,8 @@ func _process(dt: float) -> void:
 	thought.offset_top = -thought.get_minimum_size().y
 	thought.offset_bottom = 0
 	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
-	tap.self_modulate.a = 0.6 + 0.4 * sin(time * 2.2)
+	tap.self_modulate.a = 0.85 + 0.15 * sin(time * 2.2)
+	_place_title()
 	canvas.queue_redraw()
 
 func paint(c: Control) -> void:
