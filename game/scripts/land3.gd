@@ -10,7 +10,9 @@ const LOW := -2.0                          # the sea then
 const ISLES: Array[Array] = [              # centre x, z, half size, slope; the same as in build_cove.py
 	[0.0, -2.5, 5.4, 4.2, 1.7], [10.5, -2.0, 0.8, 1.0, 0.4], [20.6, -2.2, 4.0, 3.0, 0.6], [-16.3, -2.2, 3.8, 2.8, 0.4]]
 const FL := 0.5                            # chapel floor
-const RAFT := Vector2(-11.25, -1.2)
+const RAFT := Vector2(-11.25, -1.2)        # where the raft meets the rock
+const PUSH := 1.0                          # how far one push takes it
+const PUSHES := 2                          # pushes from where it lies to under the rock
 const LOG: Array[Vector2] = [Vector2(11.4, -2.0), Vector2(12.4, -2.0), Vector2(14.0, -2.0), Vector2(15.6, -2.0), Vector2(16.7, -2.0)]
 const NOTE := Vector2(20.13, -4.0)
 const VOTIVE := Vector2(20.9, -3.4)
@@ -25,6 +27,7 @@ const ROUNDS: Array[Vector3] = [
 enum { WET = 1, RAFT_GATE = 2, LOG_GATE = 3 }
 
 var raft_y := HIGH
+var raft_x := RAFT.x + PUSH * PUSHES       # it lies short of the rock
 var log_y := HIGH
 
 
@@ -45,8 +48,14 @@ static func land(p: Vector2) -> float:
 static func on_steps(p: Vector2) -> bool:      # cut in the middle rock
 	return p.x > 10.7 and p.x < 11.35 and p.y > -1.2 and p.y < 1.05
 
-static func on_raft(p: Vector2) -> bool:
-	return absf(p.x - RAFT.x) < 0.95 and absf(p.y - RAFT.y) < 0.8
+func on_raft(p: Vector2) -> bool:
+	return absf(p.x - raft_x) < 0.95 and absf(p.y - RAFT.y) < 0.8
+
+static func raft_track(p: Vector2) -> bool:    # every cell the raft may ever cover
+	return p.x > RAFT.x - 0.95 and p.x < RAFT.x + PUSH * PUSHES + 0.95 and absf(p.y - RAFT.y) < 0.8
+
+func raft_docked() -> bool:
+	return raft_x < RAFT.x + 0.05
 
 static func on_log(p: Vector2) -> bool:
 	return p.x > 11.1 and p.x < 16.95 and absf(p.y + 2.0) < 0.25
@@ -55,7 +64,7 @@ static func in_chapel(p: Vector2) -> bool:
 	return p.x > 18.9 and p.x < 22.5 and p.y > -4.8 and p.y < -1.8
 
 func raft_down() -> bool:
-	return beam.lit(RAFT, 1.0)
+	return beam.lit(Vector2(raft_x, RAFT.y), 1.0)
 
 func log_up() -> bool:
 	return beam.all_dark(LOG, 1.12)
@@ -64,7 +73,7 @@ func state() -> int:
 	return int(beam.x * 12.0) * 8 + int(raft_down()) + 2 * int(log_up()) + 4 * int(beam.on > 0.98)
 
 func gate(p: Vector2) -> int:
-	if on_raft(p):
+	if raft_track(p):
 		return RAFT_GATE
 	if on_log(p) and land(p) < TOP - 0.02:
 		return LOG_GATE
@@ -79,12 +88,13 @@ func gate(p: Vector2) -> int:
 
 func open(g: int, p: Vector2) -> bool:
 	match g:
-		RAFT_GATE: return true                # always steady enough to stand on; what it touches changes
+		RAFT_GATE:                            # the raft is always steady; where it is not, this is sea bed
+			if on_raft(p): return true
 		LOG_GATE: return log_up()
 	return beam.lit(p, 0.94) and not _raft_side(p)
 
 func _raft_side(p: Vector2) -> bool:           # nobody climbs a raft that floats above their head
-	return not raft_down() and absf(p.x - RAFT.x) < 1.3 and absf(p.y - RAFT.y) < 1.15
+	return not raft_down() and absf(p.x - raft_x) < 1.3 and absf(p.y - RAFT.y) < 1.15
 
 func refresh() -> void:
 	super()
@@ -93,7 +103,7 @@ func refresh() -> void:
 		for i in range(cell(Vector2(-12.5, 0)).x, cell(Vector2(-12.0, 0)).x + 1):
 			var p := pos(Vector2i(i, j))
 			if p.x < -12.15:
-				grid.set_point_solid(Vector2i(i, j), raft_down() or absf(p.y - RAFT.y) > 0.6)
+				grid.set_point_solid(Vector2i(i, j), not raft_docked() or raft_down() or absf(p.y - RAFT.y) > 0.6)
 
 func stone(p: Vector2) -> bool:
 	return in_chapel(p) or on_raft(p) or on_log(p) or on_steps(p)
