@@ -220,4 +220,4 @@ func view(tall: float) -> Array:
 
 func test_points() -> Dictionary:
 	return {shore = Vector3(1.6, 0.35, 0.4), bed_r = Vector3(8.6, -1.7, 0.6), mid = Vector3(10.6, 0.35, -1.6), islet = Vector3(18.0, 0.35, -2.0), chapel = Vector3(20.6, 0.5, -2.9),
-		bed_l = Vector3(-8.6, -1.7, -0.4), raft = Vector3(land.raft_x + 0.05, land.raft_y + 0.24, -1.1), rock = Vector3(-13.4, 0.35, -1.2)}
+		bed_l = Vector3(-7.6, -1.7, 0.4), raft = Vector3(land.raft_x + 0.05, land.raft_y + 0.24, -1.1), rock = Vector3(-13.4, 0.35, -1.2)}
