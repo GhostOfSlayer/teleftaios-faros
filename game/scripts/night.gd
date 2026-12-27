@@ -417,7 +417,7 @@ func _tap(p: Vector2) -> void:
 
 func _begin() -> void:
 	state = FIRST_DARK
-	Shell.count("start %d" % number)
+	Shell.count("night-%d-start" % number)
 	start_music()
 	ui.nights.visible = false
 	for l: Label in [ui.title, ui.sub, ui.tap]:
@@ -630,7 +630,7 @@ func daybreak(delay: float, words: Array[String], light_to: float) -> void:
 	tw.tween_callback(func() -> void:
 		state = OVER
 		Save.finished(number)
-		Shell.count("done %d" % number)
+		Shell.count("night-%d-done" % number)
 		ui.hush()
 		ui.retext()
 		ui.end_box.visible = true
