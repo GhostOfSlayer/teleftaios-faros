@@ -13,26 +13,40 @@
   // ---- what happened lately, for comments ----
   const moves = [], errors = [], t0 = Date.now();
   const keep = (list, what, n) => { list.push(Math.round((Date.now() - t0) / 1000) + 's ' + String(what).slice(0, 200)); if (list.length > n) list.shift(); };
-  addEventListener('error', e => keep(errors, e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno, 8));
-  addEventListener('unhandledrejection', e => keep(errors, e.reason && e.reason.message || e.reason, 8));
+  addEventListener('error', e => keep(errors, e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno, 10));
+  addEventListener('unhandledrejection', e => keep(errors, e.reason && e.reason.message || e.reason, 10));
   const consoleError = console.error.bind(console);
-  console.error = (...a) => { keep(errors, a.join(' '), 8); consoleError(...a); };
+  console.error = (...a) => { keep(errors, a.join(' '), 10); consoleError(...a); };
 
-  const device = () => `${navigator.userAgent} | ${innerWidth}x${innerHeight}@${devicePixelRatio} | ${lang()}`;
-  const kind = () => matchMedia('(pointer:coarse)').matches ? 'mobile' : 'desktop';
-  const post = (to, values) => {
-    const body = new URLSearchParams();
-    for (const [name, v] of Object.entries(values)) body.append(to.fields[name], v);
-    return fetch(to.url, { method: 'POST', mode: 'no-cors', body });
-  };
+  // ---- comments: one report, one question of a Google Form ----
+  // the link to the form as Google gives it, turned into the address that takes answers
+  const formUrl = CFG.feedback && CFG.feedback.url && CFG.feedback.url.replace(/\/(viewform|formResponse).*$/, '') + '/formResponse';
+  const formOpen = !!(formUrl && CFG.feedback.field);
+  const send = report => navigator.onLine === false ? Promise.reject(new Error('offline')) :
+    fetch(formUrl, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ [CFG.feedback.field]: report }) });
+  let night = 1;                                       // the one being played
 
-  // ---- anonymous counting: no name, no cookie, no identifier ----
-  const counting = !test && CFG.stats && CFG.stats.url && !/^(localhost|127\.)/.test(location.hostname);
+  // ---- counting with GoatCounter: visits and names of events, no cookie, no words of the player ----
+  const code_ = CFG.goatcounter || '';
+  const counting = () => !test && /^[a-z0-9-]+$/i.test(code_) && location.protocol !== 'file:' &&
+    !/^(localhost|.*\.localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname) && navigator.onLine !== false &&
+    ![navigator.doNotTrack, window.doNotTrack].some(v => v === '1' || v === 'yes') && store.get('faros.settings', {}).stats !== false;
   let asked = store.get('faros.told', false), waiting = [];
+  const sending = new Set();
+  // without a name it is a visit; with a name, an event that counts once on each device
   const count = event => {
-    if (!counting || store.get('faros.settings', {}).stats === false) return;
-    if (!asked) return void waiting.push(event);
-    post(CFG.stats, { event, version: VERSION, lang: lang(), device: kind() }).catch(() => {});
+    try {
+      if (!counting()) return;
+      if (!asked) return void waiting.push(event);
+      if (event && (sending.has(event) || store.get('faros.counted', []).includes(event))) return;
+      const q = new URLSearchParams(event ? { p: event, t: event, e: 'true' } : { p: location.pathname, t: 'Τελευταίος Φάρος' });
+      q.set('rnd', Math.random().toString(36).slice(2, 7));
+      if (event) sending.add(event);
+      fetch(`https://${code_}.goatcounter.com/count?${q}`, { mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer' })
+        .then(() => { if (event) store.set('faros.counted', [...store.get('faros.counted', []), event]); })
+        .catch(() => {})
+        .finally(() => sending.delete(event));
+    } catch (e) {}                                     // counting never gets in the way of the game
   };
   const told = yes => {
     if (asked) return;
@@ -42,7 +56,7 @@
 
   // ---- words ----
   const W = {
-    el: { menu: 'Μενού', paused: 'Παύση', go: 'Συνέχεια', how: 'Πώς παίζεται', settings: 'Ρυθμίσεις', comments: 'Στείλε σχόλιο', privacy: 'Απόρρητο', back: 'Πίσω',
+    el: { menu: 'Μενού', paused: 'Παύση', go: 'Συνέχεια', how: 'Πώς παίζεται', settings: 'Ρυθμίσεις', comments: 'Σχόλια', privacy: 'Απόρρητο', back: 'Πίσω',
       lang: 'Γλώσσα', vol: 'Ένταση ήχου', buzz: 'Δόνηση', on: 'Ναι', off: 'Όχι', nobuzz: 'Αυτή η συσκευή δεν υποστηρίζει δόνηση.', size: 'Γράμματα', s1: 'Κανονικά', s2: 'Μεγάλα', s3: 'Πολύ μεγάλα',
       progress: 'Πρόοδος', saved: 'Αποθηκεύεται μόνη της στο τέλος κάθε νύχτας, σε αυτή τη συσκευή.', exp: 'Εξαγωγή', imp: 'Εισαγωγή', del: 'Διαγραφή',
       expText: 'Κράτησε αυτόν τον κωδικό. Με αυτόν συνεχίζεις σε άλλη συσκευή.', copy: 'Αντιγραφή', copied: 'Αντιγράφηκε.', nocopy: 'Δεν αντιγράφηκε. Διάλεξέ το με το χέρι.', file: 'Αποθήκευση σε αρχείο',
@@ -51,11 +65,11 @@
       app: 'Εφαρμογή', install: 'Εγκατάσταση στο κινητό', installed: 'Το παιχνίδι είναι εγκατεστημένο.', ios: 'Σε iPhone: πάτα το κουμπί κοινοποίησης στο Safari και μετά «Προσθήκη στην οθόνη Αφετηρίας».', manual: 'Άνοιξε το μενού του browser και διάλεξε «Εγκατάσταση» ή «Προσθήκη στην αρχική οθόνη».', offline: 'Μετά το πρώτο άνοιγμα παίζει και χωρίς internet.',
       update: 'Έλεγχος για νέα έκδοση', checking: 'Ψάχνω…', latest: 'Έχεις την τελευταία έκδοση.', ready: 'Υπάρχει νέα έκδοση. Η νύχτα που παίζεις θα ξαναρχίσει.', apply: 'Ενημέρωση τώρα', noupdate: 'Δεν μπόρεσα να ελέγξω. Δοκίμασε όταν έχεις internet.', version: 'Έκδοση',
       howList: ['Πάτα κάπου για να περπατήσεις εκεί.', 'Οι χρυσοί κύκλοι δείχνουν ό,τι μπορείς να αγγίξεις.', 'Στο σχοινί του φάρου, σύρε αριστερά ή δεξιά για να στρέψεις το φως.', 'Ό,τι φωτίζεις γίνεται όπως ήταν παλιά. Ό,τι μένει στο σκοτάδι είναι ερείπιο.', 'Κάθε βάζο λάδι ανάβει ένα μόνο μέρος. Διάλεξε με ησυχία.', 'Με υπολογιστή: κλικ, σύρσιμο ή βελάκια. Esc για παύση.'],
-      msg: 'Τι σου άρεσε, τι σε μπέρδεψε, τι χάλασε;', sends: 'Μαζί με το σχόλιο στέλνονται αυτά και τίποτα άλλο:', send: 'Αποστολή', sent: 'Στάλθηκε. Ευχαριστώ!', failed: 'Δεν στάλθηκε. Έχεις internet;', empty: 'Γράψε πρώτα κάτι.', closed: 'Η αποστολή δεν έχει ανοίξει ακόμα. Μπορείς να τα αντιγράψεις και να τα στείλεις όπως θέλεις.', copyAll: 'Αντιγραφή όλων', noname: 'Μην γράψεις στοιχεία σου αν δεν θέλεις να τα δούμε.',
-      fVersion: 'Έκδοση', fDevice: 'Συσκευή', fErrors: 'Λάθη', fMoves: 'Τελευταίες κινήσεις', none: '(κανένα)',
-      priv: ['Η πρόοδος και οι ρυθμίσεις μένουν μόνο στη συσκευή σου.', 'Δεν υπάρχουν cookies, διαφημίσεις ή λογαριασμοί.', 'Ανώνυμη μέτρηση: όταν ανοίγει το παιχνίδι ή αρχίζει και τελειώνει μια νύχτα, στέλνεται το γεγονός, η έκδοση, η γλώσσα και αν είναι κινητό ή υπολογιστής. Όχι όνομα ούτε αναγνωριστικό.', 'Σχόλια στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν.', 'Και τα δύο πηγαίνουν σε Google Forms του δημιουργού. Η Google, όπως κάθε server, βλέπει τη διεύθυνση IP σου.'],
+      msg: 'Τι σου άρεσε, τι σε μπέρδεψε, τι χάλασε;', sends: 'Μαζί με το σχόλιο στέλνονται αυτά και τίποτα άλλο:', send: 'Στείλε', sent: 'Στάλθηκε. Ευχαριστώ!', failed: 'Δεν στάλθηκε. Έχεις internet;', empty: 'Γράψε πρώτα κάτι.', closed: 'Η αποστολή δεν έχει ανοίξει ακόμα. Μπορείς να τα αντιγράψεις και να τα στείλεις όπως θέλεις.', noname: 'Μην γράψεις στοιχεία σου αν δεν θέλεις να τα δούμε.',
+      fComment: 'Σχόλιο', fVersion: 'Έκδοση', fLang: 'Γλώσσα', fDevice: 'Συσκευή', fScreen: 'Οθόνη', fProgress: 'Πρόοδος', fNight: 'παίζει τη νύχτα', fUnlocked: 'άνοιξε ως τη νύχτα', fLit: 'φώτισε', fEndings: 'τέλη', fErrors: 'Τελευταία λάθη κώδικα', fMoves: 'Τελευταίες κινήσεις', none: '(κανένα)',
+      priv: ['Η πρόοδος και οι ρυθμίσεις μένουν μόνο στη συσκευή σου.', 'Δεν υπάρχουν cookies, διαφημίσεις ή λογαριασμοί.', 'Ανώνυμη μέτρηση με το GoatCounter: επισκέψεις και ονόματα γεγονότων, όπως «τέλειωσε τη δεύτερη νύχτα», μία φορά ανά συσκευή. Χωρίς cookies και χωρίς κείμενό σου. Δεν μετράει αν έχεις ανοιχτό το Do Not Track.', 'Σχόλια στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν.', 'Τα σχόλια πηγαίνουν σε Google Form του δημιουργού. Η Google και το GoatCounter, όπως κάθε server, βλέπουν τη διεύθυνση IP σου.'],
       stats: 'Ανώνυμη μέτρηση', told: 'Μετράμε ανώνυμα πόσοι παίζουν. Χωρίς όνομα και cookies.', ok: 'Εντάξει', no: 'Όχι', more: 'Δες το «Απόρρητο» στο μενού.' },
-    en: { menu: 'Menu', paused: 'Paused', go: 'Continue', how: 'How to play', settings: 'Settings', comments: 'Send a comment', privacy: 'Privacy', back: 'Back',
+    en: { menu: 'Menu', paused: 'Paused', go: 'Continue', how: 'How to play', settings: 'Settings', comments: 'Comments', privacy: 'Privacy', back: 'Back',
       lang: 'Language', vol: 'Volume', buzz: 'Vibration', on: 'On', off: 'Off', nobuzz: 'This device does not support vibration.', size: 'Text', s1: 'Normal', s2: 'Large', s3: 'Very large',
       progress: 'Progress', saved: 'Saved by itself at the end of every night, on this device.', exp: 'Export', imp: 'Import', del: 'Erase',
       expText: 'Keep this code. With it you can continue on another device.', copy: 'Copy', copied: 'Copied.', nocopy: 'Not copied. Select it by hand.', file: 'Save as a file',
@@ -64,9 +78,9 @@
       app: 'App', install: 'Install on this phone', installed: 'The game is installed.', ios: 'On iPhone: tap the share button in Safari, then “Add to Home Screen”.', manual: 'Open the browser menu and choose “Install” or “Add to home screen”.', offline: 'After the first visit it also plays without internet.',
       update: 'Check for a new version', checking: 'Looking…', latest: 'You have the latest version.', ready: 'A new version is ready. The night you are playing will start again.', apply: 'Update now', noupdate: 'Could not check. Try again with internet.', version: 'Version',
       howList: ['Tap somewhere to walk there.', 'Gold rings show what you can touch.', 'At a lighthouse rope, drag left or right to turn the light.', 'What you light becomes as it once was. What stays dark is a ruin.', 'Each jar of oil lights one place only. Take your time choosing.', 'On a computer: click, drag or arrow keys. Esc pauses.'],
-      msg: 'What did you like, what confused you, what broke?', sends: 'This is sent with your comment, and nothing else:', send: 'Send', sent: 'Sent. Thank you!', failed: 'Not sent. Are you online?', empty: 'Write something first.', closed: 'Sending is not open yet. You can copy everything and send it however you like.', copyAll: 'Copy all', noname: 'Do not write personal details unless you want us to see them.',
-      fVersion: 'Version', fDevice: 'Device', fErrors: 'Errors', fMoves: 'Last moves', none: '(none)',
-      priv: ['Progress and settings stay only on your device.', 'No cookies, ads or accounts.', 'Anonymous counting: when the game opens, or a night starts or ends, the event, the version, the language and whether it is a phone or a computer are sent. No name and no identifier.', 'Comments are sent only when you press “Send”, and you see first what they contain.', 'Both go to the maker’s Google Forms. Google, like any server, sees your IP address.'],
+      msg: 'What did you like, what confused you, what broke?', sends: 'This is sent with your comment, and nothing else:', send: 'Send', sent: 'Sent. Thank you!', failed: 'Not sent. Are you online?', empty: 'Write something first.', closed: 'Sending is not open yet. You can copy everything and send it however you like.', noname: 'Do not write personal details unless you want us to see them.',
+      fComment: 'Comment', fVersion: 'Version', fLang: 'Language', fDevice: 'Device', fScreen: 'Screen', fProgress: 'Progress', fNight: 'playing night', fUnlocked: 'opened up to night', fLit: 'lit', fEndings: 'endings', fErrors: 'Latest code errors', fMoves: 'Last moves', none: '(none)',
+      priv: ['Progress and settings stay only on your device.', 'No cookies, ads or accounts.', 'Anonymous counting with GoatCounter: visits and names of events, such as “finished the second night”, once per device. No cookies and none of your words. Nothing is counted if Do Not Track is on.', 'Comments are sent only when you press “Send”, and you see first what they contain.', 'Comments go to the maker’s Google Form. Google and GoatCounter, like any server, see your IP address.'],
       stats: 'Anonymous counting', told: 'We count players anonymously. No name, no cookies.', ok: 'Fine', no: 'No', more: 'See “Privacy” in the menu.' }
   };
   const t = k => W[lang()][k];
@@ -130,7 +144,7 @@
       if (r.waiting && navigator.serviceWorker.controller) fresh();
       watch(r.installing);
       r.addEventListener('updatefound', () => watch(r.installing));
-    }).catch(e => keep(errors, e.message, 8));
+    }).catch(e => keep(errors, e.message, 10));
   }
   async function check() {
     state = 'checking'; show(page, true);
@@ -177,19 +191,23 @@
     },
     del: () => [el('h2', { textContent: t('del') }), p(t('delText')), btn(t('cancel'), () => show('settings')), btn(t('delYes'), () => restart(FRESH), 'wide danger')],
     comments: () => {
-      const data = { version: VERSION, device: device(), errors: errors.join('\n') || t('none'), moves: moves.join('\n') || t('none') };
-      const all = () => `${box.value}\n\n${t('fVersion')}: ${data.version}\n${t('fDevice')}: ${data.device}\n${t('fErrors')}:\n${data.errors}\n${t('fMoves')}:\n${data.moves}`;
+      const got = store.get('faros.save', {}), list = a => a && a.length ? a.join(', ') : t('none');
+      const rest = [`${t('fVersion')}: ${VERSION}`, `${t('fLang')}: ${lang()}`, `${t('fDevice')}: ${navigator.userAgent}`,
+        `${t('fScreen')}: ${screen.width}x${screen.height}, ${innerWidth}x${innerHeight} @${devicePixelRatio}`,
+        `${t('fProgress')}: ${t('fNight')} ${night}, ${t('fUnlocked')} ${got.unlocked || 1}, ${t('fLit')}: ${list(got.lit)}, ${t('fEndings')}: ${list(got.endings)}`,
+        `${t('fErrors')}:\n${errors.join('\n') || t('none')}`, `${t('fMoves')}:\n${moves.join('\n') || t('none')}`].join('\n');
+      const report = () => `${t('fComment')}: ${box.value.trim()}\n${rest}`;
       const box = el('textarea', { rows: 5, maxLength: 3000, value: draft, placeholder: t('msg'), ariaLabel: t('msg'), oninput: () => { draft = box.value; } });
-      const said = p('', 'dim'), open_ = CFG.feedback && CFG.feedback.url;
-      const send = btn(t('send'), async () => {
+      const said = p('', 'dim');
+      const go = btn(t('send'), async () => {
         if (!box.value.trim()) return void (said.textContent = t('empty'));
-        send.disabled = true;
-        try { await post(CFG.feedback, { message: box.value, ...data }); draft = box.value = ''; said.textContent = t('sent'); }
+        go.disabled = true;
+        try { await send(report()); draft = box.value = ''; said.textContent = t('sent'); }
         catch (e) { said.textContent = t('failed'); }
-        send.disabled = false;
+        go.disabled = false;
       });
-      return [el('h2', { textContent: t('comments') }), box, p(t('noname'), 'dim'), p(t('sends')), el('pre', { textContent: all().slice(box.value.length).trim() }),
-        open_ ? send : p(t('closed')), btn(t('copyAll'), () => copy(all(), said)), said];
+      return [el('h2', { textContent: t('comments') }), box, p(t('noname'), 'dim'), p(t('sends')), el('pre', { textContent: rest }),
+        formOpen ? go : p(t('closed')), btn(t('copy'), () => copy(report(), said)), said];
     },
     privacy: () => [el('h2', { textContent: t('privacy') }), t('priv').map(x => p(x)), choice(t('stats'), settings.stats, [[true, t('on')], [false, t('off')]], v => { told(v); save({ stats: v }); })]
   };
@@ -206,7 +224,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && !gear.hidden && menu.hidden) open(); });
 
   window.farosShell = {
-    note: what => keep(moves, what, 40),
+    note: what => { const n = /^night (\d)$/.exec(what); if (n) night = +n[1]; keep(moves, what, 80); },
     count,
     ready: () => { if (!menu.hidden) farosGame.pause(true); },
     started() {
@@ -214,9 +232,8 @@
       settings.lang = settings.lang || null;
       gear.hidden = false;
       dress();
-      if (counting && !asked) { note.hidden = false; notice(); setTimeout(() => told(true), 25000); }
-      if (!store.get('faros.seen', false)) { store.set('faros.seen', true); count('new player'); }
-      count('open');
+      if (counting() && !asked) { note.hidden = false; notice(); setTimeout(() => told(true), 25000); }
+      count();
     }
   };
 })();
