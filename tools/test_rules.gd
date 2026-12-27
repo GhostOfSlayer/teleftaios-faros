@@ -123,11 +123,11 @@ func night3() -> void:
 	var ropes := {chapel = Vector2(4.4, 1.1), boat = Vector2(-4.4, 1.1)}
 	var middle := Vector2(10.3, -2.0)
 	var top := Vector2(17.5, -0.4)
-	var raft := Vector2(-11.6, -1.0)
+	var raft := Vector2(-11.6, -1.0)          # its deck once it is under the rock
 	var ledge := Vector2(-13.7, -2.3)
 	for p: Vector2 in ropes.values():
 		if not nav.reachable(shore, p): bad("night 3 cannot reach the rope %s" % p)
-	for p: Vector2 in [middle, top, raft, ledge]:
+	for p: Vector2 in [middle, top, raft, ledge, Vector2(-9.2, -1.2)]:
 		if nav.reachable(shore, p): bad("night 3 %s is open from the start" % p)
 	for p: Vector2 in [Vector2(20.15, -3.5), Vector2(21.3, -2.8), Vector2(21.7, -0.6)]:
 		if not nav.reachable(top, p): bad("night 3 cannot reach %s from the chapel rock" % p)
@@ -143,6 +143,20 @@ func night3() -> void:
 		if nav.reachable(shore, top): both.append(beam.x))
 	if over.is_empty() or log_ok.is_empty(): bad("night 3 chapel has no solution")
 	if not both.is_empty(): bad("night 3 one can walk to the chapel without turning the light: %s" % span(both))
+	# the raft lies short of the rock: from no place of the light does it lead up there, and it can be pushed
+	var pushing := []
+	for k in Land3.PUSHES:
+		nav.raft_x = Land3.RAFT.x + Land3.PUSH * (Land3.PUSHES - k)
+		var deck := Vector2(nav.raft_x - 0.35, -1.0)
+		var hands := Vector2(nav.raft_x + 1.35, Land3.RAFT.y)
+		var found := []
+		sweep(beam, nav, -18.5, -2.0, func() -> void:
+			if nav.reachable(deck, ledge): bad("night 3 the rock is reached from the raft %d pushes short at %.1f" % [Land3.PUSHES - k, beam.x])
+			if nav.reachable(shore, hands) and beam.lit(Vector2(nav.raft_x, -1.2), 1.0) and beam.lit(Vector2(nav.raft_x - Land3.PUSH, -1.2), 0.9): found.append(beam.x))
+		if found.is_empty(): bad("night 3 push %d cannot be made" % (k + 1))
+		pushing.append(span(found))
+	print("night 3: pushes %s" % ", ".join(pushing))
+	nav.raft_x = Land3.RAFT.x
 	var to_raft := []
 	var off := []
 	var boat := []

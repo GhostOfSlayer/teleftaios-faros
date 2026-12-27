@@ -258,7 +258,7 @@ func view(tall: float) -> Array:
 		pitch_want = 0.30
 		return [Vector3(16.6, 3.4, -1.0), lerpf(8.5, 12.0, tall)]
 	if revealed:                               # the shore and the rock in one look, before the first step
-		return [Vector3(lerpf(8.0, 9.0, tall), 0.7, -1.5), lerpf(19.0, 30.0, tall)]
+		return [Vector3(lerpf(8.0, 9.0, tall), 0.7, -1.5), lerpf(19.0, 44.0, tall)]
 	if at_rope != "":
 		var mid := clampf(beam.x, at.x - lerpf(7.0, 3.6, tall), at.x + lerpf(7.0, 3.6, tall))
 		if here == "ledge": return [Vector3(lerpf(13.6, mid, 0.3), 1.2, -0.8), lerpf(13.0, 16.5, tall)]

@@ -23,6 +23,7 @@ func setup() -> void:
 		middle = {stand = Vector2(10.3, -2.0), mark = Vector3(10.1, 1.5, -2.7), face = PI, edge = true},
 		chapel_top = {stand = Vector2(17.5, -0.4), mark = Vector3(17.5, 1.5, -0.95), face = PI, edge = true},
 		boat = {stand = Vector2(-4.4, 1.1), mark = Vector3(-4.4, 1.5, 0.55), face = PI, edge = true},
+		push = {stand = Vector2(-7.9, -1.2), mark = Vector3(-8.25, -0.9, -0.6), face = -PI / 2, edge = true},
 		raft = {stand = Vector2(-11.6, -1.0), mark = Vector3(-11.8, 1.2, -1.8), face = PI, edge = true},
 		ledge = {stand = Vector2(-13.7, -2.3), mark = Vector3(-13.7, 1.5, -2.85), face = PI, edge = true},
 		note = {stand = Vector2(20.15, -3.5), mark = Vector3(20.1, 1.35, -3.95), face = PI},
@@ -43,6 +44,7 @@ func setup() -> void:
 	split_sea(Land3.ISLES, Land3.HIGH, Land3.LOW, Land3.BED)
 	add_cat(Vector3(0.4, Land3.TOP + 0.42, -1.75), 0.4)
 	Texts.fill = {jar = Save.left_jar()}
+	_move_raft(land.raft_x, false)
 	ui.drops = 2
 	keeper.place(Vector2(0.2, 0.0), 0.2)
 
@@ -80,6 +82,7 @@ func spot_on(s: String) -> bool:
 		"votive": return inside() and beam.lit(Land3.VOTIVE)
 		"letter": return where == "ledge" and beam.lit(Land3.LETTER) and done == ""
 		"bench": return done == "chapel" and where == "chapel_top"
+		"push": return active == "boat" and not land.raft_docked() and where == "sea" and land.raft_down()
 		"deck": return done == "boat" and beam.lit(Vector2(-16.6, -1.6))
 		"cat": return where == "shore"
 	return false
@@ -94,6 +97,8 @@ func use(s: String) -> void:
 		"chapel", "middle", "chapel_top", "boat", "ledge", "raft":
 			use_rope(s, 1, "c_no_more")
 			if s == "raft": once("raft", 5.0)
+		"push":
+			_push()
 		"note":
 			if beam.lit(Land3.NOTE):
 				read("letter_chapel", false, func() -> void:
@@ -120,6 +125,36 @@ func use(s: String) -> void:
 		"deck":
 			sit(Vector3(-16.6, 0.92, -1.62), 0.5)
 			_leave()
+
+## Like the cart: it goes only where there is light ahead of it.
+func _push() -> void:
+	var to := land.raft_x - Land3.PUSH
+	if not beam.lit(Vector2(to, Land3.RAFT.y), 0.9):
+		play("locked", -8, 0.7)
+		ui.say("raft_dark", 6.0)
+		return
+	state = KINDLING                           # hands on the raft
+	play("roll", -6, 0.7)
+	var tw := create_tween()
+	tw.tween_method(_move_raft.bind(true), land.raft_x, to, 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:
+		state = PLAY
+		stuck = 0.0
+		nav.refresh()
+		if land.raft_docked(): ui.say("raft_there", 5.0)
+		else: once("raft_push", 3.0))
+
+func _move_raft(x: float, pushing: bool) -> void:
+	land.raft_x = x
+	parts.raft.position.x = x
+	wheels.raft.position.x = x - 0.55
+	spots.raft.mark.x = x - 0.55
+	spots.raft.stand.x = x - 0.35
+	spots.push.mark.x = x + 1.0
+	spots.push.stand.x = x + 1.35
+	if pushing:
+		keeper.at = Vector2(x + 1.35, Land3.RAFT.y)
+		keeper.gait += 0.12
 
 func _leave() -> void:
 	ui.end_keys.assign(["end3_1", "end3_2"])
@@ -157,11 +192,13 @@ func tick(dt: float) -> void:
 	mats.item.set_shader_parameter("highlight", 0.25 + 0.25 * sin(time * 2.6) if done == "" else 0.0)
 	if state != PLAY:
 		return
-	if at_rope == "raft" and not land.raft_down() and land.raft_y > -0.3: once("raft_up", 5.0)
+	if at_rope == "raft" and not land.raft_down() and land.raft_y > -0.3:
+		if land.raft_docked(): once("raft_up", 5.0)
+		else: once("raft_far", 6.0)
 	if at_rope == "middle" and land.log_up() and land.log_y > -0.4: once("log_up", 5.0)
 	if stuck > 45.0 and ui.thought_left < 0.0 and done == "" and active != "":
 		stuck = 0.0
-		ui.say("nudge_cove", 7.5)
+		ui.say("nudge_raft" if active == "boat" and not land.raft_docked() and said.has("raft_far") else "nudge_cove", 7.5)
 
 func view(tall: float) -> Array:
 	var at := keeper.at
@@ -183,4 +220,4 @@ func view(tall: float) -> Array:
 
 func test_points() -> Dictionary:
 	return {shore = Vector3(1.6, 0.35, 0.4), bed_r = Vector3(8.6, -1.7, 0.6), mid = Vector3(10.6, 0.35, -1.6), islet = Vector3(18.0, 0.35, -2.0), chapel = Vector3(20.6, 0.5, -2.9),
-		bed_l = Vector3(-8.6, -1.7, -0.4), raft = Vector3(-11.2, land.raft_y + 0.24, -1.1), rock = Vector3(-13.4, 0.35, -1.2)}
+		bed_l = Vector3(-8.6, -1.7, -0.4), raft = Vector3(land.raft_x + 0.05, land.raft_y + 0.24, -1.1), rock = Vector3(-13.4, 0.35, -1.2)}
