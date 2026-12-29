@@ -3,7 +3,7 @@ extends CanvasLayer
 ## full screen and the check for a new version. ☰ or Esc opens it and the game waits.
 
 const Updates := preload("updates.gd")
-const GOLD := Color(1.0, 0.80, 0.48)
+const VOLUME := 60          # until the player moves the slider
 
 const W := {
 	"settings": ["Ρυθμίσεις", "Settings"],
@@ -71,7 +71,7 @@ func _ready() -> void:
 	rows.add_child(volume_label)
 	slider.max_value = 100
 	slider.step = 5
-	slider.value = float(Save.option("vol", 100))
+	slider.value = float(Save.option("vol", VOLUME))
 	slider.value_changed.connect(func(v: float) -> void:
 		Save.set_option("vol", int(v))
 		_loudness())
@@ -100,7 +100,7 @@ func _button(pressed: Callable) -> Button:
 
 
 func _loudness() -> void:
-	var v := clampf(float(Save.option("vol", 100)) / 100.0, 0.0, 1.0)
+	var v := clampf(float(Save.option("vol", VOLUME)) / 100.0, 0.0, 1.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.001)))
 	AudioServer.set_bus_mute(0, v <= 0.0)
 
