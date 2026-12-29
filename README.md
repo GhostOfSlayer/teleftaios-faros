@@ -33,6 +33,8 @@ A calm 3D puzzle game for phone and desktop, in Greek and English.
 
 - 4 νύχτες και 3 τέλη
 - Αποθήκευση της νύχτας που έφτασες
+- Αγγλικά από την αρχή, ελληνικά με το κουμπί ΕΛ / EN πάνω δεξιά
+- Παίζει και χωρίς internet μετά το πρώτο άνοιγμα, και μπαίνει στην αρχική οθόνη του κινητού
 - Χωρίς λογαριασμό και χωρίς διαφημίσεις
 - Δικά του 3D μοντέλα (Blender) και ήχοι φτιαγμένοι με κώδικα
 
@@ -48,7 +50,7 @@ You are the keeper of a lighthouse on a deserted Greek islet. Five jars of oil a
 2. **Turn the beam.** Take a rope and drag. Some things exist only in the light, others only in the dark.
 3. **Walk and read.** Tap to go somewhere. The letters tell you who lived here.
 
-Four nights, three endings, progress saved on your device. No account, no ads. The game starts in English; the ΕΛ / EN button at the top switches language.
+Four nights, three endings, progress saved on your device. No account, no ads. The game starts in English; the ΕΛ / EN button at the top right switches to Greek. After the first visit it also plays offline, and you can add it to your phone's home screen.
 
 ## Συντελεστές · Credits
 
