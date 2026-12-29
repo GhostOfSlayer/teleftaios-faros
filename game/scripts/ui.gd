@@ -386,6 +386,10 @@ func _process(dt: float) -> void:
 	thought.offset_right = -side
 	thought.offset_top = 22.0 if thought_high else -thought.get_minimum_size().y
 	thought.offset_bottom = 22.0 + thought.get_minimum_size().y if thought_high else 0.0
+	# "light it here" leaves room for two lines of words above it, so that it does not move under the finger
+	var two := 2.0 * thought.get_theme_font("font").get_height(roundi(31 * Shell.size)) + 28.0
+	here.offset_top = maxf(0.0, 36.0 + maxf(two, thought.get_minimum_size().y) - here.anchor_top * canvas.size.y) if high else here.offset_top if here.visible else 0.0
+	here.offset_bottom = here.offset_top + 88.0
 	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
 	tap.self_modulate.a = 0.85 + 0.15 * sin(time * 2.2)
 	_place_title()
