@@ -1,6 +1,7 @@
 ﻿Τελευταίος Φάρος __VERSION__ (Windows 64-bit)
 
 Άνοιξε το TeleftaiosFaros.exe.
+☰ ή Esc: ρυθμίσεις και «Έλεγχος για ενημέρωση»
 L: ελληνικά / English
 F11 ή Alt+Enter: πλήρης οθόνη
 Alt+F4: έξοδος
