@@ -16,8 +16,8 @@ const POT := Vector2(-11.8, -0.9)
 const BED_A := Vector2(-9.6, -1.5)
 const BED_B := Vector2(-7.05, -1.5)
 const TRUNK: Array[Vector2] = [Vector2(-7.2, -1.5), Vector2(-6.6, -1.4), Vector2(-6.0, -1.5)]
-const PAN_L := Vector2(-4.65, -2.2)         # the scales; the tin is under the right basket
-const PAN_R := Vector2(-2.75, -2.2)
+const PAN_L := Vector2(-4.75, -2.2)         # the scales; the tin is under the right basket
+const PAN_R := Vector2(-2.35, -2.2)
 const TIN := PAN_R
 const SLATE := Vector2(4.25, -1.37)
 const KEY_POT := Vector2(2.15, -1.12)
@@ -27,15 +27,15 @@ const FLAP: Array[Vector2] = [Vector2(5.25, -3.5), Vector2(5.9, -3.5)]     # the
 const WINDOW: Array[Vector2] = [Vector2(16.1, -1.5), Vector2(17.3, -1.5)]
 const BOARD: Array[Vector2] = [Vector2(16.3, -4.75), Vector2(18.1, -4.75)]
 const BLOCKS: Array[Rect2] = [
-	Rect2(-4.7, -5.4, 2.8, 2.45), Rect2(-4.05, -2.55, 1.7, 0.7), Rect2(-5.55, -2.15, 1.75, 1.3), Rect2(-2.7, -1.2, 1.05, 0.6),        # terrace
-	Rect2(-5.35, -4.7, 0.5, 0.35), Rect2(-13.85, 0.8, 0.5, 0.4), Rect2(-1.2, 2.4, 0.5, 0.4), Rect2(10.35, 2.4, 0.5, 0.4), Rect2(14.35, -4.6, 0.5, 0.4),      # winches
+	Rect2(-4.7, -5.4, 2.8, 2.45), Rect2(-3.95, -2.6, 2.05, 0.8), Rect2(-5.55, -2.15, 1.75, 1.3), Rect2(-2.7, -1.2, 1.05, 0.6),        # terrace
+	Rect2(-5.6, -4.7, 0.5, 0.35), Rect2(-13.85, 0.8, 0.5, 0.4), Rect2(-1.2, 2.4, 0.5, 0.4), Rect2(10.35, 2.4, 0.5, 0.4), Rect2(14.35, -4.6, 0.5, 0.4),      # winches
 	Rect2(-0.2, -0.65, 1.9, 0.95), Rect2(4.8, -0.65, 1.9, 1.0), Rect2(1.95, -1.4, 0.4, 0.45), Rect2(5.8, -1.3, 0.45, 0.45),        # in front of the coffee house
 	Rect2(0.4, -3.8, 4.75, 0.65), Rect2(0.6, -2.9, 1.8, 1.0), Rect2(0.5, -4.8, 0.85, 0.75),                              # inside it
 	Rect2(7.4, -1.7, 2.65, 0.65), Rect2(15.4, -3.45, 1.15, 0.95), Rect2(16.65, -3.45, 1.1, 0.95), Rect2(17.8, -4.1, 1.3, 2.4), Rect2(15.15, -4.8, 0.55, 0.6),   # bench, desks, stove
 	Rect2(15.5, -1.5, 0.4, 0.45), Rect2(17.9, -1.45, 1.6, 0.4)]
 const ROUNDS: Array[Vector3] = [
 	Vector3(-11.8, -0.9, 0.42), Vector3(-9.6, -1.5, 0.62), Vector3(-7.1, -1.5, 0.45), Vector3(-13.2, -3.4, 0.35), Vector3(-10.9, -3.9, 0.35), Vector3(-8.6, -3.6, 0.35),
-	Vector3(8.7, -3.0, 0.95), Vector3(-1.95, -2.0, 0.3), Vector3(-5.75, -0.1, 0.25), Vector3(0.0, 0.95, 0.15), Vector3(6.45, 0.95, 0.15), Vector3(12.0, 2.9, 0.15),
+	Vector3(8.7, -3.0, 0.95), Vector3(-1.65, -3.1, 0.3), Vector3(-4.75, -2.2, 0.5), Vector3(-5.75, -0.1, 0.25), Vector3(0.0, 0.95, 0.15), Vector3(6.45, 0.95, 0.15), Vector3(12.0, 2.9, 0.15),
 	Vector3(-1.0, -0.9, 0.15), Vector3(-14.6, -0.6, 0.15), Vector3(-12.9, 2.95, 0.42), Vector3(19.75, -1.2, 0.3), Vector3(19.3, -0.4, 0.22)]
 enum { FIG_GATE = 1, CAFE_GATE = 2, FLAP_GATE = 4, WINDOW_GATE = 3, CART_GATE = 10 }     # CART_GATE + n: where the cart can stand
 

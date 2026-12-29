@@ -96,33 +96,33 @@ bx(past, hx0, hx1, TH, TH + 1.55, -4.8, -4.66, C["lime"]); wall(past, hx0, hx1, 
 bx(past, -3.7, -3.0, TH, TH + 1.4, hz - .08, hz - .03, C["blue"]); tiles(past, hx0 - .15, hx1 + .15, TH + 1.42, TH + 2.0, hz + .2, -4.95, False, 6)
 stone_face(now, True, hx0, hx1, hz, TH, TH + 1.2, STONES, .3, .05, jag(3, .3, 1.2, TH)); stone_face(now, True, hx0, hx1, -4.6, TH, TH + 1.5, STONES, .3, .05, jag(5, .5, 1.5, TH)); rubble(now, hx0, hx1, TH + .03, -4.5, -2.5, 26)
 # the balance of Markos: iron, so it stands in both times; only what lies in its baskets belongs to one of them
-SX, SZ, SA, SH = -3.7, -2.2, .95, 1.82                    # post, half its arm, height of the pivot; the same as in land2.gd
+SX, SZ, SA, SH = -3.55, -2.2, 1.2, 2.2                    # post, half its arm, height of the pivot; the same as in land2.gd
 keep = R.getstate()                                       # so that nothing else in the village moves
-cone(always, (SX, TH, SZ), .3, .22, .1, C["iron"], 10); rod(always, (SX, TH + .05, SZ), (SX, TH + SH + .12, SZ), .05, C["ochre2"], 7); blob(always, (SX, TH + SH + .17, SZ), .08, C["brass"], 1, .02, 2)
-cone(always, (SX, TH + SH - .3, SZ + .05), .13, .13, .03, C["brass"], 12, 0, (math.pi / 2, 0, 0))            # the plate the pin goes into
-bx(always, SX + SA - .27, SX + SA + .27, TH, TH + .2, SZ - .22, SZ + .22, C["stone"])                             # the stone the tin stands on
-arm = Group("scale_arm", (SX, TH + SH, SZ + .07)); rod(arm, (-SA, 0, 0), (0, .07, 0), .035, C["ochre2"], 6, r1=.05); rod(arm, (SA, 0, 0), (0, .07, 0), .035, C["ochre2"], 6, r1=.05)
-rod(arm, (0, .05, 0), (0, -.32, 0), .03, C["brass"], 5, r1=.012); blob(arm, (0, .05, .03), .075, C["brass"], 1, .02, 2); [blob(arm, (s * SA, 0, 0), .05, C["brass"], 1, .02, 1) for s in (-1, 1)]
-pan = Group("scale_pan"); PR, PB = .3, 1.38               # hangs from the end of the arm; its bottom sits on the tin
+cone(always, (SX, TH, SZ), .4, .3, .12, C["iron"], 10); rod(always, (SX, TH + .05, SZ), (SX, TH + SH + .16, SZ), .07, C["ochre2"], 7); blob(always, (SX, TH + SH + .23, SZ), .11, C["brass"], 1, .02, 2)
+cone(always, (SX, TH + SH - .42, SZ + .07), .18, .18, .03, C["brass"], 12, 0, (math.pi / 2, 0, 0))           # the plate the pin goes into
+bx(always, SX + SA - .33, SX + SA + .33, TH, TH + .32, SZ - .27, SZ + .27, C["stone"])                            # the stone the tin stands on
+arm = Group("scale_arm", (SX, TH + SH, SZ + .07)); rod(arm, (-SA, 0, 0), (0, .1, 0), .05, C["ochre2"], 6, r1=.075); rod(arm, (SA, 0, 0), (0, .1, 0), .05, C["ochre2"], 6, r1=.075)
+rod(arm, (0, .07, 0), (0, -.44, 0), .045, C["brass"], 5, r1=.016); blob(arm, (0, .07, .04), .11, C["brass"], 1, .02, 2); [blob(arm, (s * SA, 0, 0), .075, C["brass"], 1, .02, 1) for s in (-1, 1)]
+pan = Group("scale_pan"); PR, PB, PK = .42, 1.62, 1.4     # hangs from the end of the arm; its bottom sits on the tin
 ring = lambda r, y, n=10: [(r * math.cos(k * TAU / n), y, r * math.sin(k * TAU / n)) for k in range(n)]
-for r, y in ((PR, -PB + .3), (PR * .93, -PB + .15), (PR * .78, -PB + .01)): q = ring(r, y); [rod(pan, q[k], q[(k + 1) % 10], .016, C["rust"], 4) for k in range(10)]
-for a, b in zip(ring(PR, -PB + .3), ring(PR * .78, -PB + .01)): rod(pan, a, b, .012, C["rust"], 3)
-for k in range(3): a = k * math.pi / 3; rod(pan, (PR * .78 * math.cos(a), -PB + .01, PR * .78 * math.sin(a)), (-PR * .78 * math.cos(a), -PB + .01, -PR * .78 * math.sin(a)), .012, C["rust"], 3)
-for k in range(3): a = math.pi / 2 + k * TAU / 3; rod(pan, (0, -.02, 0), (PR * math.cos(a), -PB + .3, PR * math.sin(a)), .01, C["ochre2"], 3)
+for r, y, c, t in ((PR, -PB + .42, "ochre2", .03), (PR * .93, -PB + .21, "rust", .022), (PR * .78, -PB + .01, "ochre2", .022)): q = ring(r, y); [rod(pan, q[k], q[(k + 1) % 10], t, C[c], 4) for k in range(10)]
+for a, b in zip(ring(PR, -PB + .42), ring(PR * .78, -PB + .01)): rod(pan, a, b, .017, C["rust"], 3)
+for k in range(3): a = k * math.pi / 3; rod(pan, (PR * .78 * math.cos(a), -PB + .01, PR * .78 * math.sin(a)), (-PR * .78 * math.cos(a), -PB + .01, -PR * .78 * math.sin(a)), .017, C["rust"], 3)
+for k in range(3): a = math.pi / 2 + k * TAU / 3; rod(pan, (0, -.02, 0), (PR * math.cos(a), -PB + .42, PR * math.sin(a)), .015, C["ochre2"], 3)
 lem = Group("past_lemons")                                # a full basket
-for n, r, y in ((7, .19, -PB + .08), (8, .22, -PB + .2), (7, .19, -PB + .32), (3, .08, -PB + .42)):
-    for k in range(n): a = (k + .5 * (n % 2)) * TAU / n; blob(lem, (r * math.cos(a), y + R.uniform(-.015, .015), r * math.sin(a)), .088, C["lemon"], .85, .06, 2, vary=.1)
-for k in range(4): a = k * 1.7; blob(lem, (.2 * math.cos(a), -PB + .4, .2 * math.sin(a)), .07, C["leaf2"], .35, .15)
-dry = Group("now_lemons"); [blob(dry, (.14 * math.cos(k * 2.3), -PB + .05, .14 * math.sin(k * 2.3)), .035, C["rot"], .8, .2) for k in range(4)]
-pin = Group("scale_pin", (SX, TH + SH - .3, SZ + .1)); rod(pin, (0, 0, -.02), (0, 0, .24), .028, C["brass"], 6); cone(pin, (0, 0, .27), .06, .06, .03, C["brass"], 10, 0, (math.pi / 2, 0, 0)); rod(pin, (-.09, 0, .24), (.09, 0, .24), .02, C["brass"], 5)
+for n, r, y in ((7, .19, .08), (8, .22, .2), (7, .19, .32), (3, .08, .42)):
+    for k in range(n): a = (k + .5 * (n % 2)) * TAU / n; blob(lem, (PK * r * math.cos(a), -PB + PK * (y + R.uniform(-.015, .015)), PK * r * math.sin(a)), .088 * PK, C["lemon"], .85, .08, 2, vary=.1)
+for k in range(4): a = k * 1.7; blob(lem, (.28 * math.cos(a), -PB + .56, .28 * math.sin(a)), .1, C["leaf2"], .35, .2)
+dry = Group("now_lemons"); [blob(dry, (.2 * math.cos(k * 2.3), -PB + .07, .2 * math.sin(k * 2.3)), .05, C["rot"], .8, .2) for k in range(4)]
+pin = Group("scale_pin", (SX, TH + SH - .42, SZ + .1)); rod(pin, (0, 0, -.02), (0, 0, .3), .04, C["brass"], 6); cone(pin, (0, 0, .33), .085, .085, .04, C["brass"], 10, 0, (math.pi / 2, 0, 0)); rod(pin, (-.13, 0, .3), (.13, 0, .3), .028, C["brass"], 5)
 R.setstate(keep)
-tin = Group("past_tin", (SX + SA, TH + .2, SZ)); box(tin, (0, .08, 0), (.34, .16, .24), C["clothr"]); box(tin, (0, .175, 0), (.36, .03, .26), C["brass"]); box(tin, (0, .19, .03), (.2, .008, .15), C["paper"], (0, .2, 0), .25)
-ntin = Group("now_tin", (SX + SA, TH + .2, SZ)); box(ntin, (0, .08, 0), (.34, .16, .24), C["rust"], (0, .3, 0)); box(ntin, (0, .17, 0), (.36, .02, .26), C["rust2"], (.05, .3, .04))
+tin = Group("past_tin", (SX + SA, TH + .32, SZ)); box(tin, (0, .1, 0), (.44, .2, .32), C["clothr"]); box(tin, (0, .22, 0), (.47, .04, .35), C["brass"]); box(tin, (0, .243, .04), (.27, .008, .2), C["paper"], (0, .2, 0), .25)
+ntin = Group("now_tin", (SX + SA, TH + .32, SZ)); box(ntin, (0, .1, 0), (.44, .2, .32), C["rust"], (0, .3, 0)); box(ntin, (0, .215, 0), (.47, .03, .35), C["rust2"], (.05, .3, .04))
 for r in range(3):                                        # vegetables; the third row would stand under a basket
     for k in range(5): g = past if r < 2 else Group("skip"); blob(g, (-5.4 + .34 * k, TH + .1, -1.0 - .5 * r), .13, pick("leaf2", "grass2"), .8, .2); blob(g, (-5.4 + .34 * k, TH + .2, -.93 - .5 * r), .05, C["clothr"], 1, .1)
 groups.pop("skip")
 for x, c in ((-2.4, "blue2"), (-1.95, "white")): box(past, (x, TH + .3, -.9), (.36, .42, .36), C[c]); box(past, (x, TH + .54, -.9), (.44, .06, .44), C["tile"]); [bx(past, x + s, x + s + .04, TH, TH + .1, -.92, -.88, C["wood"]) for s in (-.15, .12)]
-pot(past, -5.75, TH, -.1); tree(past, -1.95, TH, -2.0, .62, fruit="lemon"); tree(now, -1.95, TH, -2.0, .62, False)
+pot(past, -5.75, TH, -.1); tree(past, -1.65, TH, -3.1, .62, fruit="lemon"); tree(now, -1.65, TH, -3.1, .62, False)
 rod(past, (-14.6, 0, -.6), (-14.6, .8, -.6), .05, C["wood"], 5); cone(past, (-12.9, 0, 2.95), .3, .34, .55, C["warmstone"], 10); rod(past, (-14.2, 0, -2.2), (-13.8, 1.5, -2.35), .03, C["wood2"], 4)
 
 # ================================================================ the coffee house of Stratis
@@ -247,7 +247,7 @@ rod(past, (12.0, 0, 2.9), (12.0, 2.1, 2.9), .035, C["iron"], 5); box(past, (12.0
 rod(past, (-1.0, 0, -.9), (-1.0, 2.1, -.9), .035, C["iron"], 5); box(past, (-1.0, 2.25, -.9), (.18, .28, .18), C["glass"], emit=1.0); cone(past, (-1.0, 2.39, -.9), .15, .01, .13, C["iron"], 4)
 for x, z in ((12.0, 2.9), (-1.0, -.9)): rod(now, (x, 0, z), (x + .25, 1.5, z), .035, C["rust"], 4)
 
-STATIONS = dict(orchard=(-13.6, 0, 1.0), terrace=(-5.1, TH, -4.5), cafe=(-.95, 0, 2.6), school=(10.6, 0, 2.6), classroom=(14.6, F, -4.35))
+STATIONS = dict(orchard=(-13.6, 0, 1.0), terrace=(-5.35, TH, -4.5), cafe=(-.95, 0, 2.6), school=(10.6, 0, 2.6), classroom=(14.6, F, -4.35))
 for p in STATIONS.values(): winch(always, p)
 for k in ("orchard", "cafe", "school"): p = STATIONS[k]; rope(always, (LAMP[0] + .6, LAMP[1] - .7, LAMP[2] + .4), (p[0], 1.15, p[2]), 1.6, C["rope"], .014, 26)
 

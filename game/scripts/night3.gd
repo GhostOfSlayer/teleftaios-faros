@@ -226,11 +226,17 @@ func view(tall: float) -> Array:
 			return [home.lerp(Vector3(at.x * lerpf(0.72, 0.9, tall), 2.2, -2.0), dawn), lerpf(8.0, lerpf(19.0, 21.0, tall), smoothstep(0.1, 1.0, dawn))]
 	if revealed:
 		return [Vector3(0.0, 0.6, -1.5), lerpf(19.0, 25.0, tall)]
+	# the log is one thing: from its foot to its barrels it stays in the picture
+	var log_mid := (Land3.LOG.x + Land3.BARRELS.x) / 2.0 - 0.6
+	if at_rope == "middle":
+		return [Vector3(clampf(lerpf(log_mid, beam.x, 0.2), log_mid - 0.4, log_mid + 0.8), 0.0, -1.2), lerpf(14.5, 20.0, tall)]
 	if at_rope != "" or state == KINDLING:
 		var mid := clampf(beam.x, at.x - lerpf(6.0, 3.0, tall), at.x + lerpf(6.0, 3.0, tall))
 		return [Vector3(lerpf(at.x, mid, 0.72), 0.0, -1.2), lerpf(14.5, 20.0, tall)]
 	if inside():
 		return [Vector3(20.7, 1.0, -3.2), lerpf(6.8, 10.5, tall)]
+	if active == "chapel" and at.x > 9.5 and at.x < 16.8:
+		return [Vector3(lerpf(at.x, log_mid, 0.75), clampf(nav.height(at), -1.2, 0.4) * 0.5 + 0.2, -1.2), lerpf(12.5, 18.0, tall)]
 	return [Vector3(at.x, clampf(nav.height(at), -1.2, 0.4) + 0.5, -1.2), lerpf(12.0, 16.0, tall)]
 
 func test_points() -> Dictionary:

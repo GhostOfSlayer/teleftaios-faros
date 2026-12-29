@@ -2,8 +2,8 @@ extends Night
 ## The second night: the village. Oil for two of the three places.
 
 const TIPPED := 0.42           # how far the scales tip, and where they hang
-const PIVOT := Vector3(-3.7, Land2.TH + 1.82, -2.13)
-const ARM := 0.95
+const PIVOT := Vector3(-3.55, Land2.TH + 2.2, -2.13)
+const ARM := 1.2
 const POT_DARK := 0.35         # seconds a cutting survives outside the light
 
 var land: Land2
@@ -35,15 +35,15 @@ func setup() -> void:
 	ropes = {rope_orchard = "orchard", rope_terrace = "orchard", rope_cafe = "cafe", rope_school = "school", rope_class = "school"}
 	spots = {
 		rope_orchard = {stand = Vector2(-13.6, 1.6), mark = Vector3(-13.6, 1.15, 1.05), face = PI, edge = true},
-		rope_terrace = {stand = Vector2(-5.1, -3.9), mark = Vector3(-5.1, 3.15, -4.45), face = PI, edge = true},
+		rope_terrace = {stand = Vector2(-5.35, -3.9), mark = Vector3(-5.35, 3.15, -4.45), face = PI, edge = true},
 		rope_cafe = {stand = Vector2(-0.95, 3.2), mark = Vector3(-0.95, 1.15, 2.65), face = PI, edge = true},
 		rope_school = {stand = Vector2(10.6, 3.2), mark = Vector3(10.6, 1.15, 2.65), face = PI, edge = true},
 		rope_class = {stand = Vector2(14.6, -3.75), mark = Vector3(14.6, 1.3, -4.3), face = PI, edge = true},
 		cutting = {stand = Vector2(-11.8, -0.2), mark = Vector3(-11.8, 1.25, -0.9), face = PI},
 		bed_a = {stand = Vector2(-9.6, -0.6), mark = Vector3(-9.6, 0.7, -1.5), face = PI},
 		bed_b = {stand = Vector2(-7.4, -0.7), mark = Vector3(-7.05, 0.7, -1.5), face = PI, edge = true},
-		pin = {stand = Vector2(-3.55, -1.5), mark = Vector3(-3.62, 2.95, -1.9), face = PI},
-		tin = {stand = Vector2(-2.75, -1.6), mark = Vector3(-2.75, 2.35, -1.9), face = PI},
+		pin = {stand = Vector2(-3.45, -1.5), mark = Vector3(-3.5, 3.3, -1.9), face = PI},
+		tin = {stand = Vector2(-2.35, -1.6), mark = Vector3(-2.35, 2.45, -1.85), face = PI},
 		slate = {stand = Vector2(4.25, -0.85), mark = Vector3(4.25, 1.95, -1.35), face = PI},
 		pot = {stand = Vector2(2.2, -0.6), mark = Vector3(2.15, 0.95, -1.1), face = PI},
 		cafe_door = {stand = Vector2(3.05, -0.8), mark = Vector3(3.3, 1.2, -1.35), face = PI},
@@ -401,11 +401,11 @@ func view(tall: float) -> Array:
 		if see_inside() and not land.in_school(at):       # the room, and the end of the counter
 			return [Vector3(clampf(lerpf(3.1, beam.x, 0.25), 2.2, 4.0), lerpf(1.0, 1.5, tall), lerpf(-1.8, -2.4, tall)), lerpf(12.5, 15.0, tall)]
 		if land.on_terrace(at) and not done.orchard:      # both baskets, and where the light ends
-			return [Vector3(clampf(lerpf(PIVOT.x, beam.x, 0.3), PIVOT.x - 1.3, PIVOT.x + 1.0), 2.9, -1.4), lerpf(12.0, 15.5, tall)]
+			return [Vector3(clampf(lerpf(PIVOT.x, beam.x, 0.3), PIVOT.x - lerpf(1.3, 0.5, tall), PIVOT.x + lerpf(1.0, 0.4, tall)), 3.1, -1.6), lerpf(9.6, 12.8, tall)]
 		return [Vector3(lerpf(at.x, mid, 0.75), 2.0 + 0.6 * float(land.on_terrace(at)), -1), lerpf(14.5, 21.0, tall)]
 	if land.in_cafe(at): return [Vector3(3.1 + clampf(at.x - 3.6, 0.0, 2.0) * 0.5 * tall, 1.25, -3.0), lerpf(6.8, 11.0, tall)]
 	if land.in_school(at): return [Vector3(clampf(at.x, 15.0, 17.4), 1.3, -3.0), lerpf(7.4, 11.0, tall)]
-	if land.on_terrace(at): return [Vector3(-4.0, 3.0, -1.8), lerpf(10.0, 14.0, tall)]
+	if land.on_terrace(at): return [Vector3(-3.8, 3.1, -1.8), lerpf(8.6, 12.4, tall)]
 	return [Vector3(clampf(at.x, -11.5, 17.5), 1.7, -1.0), lerpf(12.5, 16.5, tall)]
 
 func test_points() -> Dictionary:
