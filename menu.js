@@ -8,7 +8,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   };
   const settings = Object.assign({ lang: null, vol: 100, buzz: true, size: 1, stats: true }, store.get('faros.settings', {}));
-  const lang = () => store.get('faros.settings', {}).lang || settings.lang || 'el';
+  const lang = () => store.get('faros.settings', {}).lang || settings.lang || 'en';
 
   // ---- what happened lately, for comments ----
   const moves = [], errors = [], t0 = Date.now();
@@ -56,7 +56,7 @@
 
   // ---- words ----
   const W = {
-    el: { menu: 'Μενού', paused: 'Παύση', go: 'Συνέχεια', how: 'Πώς παίζεται', settings: 'Ρυθμίσεις', comments: 'Σχόλια', privacy: 'Απόρρητο', back: 'Πίσω',
+    el: { title: 'Τελευταίος Φάρος', lamp: 'Ανάβει η λάμπα…', failed0: 'Δεν άνοιξε το παιχνίδι: ', menu: 'Μενού', paused: 'Παύση', go: 'Συνέχεια', how: 'Πώς παίζεται', settings: 'Ρυθμίσεις', comments: 'Σχόλια', privacy: 'Απόρρητο', back: 'Πίσω',
       lang: 'Γλώσσα', vol: 'Ένταση ήχου', buzz: 'Δόνηση', on: 'Ναι', off: 'Όχι', nobuzz: 'Αυτή η συσκευή δεν υποστηρίζει δόνηση.', size: 'Γράμματα', s1: 'Κανονικά', s2: 'Μεγάλα', s3: 'Πολύ μεγάλα',
       progress: 'Πρόοδος', saved: 'Αποθηκεύεται μόνη της στο τέλος κάθε νύχτας, σε αυτή τη συσκευή.', exp: 'Εξαγωγή', imp: 'Εισαγωγή', del: 'Διαγραφή',
       expText: 'Κράτησε αυτόν τον κωδικό. Με αυτόν συνεχίζεις σε άλλη συσκευή.', copy: 'Αντιγραφή', copied: 'Αντιγράφηκε.', nocopy: 'Δεν αντιγράφηκε. Διάλεξέ το με το χέρι.', file: 'Αποθήκευση σε αρχείο',
@@ -69,7 +69,7 @@
       fComment: 'Σχόλιο', fVersion: 'Έκδοση', fLang: 'Γλώσσα', fDevice: 'Συσκευή', fScreen: 'Οθόνη', fProgress: 'Πρόοδος', fNight: 'παίζει τη νύχτα', fUnlocked: 'άνοιξε ως τη νύχτα', fLit: 'φώτισε', fEndings: 'τέλη', fErrors: 'Τελευταία λάθη κώδικα', fMoves: 'Τελευταίες κινήσεις', none: '(κανένα)',
       priv: ['Η πρόοδος και οι ρυθμίσεις μένουν μόνο στη συσκευή σου.', 'Δεν υπάρχουν cookies, διαφημίσεις ή λογαριασμοί.', 'Ανώνυμη μέτρηση με το GoatCounter: επισκέψεις και ονόματα γεγονότων, όπως «τέλειωσε τη δεύτερη νύχτα», μία φορά ανά συσκευή. Χωρίς cookies και χωρίς κείμενό σου. Δεν μετράει αν έχεις ανοιχτό το Do Not Track.', 'Σχόλια στέλνονται μόνο όταν πατήσεις «Αποστολή», και βλέπεις πριν τι περιέχουν.', 'Τα σχόλια πηγαίνουν σε Google Form του δημιουργού. Η Google και το GoatCounter, όπως κάθε server, βλέπουν τη διεύθυνση IP σου.'],
       stats: 'Ανώνυμη μέτρηση', told: 'Μετράμε ανώνυμα πόσοι παίζουν. Χωρίς όνομα και cookies.', ok: 'Εντάξει', no: 'Όχι', more: 'Δες το «Απόρρητο» στο μενού.' },
-    en: { menu: 'Menu', paused: 'Paused', go: 'Continue', how: 'How to play', settings: 'Settings', comments: 'Comments', privacy: 'Privacy', back: 'Back',
+    en: { title: 'The Last Lighthouse', lamp: 'Lighting the lamp…', failed0: 'The game did not open: ', menu: 'Menu', paused: 'Paused', go: 'Continue', how: 'How to play', settings: 'Settings', comments: 'Comments', privacy: 'Privacy', back: 'Back',
       lang: 'Language', vol: 'Volume', buzz: 'Vibration', on: 'On', off: 'Off', nobuzz: 'This device does not support vibration.', size: 'Text', s1: 'Normal', s2: 'Large', s3: 'Very large',
       progress: 'Progress', saved: 'Saved by itself at the end of every night, on this device.', exp: 'Export', imp: 'Import', del: 'Erase',
       expText: 'Keep this code. With it you can continue on another device.', copy: 'Copy', copied: 'Copied.', nocopy: 'Not copied. Select it by hand.', file: 'Save as a file',
@@ -105,6 +105,10 @@
   const sheet = el('div', { className: 'sheet' });
   const menu = el('div', { id: 'fm', hidden: true }, sheet);
   const note = el('div', { id: 'fm-note', hidden: true });
+  // one tap changes the language; the button shows the one you would get
+  const swap = el('button', { id: 'fm-lang', type: 'button', hidden: true, onclick: () => {
+    save({ lang: lang() === 'en' ? 'el' : 'en' }); swap.blur(); document.getElementById('canvas').focus();
+  } });
   let page = 'main', draft = '';
   sheet.setAttribute('role', 'dialog');
 
@@ -112,6 +116,11 @@
     gear.setAttribute('aria-label', t('menu'));
     menu.style.setProperty('--k', settings.size);
     document.documentElement.lang = lang();
+    document.title = t('title');
+    swap.textContent = lang() === 'en' ? 'ΕΛ' : 'EN';
+    swap.setAttribute('aria-label', lang() === 'en' ? 'Ελληνικά' : 'English');
+    const load = document.getElementById('load');
+    if (load) { load.querySelector('h1').textContent = t('title'); document.getElementById('msg').textContent = t('lamp'); }
     if (!note.hidden) notice();
   }
   function notice() {
@@ -223,14 +232,17 @@
   addEventListener('keydown', e => { if (e.key === 'Escape' && !gear.hidden) menu.hidden ? open() : close(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !gear.hidden && menu.hidden) open(); });
 
+  dress();   // the loading screen speaks the chosen language too
+
   window.farosShell = {
     note: what => { const n = /^night (\d)$/.exec(what); if (n) night = +n[1]; keep(moves, what, 80); },
     count,
+    word: k => t(k),
     ready: () => { if (!menu.hidden) farosGame.pause(true); },
     started() {
-      document.body.append(gear, menu, note);
+      document.body.append(swap, gear, menu, note);
       settings.lang = settings.lang || null;
-      gear.hidden = false;
+      gear.hidden = swap.hidden = false;
       dress();
       if (counting() && !asked) { note.hidden = false; notice(); setTimeout(() => told(true), 25000); }
       count();
