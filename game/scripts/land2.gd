@@ -1,7 +1,8 @@
 class_name Land2
 extends Nav
 ## The village street. What is planted in the light has grown in the dark, what is written
-## in the light gets an answer, and what is made of iron is still there.
+## in the light gets an answer, and what is made of iron is still there. A basket is full in the
+## light and empty in the dark, so the scales tip only when the edge of the light falls between.
 
 const F := 0.15                            # floor of the coffee house and the school
 const TH := 2.0                            # height of the orchard terrace
@@ -15,7 +16,9 @@ const POT := Vector2(-11.8, -0.9)
 const BED_A := Vector2(-9.6, -1.5)
 const BED_B := Vector2(-7.05, -1.5)
 const TRUNK: Array[Vector2] = [Vector2(-7.2, -1.5), Vector2(-6.6, -1.4), Vector2(-6.0, -1.5)]
-const TIN := Vector2(-3.2, -2.35)
+const PAN_L := Vector2(-4.65, -2.2)         # the scales; the tin is under the right basket
+const PAN_R := Vector2(-2.75, -2.2)
+const TIN := PAN_R
 const SLATE := Vector2(4.25, -1.37)
 const KEY_POT := Vector2(2.15, -1.12)
 const CAFE_DOOR: Array[Vector2] = [Vector2(2.6, -1.45), Vector2(3.5, -1.45)]
@@ -23,7 +26,7 @@ const LIST := Vector2(3.35, -4.8)
 const WINDOW: Array[Vector2] = [Vector2(16.1, -1.5), Vector2(17.3, -1.5)]
 const BOARD: Array[Vector2] = [Vector2(16.3, -4.75), Vector2(18.1, -4.75)]
 const BLOCKS: Array[Rect2] = [
-	Rect2(-4.7, -5.4, 2.8, 2.45), Rect2(-3.95, -2.65, 1.5, 0.6), Rect2(-5.55, -2.15, 1.75, 1.3), Rect2(-2.7, -1.2, 1.05, 0.6),        # terrace
+	Rect2(-4.7, -5.4, 2.8, 2.45), Rect2(-4.05, -2.55, 1.7, 0.7), Rect2(-5.55, -2.15, 1.75, 1.3), Rect2(-2.7, -1.2, 1.05, 0.6),        # terrace
 	Rect2(-5.35, -4.7, 0.5, 0.35), Rect2(-13.85, 0.8, 0.5, 0.4), Rect2(-1.2, 2.4, 0.5, 0.4), Rect2(10.35, 2.4, 0.5, 0.4), Rect2(14.35, -4.6, 0.5, 0.4),      # winches
 	Rect2(-0.2, -0.65, 1.9, 0.95), Rect2(4.8, -0.65, 1.9, 1.0), Rect2(1.95, -1.4, 0.4, 0.45), Rect2(5.8, -1.3, 0.45, 0.45),        # in front of the coffee house
 	Rect2(4.35, -4.8, 1.55, 1.5), Rect2(1.05, -3.9, 1.9, 1.05), Rect2(0.5, -4.8, 0.85, 0.75),                              # inside it
@@ -37,6 +40,7 @@ enum { FIG_GATE = 1, CAFE_GATE = 2, WINDOW_GATE = 3, CART_GATE = 10 }     # CART
 
 var planted := {a = false, b = false}
 var unlocked := false
+var pinned := false            # the scales are held the way they tipped
 var cart := 0
 
 
@@ -47,6 +51,12 @@ func _init(b: Beam) -> void:
 
 func fig_open() -> bool:
 	return planted.b and beam.all_dark(TRUNK)
+
+func tilt() -> int:                        # 1: the left basket is the heavy one and the tin is free
+	return int(beam.lit(PAN_L)) - int(beam.lit(PAN_R))
+
+func tin_free() -> bool:
+	return pinned or tilt() == 1
 
 func cafe_open() -> bool:
 	return unlocked and beam.all_lit(CAFE_DOOR)

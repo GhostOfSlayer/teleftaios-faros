@@ -34,7 +34,7 @@ try {
     orchard: async () => {
       await light('rope_orchard', 'orchard'); await turn(-9.4); await tap('cutting'); say((await S()).said); await tap('bed_b'); say((await S()).said); await shot('planted');
       await tap('rope_orchard'); await turn(-13.5); await wait(1500); say((await S()).said); await shot('grown'); await goTill('terrace', s => s.spots.rope_terrace, 'the terrace'); await shot('terrace');
-      await tap('tin'); say((await S()).said); await tap('rope_terrace'); await turn(-1.2); await wait(800); await tap('tin'); await closeLetter('markos'); await goTill('below', s => s.at[0] < -6.9 && s.at[1] > -1, 'the ground');
+      await tap('tin'); say((await S()).said); await tap('rope_terrace'); await turn(-7.1); await wait(1500); say((await S()).said); await shot('scales'); await tap('pin'); say((await S()).said); await tap('rope_terrace'); await turn(-1.2); await wait(800); await tap('tin'); await closeLetter('markos'); await goTill('below', s => s.at[0] < -6.9 && s.at[1] > -1, 'the ground');
     },
     cafe: async () => {
       await light('rope_cafe', 'cafe'); await tap('cafe_door'); say((await S()).said);
