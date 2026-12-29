@@ -7,6 +7,8 @@ var done := ""                 # "chapel" or "boat" once its words have been rea
 var seen_eleven := false
 var raft_speed := 0.0
 var log_hints := 0
+var log_was := true            # up, when it was last heard
+var log_heard := -9.0
 
 
 func setup() -> void:
@@ -181,6 +183,10 @@ func tick(dt: float) -> void:
 	var was := land.raft_y
 	land.raft_y = lerpf(land.raft_y, (Land3.BED - 0.02) if down else Land3.HIGH + 0.02 + bob, k)
 	land.log_slope = lerpf(land.log_slope, Land3.LOG_UP + bob * 0.12 if land.log_up() else Land3.LOG_LOW, k)
+	if active == "chapel" and beam.on > 0.9 and land.log_up() != log_was and time - log_heard > 1.4:     # not at every turn of an unsure hand
+		log_was = not log_was
+		log_heard = time
+		play("log", -4, 1.0 if log_was else 0.82)
 	raft_speed = (land.raft_y - was) / maxf(dt, 0.001)
 	parts.raft.position.y = land.raft_y
 	parts.raft.rotation.z = 0.02 * sin(time * 0.9)

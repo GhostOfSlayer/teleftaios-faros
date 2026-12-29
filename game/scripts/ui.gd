@@ -51,6 +51,7 @@ var dial_x := 0.0
 var hand := 0.0                      # "drag here" hint
 var thought_key := ""
 var thought_left := 0.0
+var thought_high := false            # on a wide screen, while the light is turned, words stand above the scene
 var fades := {}
 var lines := VBoxContainer.new()
 var time := 0.0
@@ -371,17 +372,24 @@ func _process(dt: float) -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var aside := end_side and screen.x > screen.y
 	end_box.anchor_right = 0.46 if aside else 1.0
-	thought.modulate.a = move_toward(thought.modulate.a, 1.0 if thought_left > 0.0 else 0.0, dt * 2.2)
-	# words sit above the dial when the dial is up, and grow upwards
-	var y := lerpf(0.90, 0.745, dial)
+	# words sit above the dial when the dial is up, and grow upwards; a wide screen has no room there without
+	# covering what the light falls on, so they go to the top, and stay there until they have been read
+	var high := screen.x > screen.y * 1.25 and (dial > 0.0 or thought_high and thought_left > 0.0)
+	if high != thought_high and thought.modulate.a < 0.02: thought_high = high
+	thought.modulate.a = move_toward(thought.modulate.a, 1.0 if thought_left > 0.0 and high == thought_high else 0.0, dt * (2.2 if high == thought_high else 6.0))
+	var y := 0.0 if thought_high else lerpf(0.90, 0.745, dial)
 	thought.anchor_top = y
 	thought.anchor_bottom = y
 	var line := thought.get_theme_font("font").get_string_size(thought.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(31 * Shell.size)).x + 60.0
-	var side := maxf(24.0, (canvas.size.x - line) / 2.0)
+	var side := maxf(230.0 if thought_high else 24.0, (canvas.size.x - line) / 2.0)
 	thought.offset_left = side
 	thought.offset_right = -side
-	thought.offset_top = -thought.get_minimum_size().y
-	thought.offset_bottom = 0
+	thought.offset_top = 22.0 if thought_high else -thought.get_minimum_size().y
+	thought.offset_bottom = 22.0 + thought.get_minimum_size().y if thought_high else 0.0
+	# "light it here" leaves room for two lines of words above it, so that it does not move under the finger
+	var two := 2.0 * thought.get_theme_font("font").get_height(roundi(31 * Shell.size)) + 28.0
+	here.offset_top = maxf(0.0, 36.0 + maxf(two, thought.get_minimum_size().y) - here.anchor_top * canvas.size.y) if high else here.offset_top if here.visible else 0.0
+	here.offset_bottom = here.offset_top + 88.0
 	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
 	tap.self_modulate.a = 0.85 + 0.15 * sin(time * 2.2)
 	_place_title()

@@ -178,3 +178,11 @@ save("scales", x, .34, "64k")
 n = int(.7 * SR); x = np.zeros(n)                          # the pin goes home
 for t0, f0, a0 in ((0, 1150, .5), (.13, 780, 1.0)): p = bell_tone(f0, .5, 13) * a0; i = int(t0 * SR); x[i:i + len(p)] += p[:n - i]; q = noise(.06, bp(1800, 900)) * env(int(.06 * SR), .001, 80) * .5; x[i:i + len(q)] += q
 save("pin", x, .34, "64k")
+
+# the log to the chapel: the water takes the barrels, the wood groans on its chain, and the barrels knock against each other
+n = int(2.1 * SR); t = np.arange(n) / SR
+x = noise(2.1, bp(620, 520)) * np.sin(np.pi * np.minimum(1, t / 1.9)) ** 1.6 * (.75 + .25 * np.sin(TAU * 5 * t + 2 * np.sin(TAU * .9 * t))) * .55
+fr = 82 + 46 * np.sin(np.pi * np.minimum(1, t / 1.6)) ** 2 + 6 * np.sin(TAU * 9 * t)
+x += shape(np.sign(np.sin(np.cumsum(fr) / SR * TAU)) * np.maximum(0, np.sin(TAU * 14 * t + 2.5 * np.sin(TAU * 1.1 * t))) ** 2, bp(380, 210)) * np.sin(np.pi * np.minimum(1, t / 1.6)) * .85
+for t0, f0, a0 in ((.95, 128, .55), (1.32, 146, .9), (1.52, 119, .5)): m = int(.3 * SR); q = np.sin(TAU * f0 * np.arange(m) / SR * (1 + .12 * np.exp(-np.arange(m) / 900))) * env(m, .002, 15) * a0; k = noise(.05, bp(700, 500)) * env(int(.05 * SR), .001, 70) * a0 * .5; i = int(t0 * SR); x[i:i + m] += q; x[i:i + len(k)] += k
+save("log", x * np.minimum(1, (2.1 - t) / .25), .34, "64k")
