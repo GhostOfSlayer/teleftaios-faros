@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="el">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Τελευταίος Φάρος</title>
+<title>The Last Lighthouse</title>
 <meta name="theme-color" content="#060b17">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -22,7 +22,7 @@ canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
 </head>
 <body>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="load"><h1>Τελευταίος Φάρος</h1><div id="bar"><div id="fill"></div></div><p id="msg">Ανάβει η λάμπα…</p></div>
+<div id="load"><h1>The Last Lighthouse</h1><div id="bar"><div id="fill"></div></div><p id="msg">Lighting the lamp…</p></div>
 <script>window.FAROS_VERSION = '__VERSION__';</script>
 <script src="config.js"></script>
 <script src="menu.js"></script>
@@ -33,7 +33,7 @@ canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
   const real = window.devicePixelRatio || 1;
   if (real > 2) try { Object.defineProperty(window, 'devicePixelRatio', { get: () => 2 }); } catch (e) {}
   const load = document.getElementById('load'), fill = document.getElementById('fill'), msg = document.getElementById('msg');
-  const fail = (e) => { console.error(e); msg.textContent = 'Δεν άνοιξε το παιχνίδι: ' + (e && e.message || e); };
+  const fail = (e) => { console.error(e); msg.textContent = farosShell.word('failed0') + (e && e.message || e); };
   const engine = new Engine($GODOT_CONFIG);
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) fail(missing.join(', '));

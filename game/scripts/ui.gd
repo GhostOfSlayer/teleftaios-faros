@@ -250,6 +250,8 @@ func retext() -> void:
 	ask_yes.text = Texts.t("yes")
 	ask_no.text = Texts.t("no")
 	here.text = Texts.t("here")
+	for i in nights.get_child_count():
+		nights.get_child(i).text = _numeral(i)
 	if thought_key != "":
 		thought.text = Texts.t(thought_key)
 	_fit_letter()
@@ -309,6 +311,9 @@ func _fit_letter() -> void:
 func _place_title() -> void:
 	var s := sub.get_viewport_rect().size
 	var upright := s.y > s.x
+	# the name stays on one line: a longer one is drawn smaller
+	var wide := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 74).x
+	title.add_theme_font_size_override("font_size", mini(74, floori(74.0 * (s.x - 60.0) / maxf(wide, 1.0))))
 	for p: Array in [[sub, 0.20 if upright else 0.27], [tap, 0.73 if upright else 0.65]]:
 		p[0].anchor_top = p[1]
 		p[0].anchor_bottom = p[1]
@@ -320,7 +325,7 @@ func offer_nights(count: int, current: int) -> void:
 		return
 	for i in count:
 		var b := Button.new()
-		b.text = ["Α΄", "Β΄", "Γ΄", "Δ΄"][i]
+		b.text = _numeral(i)
 		_style_button(b, 30)
 		b.custom_minimum_size = Vector2(88, 88)
 		for look: String in ["normal", "hover"]:      # solid, because the tower may stand right behind
@@ -330,6 +335,9 @@ func offer_nights(count: int, current: int) -> void:
 		if i + 1 != current: b.add_theme_color_override("font_color", Color(GOLD, 0.65))
 		b.pressed.connect(func() -> void: night_chosen.emit(i + 1))
 		nights.add_child(b)
+
+func _numeral(i: int) -> String:
+	return (["Α΄", "Β΄", "Γ΄", "Δ΄"] if Texts.lang == "el" else ["I", "II", "III", "IV"])[i]
 
 func hush() -> void:
 	thought_left = 0.0

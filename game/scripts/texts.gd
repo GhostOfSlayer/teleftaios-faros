@@ -2,7 +2,7 @@ class_name Texts
 extends RefCounted
 ## Every word of the game, in Greek and English.
 
-static var lang := "el"
+static var lang := "en"
 static var fill: Dictionary = {}          # words put in place of {jar}, {e}, {p}; keys of T are translated
 const T := {
 	"title": ["Τελευταίος Φάρος", "The Last Lighthouse"],

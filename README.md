@@ -48,7 +48,7 @@ You are the keeper of a lighthouse on a deserted Greek islet. Five jars of oil a
 2. **Turn the beam.** Take a rope and drag. Some things exist only in the light, others only in the dark.
 3. **Walk and read.** Tap to go somewhere. The letters tell you who lived here.
 
-Four nights, three endings, progress saved on your device. No account, no ads. Switch language from the ☰ menu.
+Four nights, three endings, progress saved on your device. No account, no ads. The game starts in English; the ΕΛ / EN button at the top switches language.
 
 ## Συντελεστές · Credits
 
