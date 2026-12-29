@@ -1,3 +1,4 @@
 web/
 game/.godot/
 __pycache__/
+build/
