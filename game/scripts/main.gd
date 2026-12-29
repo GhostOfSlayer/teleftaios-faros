@@ -31,6 +31,8 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("beam_aim", 0.0)
 	RenderingServer.global_shader_parameter_set("dawn", 0.0)
 	add_child(ROCK.new() if Save.night == 4 and not Save.crank else NIGHTS[Save.night - 1].new())
+	if not Shell.web():
+		add_child(preload("update.gd").new())
 
 
 ## The computer version has no web menu around it, so two keys stand in for it.

@@ -1,0 +1,10 @@
+﻿Τελευταίος Φάρος __VERSION__ (Windows 64-bit)
+
+Άνοιξε το TeleftaiosFaros.exe.
+L: ελληνικά / English
+F11 ή Alt+Enter: πλήρης οθόνη
+Alt+F4: έξοδος
+Η πρόοδος αποθηκεύεται στο τέλος κάθε νύχτας.
+
+A warning "Windows protected your PC" means the file is not signed: More info, Run anyway.
+Αν τα Windows πουν ότι προστάτευσαν τον υπολογιστή: «Περισσότερες πληροφορίες» και «Εκτέλεση».
