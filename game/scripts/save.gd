@@ -59,6 +59,15 @@ static func store() -> void:
 	c.set_value("faros", "lang", Texts.lang)
 	c.save(PATH)
 
+## The language on its own, without touching what the night has done so far.
+static func set_lang(lang: String) -> void:
+	Texts.lang = lang
+	if keep:
+		var c := ConfigFile.new()
+		c.load(PATH)
+		c.set_value("faros", "lang", lang)
+		c.save(PATH)
+
 static func light(place: String) -> void:
 	if not lit.has(place):
 		lit.append(place)
