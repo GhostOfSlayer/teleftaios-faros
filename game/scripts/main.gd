@@ -31,16 +31,8 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("beam_aim", 0.0)
 	RenderingServer.global_shader_parameter_set("dawn", 0.0)
 	add_child(ROCK.new() if Save.night == 4 and not Save.crank else NIGHTS[Save.night - 1].new())
+	if not Shell.web():
+		add_child(preload("desktop_menu.gd").new())
+		# a moment of running game shows that a downloaded update works
+		get_tree().create_timer(1.0).timeout.connect(preload("updates.gd").confirm)
 
-
-## The computer version has no web menu around it, so two keys stand in for it.
-func _unhandled_key_input(event: InputEvent) -> void:
-	var k := event as InputEventKey
-	if Shell.web() or not k.pressed or k.echo:
-		return
-	if k.keycode == KEY_F11 or (k.keycode == KEY_ENTER and k.alt_pressed):
-		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif k.keycode == KEY_L or k.physical_keycode == KEY_L:
-		Save.set_lang("en" if Texts.lang == "el" else "el")
-		get_tree().call_group("faros_ui", "restyle")

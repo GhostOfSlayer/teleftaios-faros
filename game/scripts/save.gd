@@ -31,7 +31,7 @@ static func start() -> void:
 		ever.assign(web.get("ever", []).filter(func(p: Variant) -> bool: return p is String))
 		endings.assign(web.get("endings", []).filter(func(p: Variant) -> bool: return p is String))
 		crank = bool(web.get("crank", false))
-	elif keep and c.load(PATH) == OK:
+	elif keep and _load(c):
 		unlocked = clampi(int(c.get_value("faros", "unlocked", 1)), 1, 4)
 		lit.assign(c.get_value("faros", "lit", []))
 		ever.assign(c.get_value("faros", "ever", []))
@@ -51,22 +51,43 @@ static func store() -> void:
 		Shell.write(KEY, {unlocked = unlocked, lit = lit, ever = ever, endings = endings, crank = crank})
 		return
 	var c := ConfigFile.new()
+	_load(c)                     # keeps the settings that are in the same file
 	c.set_value("faros", "unlocked", unlocked)
 	c.set_value("faros", "lit", lit)
 	c.set_value("faros", "ever", ever)
 	c.set_value("faros", "endings", endings)
 	c.set_value("faros", "crank", crank)
 	c.set_value("faros", "lang", Texts.lang)
-	c.save(PATH)
+	_put(c)
 
-## The language on its own, without touching what the night has done so far.
-static func set_lang(lang: String) -> void:
-	Texts.lang = lang
-	if keep:
-		var c := ConfigFile.new()
-		c.load(PATH)
-		c.set_value("faros", "lang", lang)
-		c.save(PATH)
+## A setting of the computer version, kept without touching what the night has done so far.
+static func set_option(key: String, value: Variant) -> void:
+	if not keep:
+		return
+	var c := ConfigFile.new()
+	_load(c)
+	c.set_value("faros", key, value)
+	_put(c)
+
+static func option(key: String, otherwise: Variant) -> Variant:
+	var c := ConfigFile.new()
+	_load(c)
+	return c.get_value("faros", key, otherwise)
+
+## The file, or the copy made before its last change if it was cut short.
+static func _load(c: ConfigFile) -> bool:
+	if FileAccess.file_exists(PATH) and c.load(PATH) == OK and c.has_section("faros"):
+		return true
+	c.clear()
+	return FileAccess.file_exists(PATH + ".bak") and c.load(PATH + ".bak") == OK
+
+## Written beside and then moved into place, so a stop half way loses nothing.
+static func _put(c: ConfigFile) -> void:
+	var old := ConfigFile.new()
+	if FileAccess.file_exists(PATH) and old.load(PATH) == OK and old.has_section("faros"):
+		DirAccess.copy_absolute(PATH, PATH + ".bak")
+	if c.save(PATH + ".tmp") == OK:
+		DirAccess.rename_absolute(PATH + ".tmp", PATH)
 
 static func light(place: String) -> void:
 	if not lit.has(place):
