@@ -1,6 +1,6 @@
 {
-  "name": "Τελευταίος Φάρος",
-  "short_name": "Φάρος",
+  "name": "The Last Lighthouse",
+  "short_name": "Lighthouse",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
