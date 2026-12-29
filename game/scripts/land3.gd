@@ -1,7 +1,8 @@
 class_name Land3
 extends Nav
 ## The cove. In the light the sea is as low as it once was, and one can walk on its bed.
-## In the dark it is high, and lifts whatever floats.
+## In the dark it is high, and lifts whatever floats. The log to the chapel is chained to the bed at one
+## end and has barrels at the other, so it is a way up only when the edge of the light falls across it.
 
 const TOP := 0.35
 const BED := -1.7
@@ -13,7 +14,12 @@ const FL := 0.5                            # chapel floor
 const RAFT := Vector2(-11.25, -1.2)        # where the raft meets the rock
 const PUSH := 1.0                          # how far one push takes it
 const PUSHES := 2                          # pushes from where it lies to under the rock
-const LOG: Array[Vector2] = [Vector2(11.4, -2.0), Vector2(12.4, -2.0), Vector2(14.0, -2.0), Vector2(15.6, -2.0), Vector2(16.7, -2.0)]
+const LOG := Vector2(11.75, 0.3)           # its chained end; the same as in build_cove.py
+const LOG_FOOT := BED + 0.25
+const LOG_UP := 0.322                      # its slope with the barrels afloat, and with the sea gone
+const LOG_LOW := -0.113
+const BARRELS := Vector2(15.95, 0.3)
+const LOG_DRY := Vector2(14.4, 0.3)        # up to here it would be under the water of now
 const NOTE := Vector2(20.13, -4.0)
 const VOTIVE := Vector2(20.9, -3.4)
 const LETTER := Vector2(-15.35, -1.45)
@@ -28,7 +34,7 @@ enum { WET = 1, RAFT_GATE = 2, LOG_GATE = 3 }
 
 var raft_y := HIGH
 var raft_x := RAFT.x + PUSH * PUSHES       # it lies short of the rock
-var log_y := HIGH
+var log_slope := LOG_UP
 
 
 func _init(b: Beam) -> void:
@@ -58,7 +64,7 @@ func raft_docked() -> bool:
 	return raft_x < RAFT.x + 0.05
 
 static func on_log(p: Vector2) -> bool:
-	return p.x > 11.1 and p.x < 16.95 and absf(p.y + 2.0) < 0.25
+	return p.x > 11.65 and p.x < 16.65 and absf(p.y - LOG.y) < 0.25
 
 static func in_chapel(p: Vector2) -> bool:
 	return p.x > 18.9 and p.x < 22.5 and p.y > -4.8 and p.y < -1.8
@@ -66,11 +72,17 @@ static func in_chapel(p: Vector2) -> bool:
 func raft_down() -> bool:
 	return beam.lit(Vector2(raft_x, RAFT.y), 1.0)
 
-func log_up() -> bool:
-	return beam.all_dark(LOG, 1.12)
+func log_up() -> bool:                         # the sea has the barrels
+	return beam.dist(BARRELS) > 1.02
+
+func log_dry() -> bool:
+	return beam.lit(LOG, 0.94) and beam.lit(LOG_DRY, 0.94)
+
+func log_ready() -> bool:
+	return log_up() and log_dry() and log_slope > LOG_UP - 0.05
 
 func state() -> int:
-	return int(beam.x * 12.0) * 8 + int(raft_down()) + 2 * int(log_up()) + 4 * int(beam.on > 0.98)
+	return int(beam.x * 12.0) * 8 + int(raft_down()) + 2 * int(log_ready()) + 4 * int(beam.on > 0.98)
 
 func gate(p: Vector2) -> int:
 	if raft_track(p):
@@ -84,13 +96,13 @@ func gate(p: Vector2) -> int:
 		return 0
 	# the shore slopes gently, the rocks are too steep to climb
 	var bare := y > BED - 0.05 and (y < BED + 0.05 or absf(p.x) < 7.3)
-	return WET if bare and p.x < 11.7 and p.x > -12.1 and p.y > -4.6 and p.y < 2.9 else 0
+	return WET if bare and p.x < 12.1 and p.x > -12.1 and p.y > -4.6 and p.y < 2.9 else 0
 
 func open(g: int, p: Vector2) -> bool:
 	match g:
 		RAFT_GATE:                            # the raft is always steady; where it is not, this is sea bed
 			if on_raft(p): return true
-		LOG_GATE: return log_up()
+		LOG_GATE: return log_ready()
 	return beam.lit(p, 0.94) and not _raft_side(p)
 
 func _raft_side(p: Vector2) -> bool:           # nobody climbs a raft that floats above their head
@@ -117,7 +129,7 @@ func height(p: Vector2) -> float:
 	if p.x > -12.6 and p.x < -12.1 and absf(p.y - RAFT.y) < 0.8:
 		return TOP                          # the step from the raft to the rock
 	if on_log(p) and land(p) < TOP - 0.02:
-		return log_y + 0.24
+		return LOG_FOOT + (p.x - LOG.x) * tan(log_slope) + 0.22
 	if on_steps(p):
 		return minf(TOP, BED + (TOP - BED) * (floorf((1.0 - p.y) / 0.3) + 1.0) / 7.0)
 	if Rect2(18.55, -5.1, 4.3, 3.55).has_point(p):

@@ -19,6 +19,7 @@ var lean := 0.0                # the scales now, and how fast they move
 var lean_speed := 0.0
 var was_tilt := 0
 var scale_hints := 0
+var counter_hints := 0
 
 
 func setup() -> void:
@@ -46,8 +47,8 @@ func setup() -> void:
 		slate = {stand = Vector2(4.25, -0.85), mark = Vector3(4.25, 1.95, -1.35), face = PI},
 		pot = {stand = Vector2(2.2, -0.6), mark = Vector3(2.15, 0.95, -1.1), face = PI},
 		cafe_door = {stand = Vector2(3.05, -0.8), mark = Vector3(3.3, 1.2, -1.35), face = PI},
-		list = {stand = Vector2(3.4, -4.2), mark = Vector3(3.35, 1.65, -4.7), face = PI},
-		coffee = {stand = Vector2(2.35, -2.75), mark = Vector3(2.2, 1.2, -3.2), face = PI},
+		list = {stand = Vector2(2.75, -4.2), mark = Vector3(2.75, 1.65, -4.7), face = PI},
+		coffee = {stand = Vector2(2.6, -2.2), mark = Vector3(1.7, 1.2, -2.3), face = -PI / 2},
 		cart = {stand = Vector2(10.0, -0.7), mark = Vector3(11.0, 1.15, -0.7), face = PI / 2, edge = true},
 		board = {stand = Vector2(17.1, -3.95), mark = Vector3(17.2, 1.8, -4.7), face = PI},
 		bench = {stand = Vector2(8.3, -0.7), mark = Vector3(8.3, 0.95, -1.35), face = 0.0, edge = true},
@@ -103,6 +104,9 @@ func mix_levels() -> Dictionary:
 
 func inside() -> bool:
 	return land.in_cafe(keeper.at) or land.in_school(keeper.at)
+
+func see_inside() -> bool:                   # from the rope one looks into the coffee house, once it is open
+	return inside() or at_rope == "rope_cafe" and land.unlocked and not done.cafe
 
 # ------------------------------------------------------------------ what can be used
 
@@ -182,7 +186,10 @@ func use(s: String) -> void:
 				said.cafe_locked = true
 				ui.say("cafe_locked", 6.0)
 		"list":
-			read("letter_stratis", false, _found.bind("cafe", "stratis_after"))
+			if beam.lit(Land2.LIST):
+				read("letter_stratis", false, _found.bind("cafe", "stratis_after"))
+			else:
+				ui.say("list_dark", 6.0)
 		"coffee":
 			play("click", -8, 1.8)
 			ui.say("coffee", 5.0)
@@ -209,7 +216,7 @@ func _pin() -> void:
 	match land.tilt():
 		1:
 			land.pinned = true
-			play("locked", -4, 1.5)
+			play("pin", -3)
 			Shell.buzz(30)
 			ui.say("pinned", 6.0)
 		0: ui.say("pin_level", 6.5)
@@ -218,7 +225,7 @@ func _pin() -> void:
 func _weigh(dt: float) -> void:
 	var t := land.tilt()
 	if land.on_terrace(keeper.at) and not land.pinned and not done.orchard and state == PLAY:
-		if t != was_tilt: play("roll", -14, 0.7)
+		if t != was_tilt: play("scales", -6, randf_range(0.94, 1.04))
 		if at_rope != "" and absf(rope_target - beam.x) < 0.05:      # words wait until the light has come to rest
 			if t == 1: once("scale_up", 6.0)
 			elif t == -1: once("scale_down", 6.0)
@@ -297,6 +304,7 @@ func blocked(to: Vector2) -> String:
 	if land.on_terrace(to) or land.on_terrace(keeper.at):
 		return "wall_lit" if land.planted.b else "wall"
 	if land.in_cafe(to):
+		if land.cafe_open(): return "counter"
 		return "cafe_locked" if beam.all_lit(Land2.CAFE_DOOR) else "cafe_rubble"
 	if land.in_school(to) or land.in_school(keeper.at):
 		if not land.window_gone(): return "window_whole" if land.cart == 3 or land.in_school(keeper.at) else "school_locked"
@@ -358,6 +366,7 @@ func _hints() -> void:
 	if land.fig_open(): once("grown_b", 6.5)
 	elif land.planted.a and not land.planted.b and beam.dist(Land2.BED_A) > 1.1: once("grown_a", 6.0)
 	if land.on_terrace(keeper.at) and not done.orchard: once("scale", 6.5)
+	if land.in_cafe(keeper.at) and keeper.at.x > 4.7 and not done.cafe and land.flap_gone(): once("counter_gone", 5.0)
 	if at_rope != "" and absf(rope_target - beam.x) > 0.05:
 		return
 	if stuck < 40.0 or ui.thought_left > 0.0:
@@ -370,6 +379,9 @@ func _hints() -> void:
 			if not land.pinned: scale_hints += 1
 			ui.say("nudge_orchard2" if land.pinned else "nudge_scale" if scale_hints == 1 else "nudge_scale2", 7.0)
 	elif active == "orchard" and not done.orchard: ui.say("nudge_orchard", 6.5)
+	elif active == "cafe" and land.unlocked and not done.cafe:
+		counter_hints += 1
+		ui.say("nudge_counter" if counter_hints == 1 else "nudge_counter2", 7.5)
 	elif active == "cafe" and not done.cafe: ui.say("nudge_cafe" if slate > 0 else "nudge_cafe0", 6.5)
 	elif active == "school" and not done.school: ui.say("nudge_school", 6.5)
 	elif both_done(): ui.say("both_done", 6.0)
@@ -386,14 +398,16 @@ func view(tall: float) -> Array:
 	if at_rope != "" or state == KINDLING and beam.on > 0.02 and land.cart_at().distance_to(at) > 1.6:
 		var mid := clampf(beam.x, at.x - lerpf(6.0, 2.6, tall), at.x + lerpf(6.0, 2.6, tall))
 		if land.in_school(at): return [Vector3(lerpf(15.8, mid, 0.5), 1.5, -2.6), lerpf(10.0, 15.0, tall)]
+		if see_inside() and not land.in_school(at):       # the room, and the end of the counter
+			return [Vector3(clampf(lerpf(3.1, beam.x, 0.25), 2.2, 4.0), lerpf(1.0, 1.5, tall), lerpf(-1.8, -2.4, tall)), lerpf(12.5, 15.0, tall)]
 		if land.on_terrace(at) and not done.orchard:      # both baskets, and where the light ends
 			return [Vector3(clampf(lerpf(PIVOT.x, beam.x, 0.3), PIVOT.x - 1.3, PIVOT.x + 1.0), 2.9, -1.4), lerpf(12.0, 15.5, tall)]
 		return [Vector3(lerpf(at.x, mid, 0.75), 2.0 + 0.6 * float(land.on_terrace(at)), -1), lerpf(14.5, 21.0, tall)]
-	if land.in_cafe(at): return [Vector3(3.1, 1.25, -3.0), lerpf(6.8, 11.0, tall)]
+	if land.in_cafe(at): return [Vector3(3.1 + clampf(at.x - 3.6, 0.0, 2.0) * 0.5 * tall, 1.25, -3.0), lerpf(6.8, 11.0, tall)]
 	if land.in_school(at): return [Vector3(clampf(at.x, 15.0, 17.4), 1.3, -3.0), lerpf(7.4, 11.0, tall)]
 	if land.on_terrace(at): return [Vector3(-4.0, 3.0, -1.8), lerpf(10.0, 14.0, tall)]
 	return [Vector3(clampf(at.x, -11.5, 17.5), 1.7, -1.0), lerpf(12.5, 16.5, tall)]
 
 func test_points() -> Dictionary:
-	return {square = Vector3(8.4, 0, 1.2), terrace = Vector3(-4.6, 2.0, -0.4), below = Vector3(-7.6, 0, 0.6), cafe = Vector3(3.4, 0.15, -3.4), class_in = Vector3(16.7, 0.15, -2.15),
+	return {square = Vector3(8.4, 0, 1.2), terrace = Vector3(-4.6, 2.0, -0.4), below = Vector3(-7.6, 0, 0.6), cafe = Vector3(3.6, 0.15, -2.3), flap = Vector3(5.5, 0.15, -2.6), class_in = Vector3(16.7, 0.15, -2.15),
 		out = Vector3(3.05, 0, 0.9), street = Vector3(14.0, 0, 1.6), orchard = Vector3(-10.6, 0, 0.8)}

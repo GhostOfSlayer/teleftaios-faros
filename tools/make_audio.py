@@ -168,3 +168,13 @@ save("chalk", x, .2, "64k")
 n = int(1.9 * SR); t = np.arange(n) / SR; x = noise(1.9, bp(240, 200)) * (.6 + .4 * np.sin(TAU * 9 * t)) + .25 * np.sin(TAU * (900 + 120 * np.sin(TAU * 2.2 * t)) * t) * np.maximum(0, np.sin(TAU * 2.2 * t)) ** 6; save("roll", x * np.sin(np.pi * t / 1.9) ** .5, .35, "64k")
 n = int(2.6 * SR); t = np.arange(n) / SR; x = noise(2.6, bp(1100, 700)) * (.5 + .5 * np.sin(TAU * 13 * t + 3 * np.sin(TAU * 1.7 * t))) + .5 * np.sin(np.cumsum(420 + 160 * t + 90 * np.sin(TAU * 11 * t)) / SR * TAU) * (np.sin(TAU * 11 * t) > .5); save("pour", x * np.minimum(1, t / .3) * np.minimum(1, (2.6 - t) / .5), .22, "64k")
 save("bell", verb(np.concatenate([bell_tone(hz("E5"), 3.5, 1.6), np.zeros(SR)]), 2.6, .6), .4, "80k")
+
+# the scales of Markos: an old iron beam groans as it tips, its chains rattle, and it comes to rest with a knock
+n = int(1.7 * SR); t = np.arange(n) / SR; fr = 150 + 70 * np.sin(np.pi * t / 1.7) ** 2 + 9 * np.sin(TAU * 13 * t)
+x = shape(np.sign(np.sin(np.cumsum(fr) / SR * TAU)) * (.35 + .65 * np.maximum(0, np.sin(TAU * 19 * t + 2 * np.sin(TAU * 1.3 * t)))), bp(760, 420)) * np.sin(np.pi * np.minimum(1, t / 1.25)) ** .8 * .8
+for t0 in np.sort(rng.uniform(.1, 1.35, 13)): p = bell_tone(rng.uniform(2300, 4200), .16, 42) * rng.uniform(.05, .16); i = int(t0 * SR); x[i:i + len(p)] += p[:n - i]
+p = bell_tone(196, .42, 9) * .5; q = noise(.1, bp(500, 350)) * env(int(.1 * SR), .001, 50) * .6; i = int(1.22 * SR); x[i:i + len(p)] += p[:n - i]; x[i:i + len(q)] += q
+save("scales", x, .34, "64k")
+n = int(.7 * SR); x = np.zeros(n)                          # the pin goes home
+for t0, f0, a0 in ((0, 1150, .5), (.13, 780, 1.0)): p = bell_tone(f0, .5, 13) * a0; i = int(t0 * SR); x[i:i + len(p)] += p[:n - i]; q = noise(.06, bp(1800, 900)) * env(int(.06 * SR), .001, 80) * .5; x[i:i + len(q)] += q
+save("pin", x, .34, "64k")
