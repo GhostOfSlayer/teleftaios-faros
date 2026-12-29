@@ -49,7 +49,9 @@ def rocks(n, cx, cz, hx, hz, lo, hi, y0=-1.2, y1=-.1):       # round the edge of
         a = R.uniform(0, TAU); k = 1 / max(abs(math.cos(a)), abs(math.sin(a)))
         x, z = cx + math.cos(a) * k * hx, cz - math.sin(a) * k * hz
         if x > 15.8 and x < 17.4 and abs(z + 2) < .8 or x > 9.9 and x < 11.5 and z > -1.3 or 11 < x < 11.8 and abs(z + 2) < .7 or -13 < x < -11.8 and -2.4 < z < 0: continue
-        blob(always, (x, R.uniform(y0, y1), z), R.uniform(lo, hi), pick("rock", "rock2"), .8, .22)
+        g = Group("skip") if 15.2 < x < 17.6 and abs(z - LOGZ) < .85 else always           # where the log comes up
+        blob(g, (x, R.uniform(y0, y1), z), R.uniform(lo, hi), pick("rock", "rock2"), .8, .22)
+LOGX, LOGZ = 11.75, .3                                        # the end of the log that is chained to the sea bed; the same as in land3.gd
 rocks(60, 20.6, -2.2, 4.25, 3.3, .4, .85); rocks(52, -16.3, -2.2, 4.05, 3.05, .4, .8); rocks(16, 10.5, -2.0, .95, 1.2, .3, .5)
 for _ in range(90): a = R.uniform(.12, math.pi - .12); blob(always, (6.6 * math.cos(a) * 1.05, R.uniform(-1.3, -.1), -3.0 - 4.9 * math.sin(a)), R.uniform(.5, 1.1), pick("rock", "rock2"), .7, .25)
 
@@ -179,6 +181,7 @@ n2 = Group("past_letter", (-15.35, TOP + .98, -1.45)); box(n2, (0, 0, 0), (.3, .
 rubble(now, -18.6, -14.5, TOP, -2.6, -.8, 16, .2); weeds(now, -19.0, TOP, -.6); weeds(now, -13.6, TOP, -.4); tree(past, -19.1, TOP, -3.6, .75); tree(now, -19.1, TOP, -3.6, .75, False); pot(past, -13.2, TOP, -4.2, 1.1, "white")
 rod(always, (-13.3, TOP - .2, .15), (-13.3, TOP + .45, .15), .08, C["wood"], 6); rod(always, (-18.8, TOP - .2, .1), (-18.8, TOP + .45, .1), .08, C["wood"], 6)
 
+groups.pop("skip", None)
 # ---------------------------------------------------------------- things that float
 raft = Group("raft", (-11.25, 0, -1.2))
 for k in range(6): rod(raft, (-.93, .1, -.7 + k * .28), (.93, .1, -.7 + k * .28), .13, tint(C["wood2"], .15), 7)
@@ -186,11 +189,20 @@ for x in (-.6, .6): bx(raft, x - .07, x + .07, .2, .27, -.82, .82, C["wood"])
 for s in (-.17, .17): rod(raft, (-.55 + s, .2, -.62), (-.55 + s, 1.4, -.62), .045, C["wood2"], 5)
 rod(raft, (-.77, 1.4, -.62), (-.33, 1.4, -.62), .035, C["wood"], 5)
 for x in (-.8, .8): cone(raft, (x, .05, .55), .16, .16, .34, C["clothr"], 8); cone(raft, (x, .05, -.55), .16, .16, .34, C["clothr"], 8)
-log = Group("log", (14.05, 0, -2.0))
-rod(log, (-2.72, 0, 0), (2.75, 0, .02), .27, C["wood2"], 9, r1=.21)
-for x, a in ((-1.6, 2.2), (-.3, .8), (.9, 2.4), (1.9, .6)): rod(log, (x, 0, 0), (x + .12, .22 + .25 * math.sin(a), .5 * math.cos(a)), .06, C["wood"], 5, r1=.02)
-for x in (-2.3, -.8, .7, 2.2): cone(log, (x - .04, 0, 0), .285, .285, .09, C["iron"], 9, 0, (0, 0, -math.pi / 2))
-for _ in range(16): blob(log, (R.uniform(-2.4, 2.4), .2, R.uniform(-.12, .12)), .06, C["weed"], .5, .2)
+log = Group("log", (LOGX, 0, LOGZ))                           # lies along +x from its chained end; the barrel at the other end lifts it
+rod(log, (-.1, 0, 0), (4.85, 0, .02), .25, C["wood2"], 9, r1=.21)
+for x, a in ((1.1, 2.2), (2.4, .8), (3.3, 2.4)): rod(log, (x, 0, 0), (x + .12, .2 + .2 * math.sin(a), .5 * math.cos(a)), .06, C["wood"], 5, r1=.02)
+for x in (.25, 1.9, 3.5): cone(log, (x - .04, 0, 0), .27, .27, .09, C["iron"], 9, 0, (0, 0, -math.pi / 2))
+for s in (-.44, .44):                                         # two red barrels, one on each side of its end
+    for z0, z1, r0, r1 in ((-.3, -.1, .2, .26), (-.1, .1, .26, .26), (.1, .3, .26, .2)): rod(log, (4.42 + z0, -.02, s), (4.42 + z1, -.02, s), r0, C["clothr"], 10, r1=r1)
+    for x in (-.17, .17): rod(log, (4.42 + x - .025, -.02, s), (4.42 + x + .025, -.02, s), .265, C["iron"], 10)
+    rod(log, (4.42, .2, s), (4.42, .24, 0), .02, C["rope"], 4)
+keep = R.getstate()
+for _ in range(16): blob(log, (R.uniform(.2, 3.6), .19, R.uniform(-.12, .12)), .06, C["weed"], .5, .2)
+box(always, (LOGX - .28, BED + .06, LOGZ), (.42, .26, .5), C["warmstone2"], (0, .2, 0))                                    # a stone with an iron ring, and the chain
+for k in range(8): a = k * TAU / 8; b = a + TAU / 8; rod(always, (LOGX - .28 + .12 * math.cos(a), BED + .3 + .12 * math.sin(a), LOGZ), (LOGX - .28 + .12 * math.cos(b), BED + .3 + .12 * math.sin(b), LOGZ), .025, C["rust"], 4)
+for k in range(5): rod(always, (LOGX - .24 + k * .07, BED + .36 - .02 * k, LOGZ + .03 * (-1) ** k), (LOGX - .16 + k * .07, BED + .34 - .02 * k, LOGZ - .03 * (-1) ** k), .028, C["rust"], 4)
+R.setstate(keep)
 
 STATIONS = dict(chapel=(4.4, TOP, .5), boat=(-4.4, TOP, .5), middle=(10.1, TOP, -2.75), chapel_top=(17.5, TOP, -1.0), ledge=(-13.7, TOP, -2.9))
 for p in STATIONS.values(): winch(always, p); rope(always, (LAMP[0], LAMP[1] - .7, LAMP[2] + .5), (p[0], p[1] + 1.15, p[2]), 1.0, C["rope"], .014, 22)

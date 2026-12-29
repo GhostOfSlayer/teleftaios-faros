@@ -157,12 +157,15 @@ for _ in range(9):
 # inside
 for i in range(10):
     for j in range(6): bx(past, .4 + i * .56, .4 + (i + 1) * .56 - .01, F, F + .02, KB + .2 + j * .533, KB + .2 + (j + 1) * .533 - .01, C["cloth"] if (i + j) % 2 else C["clothr"])
-bx(past, 4.55, 5.75, F, F + 1.0, -3.95, -3.5, C["blue"]); bx(past, 4.48, 5.82, F + 1.0, F + 1.06, -4.02, -3.42, C["wood2"])
+bx(past, .4, 5.12, F, F + 1.0, -3.7, -3.3, C["blue"]); bx(past, .4, 5.14, F + 1.0, F + 1.06, -3.77, -3.22, C["wood2"])     # the counter, from wall to wall; the numbers are in land2.gd
+for k in range(6): bx(past, .52 + k * .77, 1.17 + k * .77, F + .15, F + .85, -3.31, -3.28, C["blue2"])
+bx(past, 5.18, 5.98, F + .12, F + .97, -3.55, -3.48, C["wood"]); bx(past, 5.28, 5.88, F + .25, F + .85, -3.49, -3.46, C["wood2"]); bx(past, 5.17, 5.99, F + 1.0, F + 1.06, -3.77, -3.22, C["ochre2"])      # its flap, where only Stratis went in
+for x in (5.24, 5.92): bx(past, x - .03, x + .03, F + 1.055, F + 1.075, -3.4, -3.28, C["brass"])
 for h in (1.35, 1.8): bx(past, 4.3, 5.85, F + h, F + h + .05, KB + .2, KB + .42, C["wood"]); [cone(past, (4.42 + .19 * k, F + h + .05, KB + .31), .05, .035, .2, C[("brass", "leaf2", "clothb", "white", "tile")[k % 5]], 7, .1) for k in range(8)]
-for k in range(3): cup(past, 4.75 + .22 * k, F + 1.06, -3.7)
+for k in range(3): cup(past, 4.2 + .22 * k, F + 1.06, -3.45)
 cone(past, (.95, F, -4.4), .26, .24, .75, C["iron"], 9); cone(past, (.95, F + .2, -4.19), .1, .1, .12, C["ember"], 8, 1.0, (0, 0, 0)); rod(past, (.95, F + .75, -4.4), (.95, F + KH, -4.4), .06, C["iron"], 6)
-table(past, 2.0, F, -3.35, .46); chair(past, 1.3, F, -3.35, math.pi / 2, C["blue2"]); chair(past, 2.7, F, -3.4, -math.pi / 2, C["blue2"]); cone(past, (2.0, F + .74, -3.5), .06, .035, .09, C["brass"], 8); cone(past, (2.0, F + .83, -3.5), .045, .03, .16, C["glass"], 8, 1.0); cup(past, 2.2, F + .74, -3.25)
-lst = Group("past_list", (3.35, F + 1.5, KB + .215)); box(lst, (0, 0, 0), (.62, .8, .02), C["paper"], emit=.22)
+table(past, 1.5, F, -2.4, .46); chair(past, .85, F, -2.4, math.pi / 2, C["blue2"]); chair(past, 2.15, F, -2.45, -math.pi / 2, C["blue2"]); cone(past, (1.5, F + .74, -2.55), .06, .035, .09, C["brass"], 8); cone(past, (1.5, F + .83, -2.55), .045, .03, .16, C["glass"], 8, 1.0); cup(past, 1.7, F + .74, -2.3)
+lst = Group("past_list", (2.75, F + 1.5, KB + .215)); box(lst, (0, 0, 0), (.62, .8, .02), C["paper"], emit=.22)
 for k in range(9): box(lst, (0 if k == 0 else -.05, .3 - .07 * k, .012), (.36 if k == 0 else .44 - .06 * (k % 3), .016, .004), C["dark"])
 rod(past, (3.2, F + KH - .1, -3.6), (3.2, F + 2.25, -3.6), .01, C["iron"], 3); cone(past, (3.2, F + 2.08, -3.6), .16, .05, .16, C["glass"], 9, 1.0)
 # as it is now
@@ -171,6 +174,11 @@ stone_face(now, True, KX0, KX1, KB + .2, F, F + 2.6, STONES, .36, .015, jag(4, 1
 for _ in range(70): t = R.random(); blob(now, (3.05 + R.gauss(0, .42), F + .1 + 1.25 * R.random() * (1 - abs(t - .5)), KF - .1 + R.gauss(0, .26)), R.uniform(.13, .34), pick("stone", "stone2"), .75, .25)
 for a, b in (((2.4, F + .3, -.9), (3.6, F + 1.9, -1.6)), ((3.7, F + .2, -.8), (2.6, F + 1.6, -1.7)), ((1.2, F + 2.2, -1.6), (2.9, F + .3, -4.0))): rod(now, a, b, .085, C["rot"], 5)
 rubble(now, .5, 6.0, F, -4.8, -1.7, 60); chair(now, .3, 0, .1, 1.0, C["rust"], True); chair(now, 5.6, 0, .0, 2.4, C["rust"], True); box(now, (4.1, .06, -.75), (.5, .03, .4), C["board"], (.05, .5, .06)); weeds(now, 5.2, 0, -.7); weeds(now, 1.9, 0, -.6)
+
+keep = R.getstate()                                       # the roof came down along the counter, but not at the end where the flap was
+rod(now, (.55, F + .2, -3.45), (5.0, F + .42, -3.55), .11, C["rot"], 6); rod(now, (1.5, F + .75, -3.9), (4.6, F + .1, -3.2), .075, C["rot"], 5)
+for k in range(30): blob(now, (.7 + k * .145, F + R.uniform(.05, .3), -3.5 + R.uniform(-.2, .2)), R.uniform(.12, .26), pick("stone", "stone2", "tile2"), .7, .25)
+R.setstate(keep)
 
 # ================================================================ the school of Anthi
 SX0, SX1, SF, SB, SH = 13.0, 19.4, -1.5, -5.0, 2.9
@@ -253,6 +261,6 @@ for _ in range(2300):                                     # grass, flowers, dead
 
 bake(sys.argv[1], "village", ["always", "now_ground", "now", "now_cut", "now_board", "now_tin"],
      ["always", "past_ground", "past", "past_cut", "past_cafe_door", "past_school_door", "past_sash", "past_board", "past_list"], ["always", "now_ground"],
-     [((2.0, F + 1.25, -3.5), 1.1), ((3.2, F + 1.95, -3.6), 1.3), ((.95, F + .4, -3.9), .6), ((1.3, F + 1.3, KF + .45), .7), ((5.35, F + 1.3, KF + .45), .7), ((3.05, F + 1.5, KF + .5), .6),
+     [((1.5, F + 1.25, -2.55), 1.1), ((3.2, F + 1.95, -3.6), 1.3), ((.95, F + .4, -3.9), .6), ((1.3, F + 1.3, KF + .45), .7), ((5.35, F + 1.3, KF + .45), .7), ((3.05, F + 1.5, KF + .5), .6),
       ((16.0, F + 2.05, -3.6), 1.6), ((15.45, F + .4, -4.0), .4), ((16.7, F + 1.6, SF + .45), .8), ((18.5, F + 1.6, SF + .45), .7), ((12.0, 2.2, 2.6), .7), ((-1.0, 2.2, -.6), .7)],
      dict(lamp=LAMP, stations=STATIONS))

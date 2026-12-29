@@ -130,6 +130,9 @@ func view(_tall: float) -> Array:           # where the camera looks, from how f
 func inside() -> bool:                      # the front wall is taken away
 	return false
 
+func see_inside() -> bool:                  # also when one looks in from outside
+	return inside()
+
 func mix_levels() -> Dictionary:
 	return {}
 
@@ -693,7 +696,7 @@ func _camera(dt: float, snap: bool) -> void:
 	cam.position = cam_focus + Vector3(0, sin(pitch), cos(pitch)) * cam_dist + sway
 	cam.look_at(cam_focus + sway * 0.4)
 
-	cut = move_toward(cut, 1.0 if inside() else 0.0, dt * 1.6)
+	cut = move_toward(cut, 1.0 if see_inside() else 0.0, dt * 1.6)
 	RenderingServer.global_shader_parameter_set("cutaway", cut)
 
 func _marks(dt: float) -> void:

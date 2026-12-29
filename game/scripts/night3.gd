@@ -6,6 +6,7 @@ var said := {}
 var done := ""                 # "chapel" or "boat" once its words have been read
 var seen_eleven := false
 var raft_speed := 0.0
+var log_hints := 0
 
 
 func setup() -> void:
@@ -164,8 +165,9 @@ func _leave() -> void:
 func blocked(to: Vector2) -> String:
 	var where := on_rock(keeper.at)
 	var there := on_rock(to)
-	if where == "middle" and there == "chapel_top" or there == "middle" and where == "chapel_top" or land.on_log(to):
-		return "log_down" if active == "chapel" and beam.dist(Land3.LOG[0]) < 1.5 else "sea_shut"
+	if active == "chapel" and (there == "chapel_top" and where in ["middle", "sea"] or land.on_log(to)):
+		if not land.log_up(): return "log_down"
+		return "log_held" if where == "middle" and not land.log_dry() else "cliff" if where == "sea" else "sea_shut"
 	if there == "ledge" and (where == "raft" or where == "sea"):
 		return "cliff"
 	if there in ["middle", "chapel_top"] and where == "sea":
@@ -178,12 +180,12 @@ func tick(dt: float) -> void:
 	var down := active == "boat" and land.raft_down()
 	var was := land.raft_y
 	land.raft_y = lerpf(land.raft_y, (Land3.BED - 0.02) if down else Land3.HIGH + 0.02 + bob, k)
-	land.log_y = lerpf(land.log_y, Land3.HIGH + 0.03 + bob * 0.6 if land.log_up() else Land3.LOW + 0.06, k)
+	land.log_slope = lerpf(land.log_slope, Land3.LOG_UP + bob * 0.12 if land.log_up() else Land3.LOG_LOW, k)
 	raft_speed = (land.raft_y - was) / maxf(dt, 0.001)
 	parts.raft.position.y = land.raft_y
 	parts.raft.rotation.z = 0.02 * sin(time * 0.9)
-	parts.log.position.y = land.log_y
-	parts.log.rotation.x = 0.05 * sin(time * 0.7)
+	parts.log.position.y = Land3.LOG_FOOT
+	parts.log.rotation.z = land.log_slope
 	wheels.raft.position.y = land.raft_y + 1.4
 	spots.raft.mark.y = land.raft_y + 1.45
 	keeper.riding = land.on_raft(keeper.at) or land.on_log(keeper.at) and Land3.land(keeper.at) < Land3.TOP - 0.02
@@ -195,10 +197,17 @@ func tick(dt: float) -> void:
 	if at_rope == "raft" and not land.raft_down() and land.raft_y > -0.3:
 		if land.raft_docked(): once("raft_up", 5.0)
 		else: once("raft_far", 6.0)
-	if at_rope == "middle" and land.log_up() and land.log_y > -0.4: once("log_up", 5.0)
+	if at_rope == "middle" and absf(rope_target - beam.x) < 0.05:
+		if not land.log_up(): once("log_down", 6.5)
+		elif land.log_ready(): once("log_ramp", 6.0)
+		elif land.log_slope > 0.2 and not beam.lit(Land3.LOG): once("log_held", 6.5)
 	if stuck > 45.0 and ui.thought_left < 0.0 and done == "" and active != "":
 		stuck = 0.0
-		ui.say("nudge_raft" if active == "boat" and not land.raft_docked() and said.has("raft_far") else "nudge_cove", 7.5)
+		var on_the_way := on_rock(keeper.at) != "chapel_top" and (said.has("log_down") or said.has("log_held") or on_rock(keeper.at) == "middle")
+		if active == "chapel" and on_the_way:
+			log_hints += 1
+			ui.say("nudge_log" if log_hints == 1 else "nudge_log2", 7.5)
+		else: ui.say("nudge_raft" if active == "boat" and not land.raft_docked() and said.has("raft_far") else "nudge_cove", 7.5)
 
 func view(tall: float) -> Array:
 	var at := keeper.at
@@ -219,5 +228,5 @@ func view(tall: float) -> Array:
 	return [Vector3(at.x, clampf(nav.height(at), -1.2, 0.4) + 0.5, -1.2), lerpf(12.0, 16.0, tall)]
 
 func test_points() -> Dictionary:
-	return {shore = Vector3(1.6, 0.35, 0.4), bed_r = Vector3(8.6, -1.7, 0.6), mid = Vector3(10.6, 0.35, -1.6), islet = Vector3(18.0, 0.35, -2.0), chapel = Vector3(20.6, 0.5, -2.9),
+	return {shore = Vector3(1.6, 0.35, 0.4), bed_r = Vector3(8.6, -1.7, 0.6), mid = Vector3(10.6, 0.35, -1.6), foot = Vector3(11.0, -1.7, 1.5), islet = Vector3(18.0, 0.35, -2.0), chapel = Vector3(20.6, 0.5, -2.9),
 		bed_l = Vector3(-7.6, -1.7, 0.4), raft = Vector3(land.raft_x + 0.05, land.raft_y + 0.24, -1.1), rock = Vector3(-13.4, 0.35, -1.2)}

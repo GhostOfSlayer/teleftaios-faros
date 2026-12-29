@@ -22,21 +22,22 @@ const TIN := PAN_R
 const SLATE := Vector2(4.25, -1.37)
 const KEY_POT := Vector2(2.15, -1.12)
 const CAFE_DOOR: Array[Vector2] = [Vector2(2.6, -1.45), Vector2(3.5, -1.45)]
-const LIST := Vector2(3.35, -4.8)
+const LIST := Vector2(2.75, -4.78)
+const FLAP: Array[Vector2] = [Vector2(5.25, -3.5), Vector2(5.9, -3.5)]     # the end of the counter; it was wood, and rotted away
 const WINDOW: Array[Vector2] = [Vector2(16.1, -1.5), Vector2(17.3, -1.5)]
 const BOARD: Array[Vector2] = [Vector2(16.3, -4.75), Vector2(18.1, -4.75)]
 const BLOCKS: Array[Rect2] = [
 	Rect2(-4.7, -5.4, 2.8, 2.45), Rect2(-4.05, -2.55, 1.7, 0.7), Rect2(-5.55, -2.15, 1.75, 1.3), Rect2(-2.7, -1.2, 1.05, 0.6),        # terrace
 	Rect2(-5.35, -4.7, 0.5, 0.35), Rect2(-13.85, 0.8, 0.5, 0.4), Rect2(-1.2, 2.4, 0.5, 0.4), Rect2(10.35, 2.4, 0.5, 0.4), Rect2(14.35, -4.6, 0.5, 0.4),      # winches
 	Rect2(-0.2, -0.65, 1.9, 0.95), Rect2(4.8, -0.65, 1.9, 1.0), Rect2(1.95, -1.4, 0.4, 0.45), Rect2(5.8, -1.3, 0.45, 0.45),        # in front of the coffee house
-	Rect2(4.35, -4.8, 1.55, 1.5), Rect2(1.05, -3.9, 1.9, 1.05), Rect2(0.5, -4.8, 0.85, 0.75),                              # inside it
+	Rect2(0.4, -3.8, 4.75, 0.65), Rect2(0.6, -2.9, 1.8, 1.0), Rect2(0.5, -4.8, 0.85, 0.75),                              # inside it
 	Rect2(7.4, -1.7, 2.65, 0.65), Rect2(15.4, -3.45, 1.15, 0.95), Rect2(16.65, -3.45, 1.1, 0.95), Rect2(17.8, -4.1, 1.3, 2.4), Rect2(15.15, -4.8, 0.55, 0.6),   # bench, desks, stove
 	Rect2(15.5, -1.5, 0.4, 0.45), Rect2(17.9, -1.45, 1.6, 0.4)]
 const ROUNDS: Array[Vector3] = [
 	Vector3(-11.8, -0.9, 0.42), Vector3(-9.6, -1.5, 0.62), Vector3(-7.1, -1.5, 0.45), Vector3(-13.2, -3.4, 0.35), Vector3(-10.9, -3.9, 0.35), Vector3(-8.6, -3.6, 0.35),
 	Vector3(8.7, -3.0, 0.95), Vector3(-1.95, -2.0, 0.3), Vector3(-5.75, -0.1, 0.25), Vector3(0.0, 0.95, 0.15), Vector3(6.45, 0.95, 0.15), Vector3(12.0, 2.9, 0.15),
 	Vector3(-1.0, -0.9, 0.15), Vector3(-14.6, -0.6, 0.15), Vector3(-12.9, 2.95, 0.42), Vector3(19.75, -1.2, 0.3), Vector3(19.3, -0.4, 0.22)]
-enum { FIG_GATE = 1, CAFE_GATE = 2, WINDOW_GATE = 3, CART_GATE = 10 }     # CART_GATE + n: where the cart can stand
+enum { FIG_GATE = 1, CAFE_GATE = 2, FLAP_GATE = 4, WINDOW_GATE = 3, CART_GATE = 10 }     # CART_GATE + n: where the cart can stand
 
 var planted := {a = false, b = false}
 var unlocked := false
@@ -61,6 +62,12 @@ func tin_free() -> bool:
 func cafe_open() -> bool:
 	return unlocked and beam.all_lit(CAFE_DOOR)
 
+func flap_gone() -> bool:
+	return beam.all_dark(FLAP)
+
+func behind_counter(p: Vector2) -> bool:
+	return in_cafe(p) and p.y < -3.3
+
 func window_gone() -> bool:
 	return beam.all_dark(WINDOW)
 
@@ -71,7 +78,7 @@ func cart_rolls() -> bool:                 # its wheels turn only where it is no
 	return cart < 3 and beam.lit(cart_at(), 0.9) and beam.lit(cart_at(cart + 1), 0.9)
 
 func state() -> int:
-	return int(fig_open()) + 2 * int(cafe_open()) + 4 * int(window_gone()) + 8 * cart
+	return int(fig_open()) + 2 * int(cafe_open()) + 4 * int(window_gone()) + 8 * cart + 64 * int(flap_gone())
 
 func on_terrace(p: Vector2) -> bool:
 	return TERRACE.has_point(p)
@@ -90,6 +97,8 @@ func gate(p: Vector2) -> int:
 		return FIG_GATE
 	if p.x > 2.7 and p.x < 3.4 and p.y > -1.95 and p.y < -1.0:
 		return CAFE_GATE
+	if p.x > 5.1 and p.x < 6.0 and p.y > -3.85 and p.y < -3.1:
+		return FLAP_GATE
 	if _climb(p):
 		return WINDOW_GATE
 	for i in 4:
@@ -101,6 +110,7 @@ func open(g: int, _p: Vector2) -> bool:
 	match g:
 		FIG_GATE: return fig_open()
 		CAFE_GATE: return cafe_open()
+		FLAP_GATE: return flap_gone()
 		WINDOW_GATE: return cart == 3 and window_gone()
 	if g == CART_GATE + 3 and cart == 3:
 		return false

@@ -75,7 +75,7 @@ func night2() -> void:
 		if nav.reachable(square, p): bad("night 2 %s is open from the start" % p)
 	for p: Vector2 in [Vector2(-2.75, -1.6), Vector2(-3.55, -1.5)]:
 		if not nav.reachable(terrace, p): bad("night 2 cannot reach %s on the terrace" % p)
-	for p: Vector2 in [Vector2(2.35, -2.75), Vector2(3.05, -2.0)]:
+	for p: Vector2 in [Vector2(2.6, -2.2), Vector2(3.6, -2.2)]:
 		if not nav.reachable(cafe, p): bad("night 2 cannot reach %s in the coffee house" % p)
 	if not nav.reachable(school, Vector2(17.1, -3.95)): bad("night 2 cannot reach the blackboard")
 	beam.on = 1.0
@@ -102,12 +102,22 @@ func night2() -> void:
 	if plant.is_empty() or climb.is_empty() or tin.is_empty(): bad("night 2 orchard has no solution")
 	# coffee house: the slate can be lit and left dark, and the unlocked door works in the light
 	var talk := []
+	var behind := Vector2(2.75, -4.2)
+	var paper := []
+	var bare := []
 	var enter := []
 	nav.unlocked = true
 	sweep(beam, nav, -4.5, 9.5, func() -> void:
 		if beam.dist(Land2.SLATE) > 1.05: talk.append(beam.x)
-		if beam.lit(Land2.KEY_POT) and nav.reachable(square, cafe) and beam.lit(Land2.LIST): enter.append(beam.x))
-	if talk.is_empty() or enter.is_empty(): bad("night 2 coffee house has no solution")
+		if beam.lit(Land2.KEY_POT) and nav.reachable(square, Vector2(3.6, -2.2)): enter.append(beam.x)
+		if nav.reachable(square, behind) and not nav.reachable(behind, square): bad("night 2 shut in behind the counter at %.1f" % beam.x)
+		if nav.reachable(square, behind) and beam.lit(Land2.LIST): paper.append(beam.x)
+		if beam.lit(Land2.KEY_POT) and nav.reachable(square, behind) and not beam.lit(Land2.LIST): bare.append(beam.x))
+	if talk.is_empty() or enter.is_empty() or paper.size() < 8: bad("night 2 coffee house has no solution")
+	if bare.is_empty() or paper.size() >= enter.size(): bad("night 2 the counter asks for nothing")
+	beam.x = 3.1
+	if nav.reachable(square, behind): bad("night 2 the counter is open as soon as the door is")
+	print("night 2: the paper behind the counter %s, bare wall %s" % [span(paper), span(bare)])
 	# school: three pushes in the light, climb in the dark, read in the light, and out again
 	var push := []
 	var climb_in := []
@@ -147,8 +157,9 @@ func night3() -> void:
 	sweep(beam, nav, 2.0, 22.0, func() -> void:
 		if nav.reachable(shore, middle): over.append(beam.x)
 		if nav.reachable(middle, top): log_ok.append(beam.x)
+		if nav.reachable(top, middle) != nav.reachable(middle, top): bad("night 3 the log leads only one way at %.1f" % beam.x)
 		if nav.reachable(shore, top): both.append(beam.x))
-	if over.is_empty() or log_ok.is_empty(): bad("night 3 chapel has no solution")
+	if over.is_empty() or log_ok.size() < 8: bad("night 3 chapel has no solution")
 	if not both.is_empty(): bad("night 3 one can walk to the chapel without turning the light: %s" % span(both))
 	# the raft lies short of the rock: from no place of the light does it lead up there, and it can be pushed
 	var pushing := []
