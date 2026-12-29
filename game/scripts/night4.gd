@@ -59,6 +59,9 @@ func setup() -> void:
 		if Save.lit.has(p): loops.append(p)
 	build_world("n1")
 	load_models("n4")
+	var plain := _material("past").duplicate() as ShaderMaterial      # the ground gives no outline, or it would hide the rest
+	plain.set_shader_parameter("outline", false)
+	for n: String in ["past_ground", "n4_past_ground"]: parts[n].material_override = plain
 	var foam: ShaderMaterial = parts.sea.material_override
 	foam.set_shader_parameter("isle_n", 4)
 	foam.set_shader_parameter("isles", [Vector4(-19.3, -6.0, 4.7, 2.5), Vector4(-26.4, 2.0, 0.35, 0.3), Vector4(-32.6, -0.4, 0.8, 0.7), Vector4(-24.8, -11.4, 1.0, 1.0), Vector4(), Vector4()])
@@ -354,6 +357,9 @@ func tick(dt: float) -> void:
 	if ring and ever_dragged and absf(rope_target - beam.x) < 0.1 and z != "" and not said.has(z):
 		said[z] = true
 		ui.say("l_" + z, 6.5)
+	if state in [FIRST_DARK, KINDLING]:           # something out there, as long as the ring is up
+		answers[0].position.x = 20.0
+		answers[0].material_override.set_shader_parameter("power", 0.5 * beam.aim * smoothstep(13.0, 23.0, beam.x) * (0.75 + 0.25 * sin(time * 1.7) * sin(time * 2.9)))
 	if state == PLAY and choice == "home":
 		if land.in_room(keeper.at) and not said.has("in"):
 			said["in"] = true

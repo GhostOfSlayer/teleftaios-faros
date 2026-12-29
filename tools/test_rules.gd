@@ -73,7 +73,7 @@ func night2() -> void:
 		if not nav.reachable(square, p): bad("night 2 cannot reach %s" % p)
 	for p: Vector2 in [terrace, cafe, school]:
 		if nav.reachable(square, p): bad("night 2 %s is open from the start" % p)
-	for p: Vector2 in [Vector2(-3.2, -1.6)]:
+	for p: Vector2 in [Vector2(-2.75, -1.6), Vector2(-3.55, -1.5)]:
 		if not nav.reachable(terrace, p): bad("night 2 cannot reach %s on the terrace" % p)
 	for p: Vector2 in [Vector2(2.35, -2.75), Vector2(3.05, -2.0)]:
 		if not nav.reachable(cafe, p): bad("night 2 cannot reach %s in the coffee house" % p)
@@ -83,6 +83,8 @@ func night2() -> void:
 	var plant := []
 	var climb := []
 	var tin := []
+	var tip := []
+	var wrong := []
 	nav.planted.a = true
 	sweep(beam, nav, -14.0, 0.5, func() -> void:
 		if nav.reachable(square, terrace): bad("night 2 the wrong bed leads up"))
@@ -91,7 +93,12 @@ func night2() -> void:
 		var walk_lit := beam.lit(Vector2(-11.8, -0.2)) and beam.lit(Vector2(-7.4, -0.7))
 		if beam.lit(Land2.POT) and beam.lit(Land2.BED_B) and walk_lit: plant.append(beam.x)
 		if nav.reachable(square, terrace): climb.append(beam.x)
+		if nav.tilt() == 1: tip.append(beam.x)
+		if nav.tilt() == -1: wrong.append(beam.x)
+		if nav.tin_free() and beam.lit(Land2.TIN): bad("night 2 the tin can be read without the pin, light %.1f" % beam.x)
 		if beam.lit(Land2.TIN) and nav.reachable(terrace, square): tin.append(beam.x))
+	if tip.size() < 8 or wrong.is_empty(): bad("night 2 the scales are too hard to tip")
+	print("night 2: the scales free the tin %s, press on it %s" % [span(tip), span(wrong)])
 	if plant.is_empty() or climb.is_empty() or tin.is_empty(): bad("night 2 orchard has no solution")
 	# coffee house: the slate can be lit and left dark, and the unlocked door works in the light
 	var talk := []

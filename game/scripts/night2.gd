@@ -1,6 +1,9 @@
 extends Night
 ## The second night: the village. Oil for two of the three places.
 
+const TIPPED := 0.42           # how far the scales tip, and where they hang
+const PIVOT := Vector3(-3.7, Land2.TH + 1.82, -2.13)
+const ARM := 0.95
 const POT_DARK := 0.35         # seconds a cutting survives outside the light
 
 var land: Land2
@@ -12,6 +15,10 @@ var done := {orchard = false, cafe = false, school = false}
 var said := {}
 var sat := false
 var growth := {a = 0.0, b = 0.0}
+var lean := 0.0                # the scales now, and how fast they move
+var lean_speed := 0.0
+var was_tilt := 0
+var scale_hints := 0
 
 
 func setup() -> void:
@@ -34,7 +41,8 @@ func setup() -> void:
 		cutting = {stand = Vector2(-11.8, -0.2), mark = Vector3(-11.8, 1.25, -0.9), face = PI},
 		bed_a = {stand = Vector2(-9.6, -0.6), mark = Vector3(-9.6, 0.7, -1.5), face = PI},
 		bed_b = {stand = Vector2(-7.4, -0.7), mark = Vector3(-7.05, 0.7, -1.5), face = PI, edge = true},
-		tin = {stand = Vector2(-3.2, -1.6), mark = Vector3(-3.2, 2.9, -2.35), face = PI},
+		pin = {stand = Vector2(-3.55, -1.5), mark = Vector3(-3.62, 2.95, -1.9), face = PI},
+		tin = {stand = Vector2(-2.75, -1.6), mark = Vector3(-2.75, 2.35, -1.9), face = PI},
 		slate = {stand = Vector2(4.25, -0.85), mark = Vector3(4.25, 1.95, -1.35), face = PI},
 		pot = {stand = Vector2(2.2, -0.6), mark = Vector3(2.15, 0.95, -1.1), face = PI},
 		cafe_door = {stand = Vector2(3.05, -0.8), mark = Vector3(3.3, 1.2, -1.35), face = PI},
@@ -61,6 +69,9 @@ func setup() -> void:
 			add_child(m)
 			parts[kind + "_" + n] = m
 	parts.now_fig.visible = false
+	for kind: String in ["scale_pan", "past_lemons", "now_lemons"]:      # the second basket
+		parts[kind + "_r"] = parts[kind].duplicate()
+		add_child(parts[kind + "_r"])
 	held = parts.past_sapling
 	parts.past_key.visible = false
 	ui.drops = 4
@@ -104,6 +115,7 @@ func spot_on(s: String) -> bool:
 	if s == "rope_terrace": return up
 	if s == "rope_class": return land.in_school(at)
 	if s == "tin": return up and not done.orchard
+	if s == "pin": return up and not land.pinned
 	if s == "board": return land.in_school(at) and not done.school
 	if s in ["list", "coffee"]: return land.in_cafe(at) and (s == "list" or done.cafe)
 	if up or in_room:
@@ -142,11 +154,16 @@ func use(s: String) -> void:
 			ui.say("planted", 5.0)
 			stuck = 0.0
 		"tin":
-			if beam.lit(Land2.TIN):
+			if not land.tin_free():
+				play("locked", -12, 0.8)
+				ui.say("tin_under", 6.0)
+			elif beam.lit(Land2.TIN):
 				read("letter_markos", false, _found.bind("orchard", "markos_after"))
 			else:
 				play("locked", -10, 1.4)
-				ui.say("tin_rust", 5.0)
+				ui.say("tin_rust" if land.pinned else "tin_dark", 5.5)
+		"pin":
+			_pin()
 		"slate":
 			_talk()
 		"pot":
@@ -185,6 +202,45 @@ func use(s: String) -> void:
 			ui.end_keys.assign(["end2_1", "dark_" + Save.dark_place()])
 			ui.next_key = "next3"
 			daybreak(4.5, ["dawn"], beam.x)
+
+## The iron pin holds the scales, but only where they have tipped to: level is of no use.
+func _pin() -> void:
+	stuck = 0.0
+	match land.tilt():
+		1:
+			land.pinned = true
+			play("locked", -4, 1.5)
+			Shell.buzz(30)
+			ui.say("pinned", 6.0)
+		0: ui.say("pin_level", 6.5)
+		_: ui.say("pin_wrong", 6.0)
+
+func _weigh(dt: float) -> void:
+	var t := land.tilt()
+	if land.on_terrace(keeper.at) and not land.pinned and not done.orchard and state == PLAY:
+		if t != was_tilt: play("roll", -14, 0.7)
+		if at_rope != "" and absf(rope_target - beam.x) < 0.05:      # words wait until the light has come to rest
+			if t == 1: once("scale_up", 6.0)
+			elif t == -1: once("scale_down", 6.0)
+			elif said.has("scale_up") and beam.lit(Land2.PAN_R): once("scale_back", 6.5)
+	was_tilt = t
+	# pushed down, the right basket is stopped by the tin
+	var want := TIPPED if land.tin_free() else -0.02 if t == -1 else 0.0
+	var steps := maxi(1, ceili(dt * 60.0))
+	for i in steps:
+		lean_speed += ((want - lean) * 22.0 - lean_speed * 4.5) * dt / steps
+		lean += lean_speed * dt / steps
+		if lean < -0.02:
+			lean = -0.02
+			lean_speed = 0.0
+	parts.scale_arm.rotation.z = lean
+	for side: float in [-1.0, 1.0]:
+		var end := PIVOT + Vector3(ARM * side * cos(lean), ARM * side * sin(lean), 0)
+		for kind: String in ["scale_pan", "past_lemons", "now_lemons"]:
+			var pan: MeshInstance3D = parts[kind + ("_r" if side > 0.0 else "")]
+			pan.position = end
+			pan.rotation.z = lean_speed * 0.12
+	parts.scale_pin.position.z = move_toward(parts.scale_pin.position.z, PIVOT.z + (0.03 if land.pinned else 0.17), dt * 0.6)
 
 func _found(place: String, words: String) -> void:
 	done[place] = true
@@ -264,6 +320,7 @@ func tick(dt: float) -> void:
 	spots.cart.stand = Vector2(x - 1.0, Land2.CART_Z)
 	spots.cart.mark = Vector3(x, 1.15, Land2.CART_Z)
 	parts.past_cafe_door.rotation.y = lerp_angle(parts.past_cafe_door.rotation.y, 1.9 if land.unlocked else 0.0, fresh)
+	_weigh(dt)
 	parts.past_bell.rotation.z = 0.12 * sin(time * 1.3)
 	parts.past_pot.position.x = lerpf(parts.past_pot.position.x, 2.15 - (0.42 if slate == 4 and (carrying == "key" or land.unlocked) else 0.0), fresh)
 	# in the hand
@@ -300,6 +357,7 @@ func tick(dt: float) -> void:
 func _hints() -> void:
 	if land.fig_open(): once("grown_b", 6.5)
 	elif land.planted.a and not land.planted.b and beam.dist(Land2.BED_A) > 1.1: once("grown_a", 6.0)
+	if land.on_terrace(keeper.at) and not done.orchard: once("scale", 6.5)
 	if at_rope != "" and absf(rope_target - beam.x) > 0.05:
 		return
 	if stuck < 40.0 or ui.thought_left > 0.0:
@@ -308,7 +366,9 @@ func _hints() -> void:
 	if land.in_school(keeper.at):
 		if not done.school: ui.say("nudge_school2", 6.5)
 	elif land.on_terrace(keeper.at):
-		if not done.orchard: ui.say("nudge_orchard2", 6.5)
+		if not done.orchard:
+			if not land.pinned: scale_hints += 1
+			ui.say("nudge_orchard2" if land.pinned else "nudge_scale" if scale_hints == 1 else "nudge_scale2", 7.0)
 	elif active == "orchard" and not done.orchard: ui.say("nudge_orchard", 6.5)
 	elif active == "cafe" and not done.cafe: ui.say("nudge_cafe" if slate > 0 else "nudge_cafe0", 6.5)
 	elif active == "school" and not done.school: ui.say("nudge_school", 6.5)
@@ -326,6 +386,8 @@ func view(tall: float) -> Array:
 	if at_rope != "" or state == KINDLING and beam.on > 0.02 and land.cart_at().distance_to(at) > 1.6:
 		var mid := clampf(beam.x, at.x - lerpf(6.0, 2.6, tall), at.x + lerpf(6.0, 2.6, tall))
 		if land.in_school(at): return [Vector3(lerpf(15.8, mid, 0.5), 1.5, -2.6), lerpf(10.0, 15.0, tall)]
+		if land.on_terrace(at) and not done.orchard:      # both baskets, and where the light ends
+			return [Vector3(clampf(lerpf(PIVOT.x, beam.x, 0.3), PIVOT.x - 1.3, PIVOT.x + 1.0), 2.9, -1.4), lerpf(12.0, 15.5, tall)]
 		return [Vector3(lerpf(at.x, mid, 0.75), 2.0 + 0.6 * float(land.on_terrace(at)), -1), lerpf(14.5, 21.0, tall)]
 	if land.in_cafe(at): return [Vector3(3.1, 1.25, -3.0), lerpf(6.8, 11.0, tall)]
 	if land.in_school(at): return [Vector3(clampf(at.x, 15.0, 17.4), 1.3, -3.0), lerpf(7.4, 11.0, tall)]

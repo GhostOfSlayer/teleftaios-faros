@@ -96,7 +96,7 @@ func _ready() -> void:
 	letter_text.offset_left = 46
 	letter_text.offset_right = -46
 	letter_text.offset_top = 40
-	letter_text.offset_bottom = -70
+	letter_text.offset_bottom = -98
 	letter_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	letter_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	letter_text.add_theme_font_size_override("font_size", 30)
@@ -104,11 +104,10 @@ func _ready() -> void:
 	letter_text.add_theme_constant_override("line_spacing", 5)
 	letter.add_child(letter_text)
 	letter_close.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	letter_close.offset_top = -56
-	letter_close.offset_bottom = -14
+	letter_close.offset_top = -84
+	letter_close.offset_bottom = -20
+	letter_close.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	letter_close.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	letter_close.add_theme_font_size_override("font_size", 24)
-	letter_close.add_theme_color_override("font_color", Color(INK, 0.62))
 	letter.add_child(letter_close)
 	letter.modulate.a = 0.0
 
@@ -279,7 +278,15 @@ func _paper() -> void:
 	paper.set_border_width_all(16 if slate else 0)
 	letter_text.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85) if slate else INK)
 	letter_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if slate and letter_key != "letter_anthi" else HORIZONTAL_ALIGNMENT_LEFT
-	letter_close.add_theme_color_override("font_color", Color(0.88, 0.90, 0.85, 0.55) if slate else Color(INK, 0.62))
+	# a strip of its own, so it reads as something to press and not as part of the letter
+	var ink := Color(0.96, 0.96, 0.90) if slate else INK
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color(ink, 0.12)
+	strip.border_color = Color(ink, 0.55)
+	strip.set_border_width_all(2)
+	strip.set_corner_radius_all(32)
+	letter_close.add_theme_stylebox_override("normal", strip)
+	letter_close.add_theme_color_override("font_color", ink)
 
 func ask(key: String) -> void:
 	ask_key = key
@@ -302,10 +309,18 @@ func _fit_letter() -> void:
 	while px > 22:
 		var h := font.get_multiline_string_size(letter_text.text, HORIZONTAL_ALIGNMENT_LEFT, 538.0, px).y
 		var lines_n := h / font.get_height(px)
-		if h + lines_n * 5.0 <= tall - 116.0:
+		if h + lines_n * 5.0 <= tall - 144.0:
 			break
 		px -= 1
 	letter_text.add_theme_font_size_override("font_size", px)
+	# as large as the strip can hold
+	var close := roundi(30 * Shell.size)
+	var room := minf(letter.offset_right - letter.offset_left, 630.0) - 120.0
+	close = mini(close, floori(close * room / maxf(font.get_string_size(letter_close.text, HORIZONTAL_ALIGNMENT_LEFT, -1, close).x, 1.0)))
+	letter_close.add_theme_font_size_override("font_size", close)
+	var half := font.get_string_size(letter_close.text, HORIZONTAL_ALIGNMENT_LEFT, -1, close).x / 2.0 + 34.0
+	letter_close.offset_left = 315.0 - half
+	letter_close.offset_right = half - 315.0
 
 ## An upright screen has room under the name and at the bottom; a wide one is short, so things sit apart.
 func _place_title() -> void:

@@ -1,13 +1,14 @@
 extends SceneTree
 ## Plays every way through every night without a screen, by the same taps on marks and ropes a player has.
 ## Run: godot --headless --path game --script ../tools/play_through.gd [-- PATH...]
-## With a screen (xvfb-run and --rendering-driver opengl3) and "shots=DIR" it also takes pictures.
+## With a screen (xvfb-run, --rendering-driver opengl3 --fixed-fps 60) and "shots=DIR" it also takes pictures.
 
 const PATHS: Array[String] = ["1", "2:orchard+cafe", "2:cafe+school", "2:school+orchard", "2:orchard+school", "2:cafe+orchard", "2:school+cafe", "3:chapel", "3:boat", "4:rock", "4:home", "4:harbour", "4:sea"]
 
 var night: Night
 var land: Nav
 var shots := ""
+var last := ""                 # "last=NAME" stops after that picture
 var path := ""
 var shot_n := 0
 var failed := false
@@ -20,11 +21,15 @@ func _run() -> void:
 	var wanted: Array[String] = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shots="): shots = a.substr(6)
+		elif a.begins_with("last="): last = a.substr(5)
 		elif a.begins_with("size="): root.size = Vector2i(int(a.substr(5).get_slice("x", 0)), int(a.get_slice("x", 1)))
-		elif a == "en": Texts.lang = "en"
+		elif a.begins_with("text="): Shell.size = float(a.substr(5))
+		elif a in ["en", "el"]: Texts.lang = a
 		else: wanted.append(a)
 	Save.keep = false
 	Save.loaded = true
+	# nothing is drawn between pictures, which needs --fixed-fps 60; take this out if the game ever gets GPU particles
+	RenderingServer.render_loop_enabled = shots == ""
 	for p in PATHS if wanted.is_empty() else wanted:
 		await _play(p)
 	print("FAILED %d" % fails if fails else "every way reaches the dawn")
@@ -96,8 +101,12 @@ func until(f: Callable, what: String, secs := 40.0) -> bool:
 func shot(what: String) -> void:
 	if shots == "":
 		return
+	RenderingServer.render_loop_enabled = true
+	for i in 5: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%s-%02d-%s.jpg" % [shots, path.replace(":", "-").replace("+", "-"), shot_n, what], 0.85)
+	RenderingServer.render_loop_enabled = false
+	if what == last: quit()
 	shot_n += 1
 
 func still() -> void:
@@ -207,8 +216,34 @@ func _orchard() -> void:
 	await at("on the terrace", func() -> bool: return night.land.on_terrace(night.keeper.at))
 	await wait(1.5)
 	await shot("terrace")
+	said("scale")
+	await tap("tin")
+	said("tin_under")
+	await tap("pin")
+	said("pin_level")
+	await tap("rope_terrace")
+	await turn(-0.4)                           # the wrong half
+	await wait(1.0)
+	said("scale_down")
+	await shot("scales-wrong")
+	await turn(-7.2)
+	await wait(2.0)
+	said("scale_up")
+	await shot("scales-half")
+	await tap("tin")
+	said("tin_dark")
+	await tap("rope_terrace")
+	await turn(-3.6)
+	await wait(1.5)
+	said("scale_back")
+	await shot("scales-level")
+	await turn(-7.2)
+	await tap("pin")
+	said("pinned")
 	await tap("rope_terrace")
 	await turn(-1.2)
+	await wait(1.0)
+	await shot("scales-pinned")
 	await tap("tin")
 	await letter("markos")
 	await go(Vector2(-7.8, 0.6))
@@ -395,6 +430,10 @@ func _last(way: String) -> void:
 	await tap("rope_a")
 	await wait(1.6)
 	await shot("ring")
+	if way != "home":
+		await turn({harbour = -9.0, sea = 14.0}[way])
+		await wait(1.0)
+		await shot("turning")
 	await turn({home = 5.0, harbour = -18.0, sea = 24.0}[way])
 	await wait(1.5)
 	await shot("aim")
