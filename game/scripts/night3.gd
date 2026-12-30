@@ -51,6 +51,18 @@ func setup() -> void:
 	ui.drops = 2
 	keeper.place(Vector2(0.2, 0.0), 0.2)
 
+func kept() -> Array[String]:
+	return ["said", "done", "log_hints", "land.raft_x"]
+
+func kept_loosely() -> Array[String]:
+	return ["land.raft_y", "land.log_slope"]
+
+func restored() -> void:
+	# always at one of the places a push leaves it
+	var left := clampi(roundi((land.raft_x - Land3.RAFT.x) / Land3.PUSH), 0, Land3.PUSHES)
+	_move_raft(Land3.RAFT.x + left * Land3.PUSH, false)
+	log_was = land.log_up()
+
 func begin() -> void:
 	state = PLAY
 	create_tween().tween_property(ui, "drops_a", 1.0, 1.0)

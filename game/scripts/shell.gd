@@ -10,6 +10,10 @@ static var _calls: Array = []         # JavaScript keeps no hold of these, so we
 static func web() -> bool:
 	return OS.has_feature("web")
 
+## The first language is the one of the device, if the game speaks it.
+static func device_lang() -> String:
+	return "el" if OS.get_locale_language() == "el" else "en"
+
 static func read(key: String) -> Variant:
 	if not web():
 		return null
@@ -28,11 +32,13 @@ static func start(tree: SceneTree) -> void:
 	var pause := JavaScriptBridge.create_callback(func(a: Array) -> void:
 		tree.paused = bool(a[0])
 		AudioServer.set_bus_mute(0, bool(a[0]) or _volume() <= 0.0))
-	_calls = [apply, pause]
+	var again := JavaScriptBridge.create_callback(func(_a: Array) -> void: tree.call_group("faros_night", "start_over"))
+	_calls = [apply, pause, again]
 	var w := JavaScriptBridge.get_interface("window")
 	var bridge: JavaScriptObject = JavaScriptBridge.create_object("Object")
 	bridge.apply = apply
 	bridge.pause = pause
+	bridge.again = again
 	w.farosGame = bridge
 	JavaScriptBridge.eval("window.farosShell&&farosShell.ready()", true)
 

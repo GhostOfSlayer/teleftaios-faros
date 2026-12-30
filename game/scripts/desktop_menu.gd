@@ -11,13 +11,14 @@ const W := {
 	"volume": ["Ένταση ήχου", "Volume"],
 	"full": ["Πλήρης οθόνη (F11)", "Full screen (F11)"],
 	"check": ["Έλεγχος για ενημέρωση", "Check for update"],
+	"again": ["Ξανά από την αρχή της νύχτας", "Start this night again"],
 	"back": ["Συνέχεια", "Continue"],
 	"quit": ["Έξοδος", "Quit"],
 	"version": ["Έκδοση %s", "Version %s"],
 	"checking": ["Ψάχνω…", "Looking…"],
 	"latest": ["Έχεις την τελευταία έκδοση.", "You have the latest version."],
 	"loading": ["Κατεβαίνει η έκδοση %s… %d%%", "Downloading version %s… %d%%"],
-	"ready": ["Η έκδοση %s κατέβηκε. Η νύχτα που παίζεις θα ξαναρχίσει.", "Version %s is downloaded. The night you are playing will start again."],
+	"ready": ["Η έκδοση %s κατέβηκε. Θα συνεχίσεις από εκεί που είσαι.", "Version %s is downloaded. You will go on from where you are."],
 	"restart": ["Επανεκκίνηση τώρα", "Restart now"],
 	"offline": ["Δεν μπόρεσα να ελέγξω. Δοκίμασε όταν έχεις internet.", "Could not check. Try again with internet."],
 	"failed": ["Η ενημέρωση δεν ολοκληρώθηκε. Μένει η έκδοση που έχεις.", "The update did not finish. You keep the version you have."],
@@ -32,6 +33,7 @@ var full_button: Button
 var check_button: Button
 var restart_button: Button
 var back_button: Button
+var again_button: Button
 var quit_button: Button
 var volume_label := Label.new()
 var slider := HSlider.new()
@@ -66,7 +68,7 @@ func _ready() -> void:
 	centre.add_child(rows)
 	lang_button = _button(func() -> void:
 		Save.set_option("lang", "en" if Texts.lang == "el" else "el")
-		Texts.lang = str(Save.option("lang", "el"))
+		Texts.lang = str(Save.option("lang", Texts.lang))
 		get_tree().call_group("faros_ui", "restyle"))
 	rows.add_child(volume_label)
 	slider.max_value = 100
@@ -86,6 +88,9 @@ func _ready() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rows.add_child(l)
 	back_button = _button(toggle)
+	again_button = _button(func() -> void:
+		toggle()
+		get_tree().call_group("faros_night", "start_over"))
 	quit_button = _button(func() -> void: get_tree().quit())
 	_loudness()
 	restyle()
@@ -140,6 +145,7 @@ func restyle() -> void:
 	restart_button.text = _word("restart")
 	back_button.text = _word("back")
 	quit_button.text = _word("quit")
+	again_button.text = _word("again")
 	version_label.text = _word("version") % Updates.version()
 	restart_button.visible = state == "ready"
 	check_button.visible = state != "ready"

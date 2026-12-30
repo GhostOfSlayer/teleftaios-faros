@@ -53,6 +53,9 @@ func _skip_to_room() -> void:
 	set_lamp(1.25)
 	keeper.place(Vector2(5.6, -2.2), PI)
 
+func kept() -> Array[String]:
+	return ["seen_blank", "read_letter", "been_inside", "locked_times", "said_rotten", "answered", "land.unbolted"]
+
 func begin() -> void:
 	ui.say("start", 4.0)
 	get_tree().create_timer(4.6, false).timeout.connect(func() -> void:

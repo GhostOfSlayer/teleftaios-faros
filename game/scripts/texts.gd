@@ -7,6 +7,7 @@ static var fill: Dictionary = {}          # words put in place of {jar}, {e}, {p
 const T := {
 	"title": ["Τελευταίος Φάρος", "The Last Lighthouse"],
 	"tap": ["Πάτα για να ξεκινήσεις", "Tap to begin"],
+	"tap_on": ["Πάτα για να συνεχίσεις", "Tap to go on"],
 	"night1": ["Νύχτα πρώτη", "First night"],
 	"start": ["Νυχτώνει. Ο φάρος έχει χρόνια να ανάψει.", "Night falls. The lighthouse has been dark for years."],
 	"goto": ["Πάτα στην πόρτα του φάρου.", "Tap the lighthouse door."],

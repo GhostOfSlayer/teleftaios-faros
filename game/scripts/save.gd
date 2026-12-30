@@ -14,6 +14,7 @@ static var ever: Array[String] = []  # places ever seen in any story
 static var endings: Array[String] = []
 static var crank := false            # the last night: the lighthouse can turn everywhere again
 static var fresh_crank := false      # it was found just now
+static var mid := {}                 # the night half played: see Night.snapshot
 static var quick := false            # came straight from the night before, so no title
 static var keep := true              # tests play without touching the file
 static var loaded := false
@@ -31,24 +32,38 @@ static func start() -> void:
 		ever.assign(web.get("ever", []).filter(func(p: Variant) -> bool: return p is String))
 		endings.assign(web.get("endings", []).filter(func(p: Variant) -> bool: return p is String))
 		crank = bool(web.get("crank", false))
+		_take_mid(web.get("mid"))
 	elif keep and _load(c):
 		unlocked = clampi(int(c.get_value("faros", "unlocked", 1)), 1, 4)
 		lit.assign(c.get_value("faros", "lit", []))
 		ever.assign(c.get_value("faros", "ever", []))
 		endings.assign(c.get_value("faros", "endings", []))
 		crank = c.get_value("faros", "crank", false)
-		Texts.lang = c.get_value("faros", "lang", "el")
+		_take_mid(c.get_value("faros", "mid", {}))
+		Texts.lang = str(c.get_value("faros", "lang", Shell.device_lang()))
 		if Shell.web():          # a save from before 1.1 moves to the browser's own storage
 			if Shell.read("faros.settings") == null:
 				Shell.write("faros.settings", {lang = Texts.lang})
 			store()
-	night = unlocked
+	elif not Shell.web():
+		Texts.lang = Shell.device_lang()
+	night = int(mid.night) if not mid.is_empty() else unlocked
+
+## Only a night that could really have been left half way is taken back.
+static func _take_mid(m: Variant) -> void:
+	mid = {}
+	if not m is Dictionary or not (m.get("night") is float or m.get("night") is int) or not m.get("lit") is Array:
+		return
+	var n := int(m.night)
+	if n < 1 or n > unlocked or n == 4 and bool(m.get("rock", false)) == crank:
+		return
+	mid = m
 
 static func store() -> void:
 	if not keep:
 		return
 	if Shell.web():
-		Shell.write(KEY, {unlocked = unlocked, lit = lit, ever = ever, endings = endings, crank = crank})
+		Shell.write(KEY, {unlocked = unlocked, lit = lit, ever = ever, endings = endings, crank = crank, mid = mid})
 		return
 	var c := ConfigFile.new()
 	_load(c)                     # keeps the settings that are in the same file
@@ -57,6 +72,7 @@ static func store() -> void:
 	c.set_value("faros", "ever", ever)
 	c.set_value("faros", "endings", endings)
 	c.set_value("faros", "crank", crank)
+	c.set_value("faros", "mid", mid)
 	c.set_value("faros", "lang", Texts.lang)
 	_put(c)
 
@@ -89,6 +105,10 @@ static func _put(c: ConfigFile) -> void:
 	if c.save(PATH + ".tmp") == OK:
 		DirAccess.rename_absolute(PATH + ".tmp", PATH)
 
+static func store_mid(m: Dictionary) -> void:
+	mid = m
+	store()
+
 static func light(place: String) -> void:
 	if not lit.has(place):
 		lit.append(place)
@@ -99,6 +119,7 @@ static func remember(place: String) -> void:
 
 static func finished(n: int) -> void:
 	unlocked = maxi(unlocked, mini(n + 1, 4))
+	mid = {}
 	store()
 
 ## Starting a night again undoes what was burned on it and after it.

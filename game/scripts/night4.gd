@@ -96,6 +96,23 @@ func _place_boats() -> void:
 		b.rotation = Vector3(0.05 * sin(time * 1.0 + i * 1.3), atan2(-ahead.y, ahead.x), 0.04 * sin(time * 0.8 + i))
 		lanterns[i].position = b.position + Vector3(0.8 * b.scale.x * cos(b.rotation.y), 0.7, -0.8 * b.scale.x * sin(b.rotation.y))
 
+func kept() -> Array[String]:
+	return ["choice", "filled", "said"]
+
+func kept_loosely() -> Array[String]:
+	return ["sail"]
+
+func restored() -> void:
+	if choice not in ["", "home", "harbour"]: choice = ""
+	sail = clampf(sail, SAIL_TO, SAIL_FROM)
+	if choice == "": beam.on = 0.0
+	ui.drops = int(choice == "")
+
+func _go_on() -> void:
+	super()
+	if choice == "harbour": hold_rope_quiet("rope_a")
+	elif choice == "" and at_rope != "": create_tween().tween_property(beam, "aim", 1.0, 1.5)
+
 func begin() -> void:
 	create_tween().tween_property(ui, "drops_a", 1.0, 1.0)
 	say_then("l_start", 4.0, "l_start2", 5.0)

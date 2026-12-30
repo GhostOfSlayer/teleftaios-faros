@@ -8,6 +8,11 @@ const GOLD := Color(1.0, 0.80, 0.48)
 const PALE := Color(0.90, 0.92, 0.98)
 const INK := Color(0.16, 0.11, 0.08)
 
+const DIAL_WIDE := 92.0              # how much of the bottom the dial takes on a wide screen
+
+static func wide(s: Vector2) -> bool:
+	return s.x > s.y * 1.25
+
 class Canvas extends Control:
 	var ui: Ui
 	func _draw() -> void:
@@ -28,6 +33,8 @@ var end2 := Label.new()
 var again := Button.new()
 var next := Button.new()
 var nights := HBoxContainer.new()
+var fresh := Button.new()            # a night left half way can also be started again
+var tap_key := "tap"
 var ask_box := PanelContainer.new()
 var ask_text := Label.new()
 var ask_yes := Button.new()
@@ -147,6 +154,13 @@ func _ready() -> void:
 	nights.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	nights.add_theme_constant_override("separation", 14)
 	root.add_child(nights)
+	_style_button(fresh, 26)
+	fresh.anchor_left = 0.5
+	fresh.anchor_right = 0.5
+	fresh.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	fresh.custom_minimum_size = Vector2(330, 76)
+	fresh.visible = false
+	root.add_child(fresh)
 
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.015, 0.03, 0.065, 0.88)
@@ -238,7 +252,8 @@ func _style_button(b: Button, size: int) -> void:
 func retext() -> void:
 	title.text = Texts.t("title")
 	sub.text = Texts.t(night_key)
-	tap.text = Texts.t("tap")
+	tap.text = Texts.t(tap_key)
+	fresh.text = Texts.t("again")
 	letter_text.text = Texts.t(letter_key)
 	letter_close.text = Texts.t(("close_board" if letter_key == "letter_anthi" else "close_chalk") if slate else "close")
 	end1.text = Texts.t(end_keys[0])
@@ -333,10 +348,15 @@ func _place_title() -> void:
 	for p: Array in [[sub, 0.20 if upright else 0.27], [tap, 0.73 if upright else 0.65]]:
 		p[0].anchor_top = p[1]
 		p[0].anchor_bottom = p[1]
-	nights.anchor_top = 0.77 if upright else 0.79
+	nights.anchor_top = 0.77 if upright else 0.76
+	fresh.anchor_top = nights.anchor_top + (110.0 if nights.get_child_count() else 0.0) / s.y
+	fresh.anchor_bottom = fresh.anchor_top
 
 ## Round buttons for the nights one may start.
-func offer_nights(count: int, current: int) -> void:
+func offer_nights(count: int, current: int, half_way := false) -> void:
+	if half_way:
+		tap_key = "tap_on"
+		fresh.visible = true
 	if count < 2:
 		return
 	for i in count:
@@ -374,7 +394,7 @@ func _process(dt: float) -> void:
 	end_box.anchor_right = 0.46 if aside else 1.0
 	# words sit above the dial when the dial is up, and grow upwards; a wide screen has no room there without
 	# covering what the light falls on, so they go to the top, and stay there until they have been read
-	var high := screen.x > screen.y * 1.25 and (dial > 0.0 or thought_high and thought_left > 0.0)
+	var high := wide(screen) and (dial > 0.0 or thought_high and thought_left > 0.0)
 	if high != thought_high and thought.modulate.a < 0.02: thought_high = high
 	thought.modulate.a = move_toward(thought.modulate.a, 1.0 if thought_left > 0.0 and high == thought_high else 0.0, dt * (2.2 if high == thought_high else 6.0))
 	var y := 0.0 if thought_high else lerpf(0.90, 0.745, dial)
@@ -402,6 +422,11 @@ func paint(c: Control) -> void:
 		if a < 0.01:
 			continue
 		var p: Vector2 = m.at
+		var home: Vector2 = m.get("home", p)
+		var off := home.distance_to(p)
+		if off > 26.0:                     # it gave way to another: a thread shows what it belongs to
+			c.draw_line(p.move_toward(home, 20.0), home, Color(GOLD, 0.45 * a), 1.5, true)
+			c.draw_circle(home, 3.5, Color(GOLD, 0.8 * a), true, -1, true)
 		var k := fmod(time * 0.7, 1.0)
 		c.draw_circle(p, 9.0, Color(GOLD, 0.95 * a), true, -1, true)
 		c.draw_arc(p, 19.0, 0, TAU, 40, Color(GOLD, 0.75 * a), 2.5, true)
@@ -427,6 +452,9 @@ func _drop(c: Control, p: Vector2, full: bool, a: float) -> void:
 	c.draw_polyline(pts, Color(GOLD if full else PALE, (0.9 if full else 0.4) * a), 1.8, true)
 
 func _dial(c: Control, s: Vector2) -> void:
+	if wide(s):
+		_dial_wide(c, s)
+		return
 	# the top of a big brass wheel that turns with the light
 	var r := 620.0
 	var mid := Vector2(s.x / 2, s.y - 118 + r + (1.0 - dial) * 160)
@@ -451,3 +479,29 @@ func _dial(c: Control, s: Vector2) -> void:
 		var q := Vector2(s.x / 2 + 120 * sin(time * 1.9), s.y - 60)
 		c.draw_circle(q, 22, Color(1, 0.95, 0.85, 0.35 * hand), true, -1, true)
 		c.draw_arc(q, 22, 0, TAU, 30, Color(1, 0.95, 0.85, 0.9 * hand), 2.5, true)
+
+## A wide screen is short: only the rim of the wheel, flat along the bottom.
+func _dial_wide(c: Control, s: Vector2) -> void:
+	var half := 250.0
+	var y := s.y - 62.0 + (1.0 - dial) * 90.0
+	var x := s.x / 2.0
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.02, 0.04, 0.09, 0.72 * dial)
+	plate.set_corner_radius_all(24)
+	c.draw_style_box(plate, Rect2(x - half - 26.0, y, 2.0 * half + 52.0, 48.0))
+	c.draw_line(Vector2(x - half, y + 6.0), Vector2(x + half, y + 6.0), Color(GOLD, 0.6 * dial), 2.0, true)
+	var step := 26.0
+	var off := fposmod(dial_x * 52.0, step)
+	for k in range(-11, 11):
+		var at := k * step + off
+		if absf(at) > half: continue
+		var major := posmod(k - floori(dial_x * 52.0 / step), 5) == 0
+		var edge := 1.0 - pow(absf(at) / half, 3.0)
+		if absf(at) > 40.0: c.draw_line(Vector2(x + at, y + 7.0), Vector2(x + at, y + (34.0 if major else 22.0)), Color(GOLD, (0.95 if major else 0.5) * dial * edge), 3.0 if major else 2.0, true)
+	for sgn: float in [-1.0, 1.0]:
+		var p := Vector2(x + sgn * (20.0 + 4.0 * sin(time * 2.4)), y + 25.0)
+		c.draw_polyline(PackedVector2Array([p + Vector2(-7 * sgn, -10), p + Vector2(5 * sgn, 0), p + Vector2(-7 * sgn, 10)]), Color(GOLD, dial), 3.5, true)
+	if hand > 0.01:
+		var q := Vector2(x + 120 * sin(time * 1.9), y + 26.0)
+		c.draw_circle(q, 16, Color(1, 0.95, 0.85, 0.35 * hand), true, -1, true)
+		c.draw_arc(q, 16, 0, TAU, 30, Color(1, 0.95, 0.85, 0.9 * hand), 2.0, true)

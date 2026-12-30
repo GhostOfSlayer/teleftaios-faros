@@ -78,6 +78,17 @@ func setup() -> void:
 	ui.drops = 4
 	keeper.place(Vector2(6.9, 1.6), 0.2)
 
+func kept() -> Array[String]:
+	return ["carrying", "slate", "slate_left", "done", "said", "scale_hints", "counter_hints", "land.planted", "land.unlocked", "land.pinned", "land.cart"]
+
+func kept_loosely() -> Array[String]:
+	return ["lean", "growth"]
+
+func restored() -> void:
+	land.cart = clampi(land.cart, 0, 3)
+	slate = clampi(slate, 0, 4)
+	was_tilt = land.tilt()
+
 func begin() -> void:
 	state = PLAY
 	create_tween().tween_property(ui, "drops_a", 1.0, 1.0)

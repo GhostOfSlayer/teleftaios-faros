@@ -44,6 +44,15 @@ func setup() -> void:
 	ui.drops = 1
 	keeper.place(Vector2(0.4, 0.2), 0.2)
 
+func kept() -> Array[String]:
+	return ["carrying", "slate", "slate_left", "said", "land.sealed", "land.planted", "land.stop"]
+
+func kept_loosely() -> Array[String]:
+	return ["growth", "land.boat_y"]
+
+func restored() -> void:
+	land.stop = clampi(land.stop, 0, 3)
+
 func begin() -> void:
 	state = KINDLING
 	create_tween().tween_property(ui, "drops_a", 1.0, 1.0)
@@ -171,7 +180,7 @@ func _take() -> void:
 	ui.say("r_crank", 5.5)
 	Save.crank = true
 	Save.fresh_crank = true
-	Save.store()
+	Save.store_mid({})
 	var tw := create_tween()
 	tw.tween_interval(3.5)
 	tw.tween_property(beam, "on", 0.0, 3.0).set_trans(Tween.TRANS_SINE)

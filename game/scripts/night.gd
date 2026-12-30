@@ -5,6 +5,7 @@ extends Node3D
 
 enum { TITLE, FIRST_DARK, KINDLING, PLAY, READING, ENDING, OVER, ASKING }
 
+const WORST := 3                          # the coarsest quality
 const MARK_GAP := 124.0                   # two marks closer than this could take each other's tap
 const ACTORS := "res://models/n1/"        # the keeper, the cat and the rope wheel belong to every night
 
@@ -57,13 +58,23 @@ var cam_focus := Vector3(1.5, 2.6, -1)
 var cam_dist := 20.0
 var revealed := false         # the camera stays wide until the player moves
 var slow := 0.0
+var smooth_for := 0.0          # seconds it has run well at this quality
+var patience := 20.0           # how long it must run well before the picture is made finer again
+var raised_at := -999.0
 var quality := 0
+var lift := 0.0                # how far the picture is raised so that the dial does not cover the light
+var resumed := {}              # what this night went on from, until it begins
+var kept_text := ""            # the last snapshot, without what never stands still
+var keep_clock := 0.0
+var leaving := false
 var test := false
+var steady := false            # pictures are taken: the quality stays
 var test_clock := 0.0
 var extra := {}
 
 
 func _ready() -> void:
+	add_to_group("faros_night")
 	if OS.has_feature("web"):
 		test = str(JavaScriptBridge.eval("location.hash")).begins_with("#test")
 	setup()
@@ -80,6 +91,8 @@ func _ready() -> void:
 	keeper.arrived.connect(_on_arrived)
 	keeper.stepped.connect(func(hard: bool) -> void: play(("step_stone%d" if hard else "step_grass%d") % randi_range(0, 2), -9.0, randf_range(0.92, 1.08)))
 	RenderingServer.global_shader_parameter_set("lamp_pos", parts.lamp.position)
+	if not Save.mid.is_empty() and not Save.quick:
+		_resume(Save.mid)
 	beam.apply()
 	_light()
 	_camera(0.0, true)
@@ -92,14 +105,119 @@ func _ready() -> void:
 		get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
 			if state == TITLE: _begin())
 	else:
-		ui.offer_nights(Save.unlocked, number)
+		ui.offer_nights(Save.unlocked, number, not resumed.is_empty())
+		ui.fresh.pressed.connect(start_over)
 	ui.retext()
 
 ## Go to a night, this one again or another, as part of the same visit.
 func play_night(n: int) -> void:
 	Save.night = clampi(n, 1, 4)
 	Save.quick = true
+	leaving = true
+	Save.store_mid({})
 	if get_tree().current_scene: get_tree().reload_current_scene()
+
+func start_over() -> void:
+	get_tree().paused = false
+	play_night(number if number != 4 or not Save.crank else 5)      # the last night is not begun from its story's start
+
+# ------------------------------------------------------------------ leaving and coming back
+
+## Properties of the night that must be as they were. "land.x" is a property of its land.
+func kept() -> Array[String]:
+	return []
+
+func kept_loosely() -> Array[String]:       # the same, for what moves by itself: no reason to save again
+	return []
+
+func restored() -> void:                    # after a snapshot has been put back
+	pass
+
+func _settled() -> bool:                    # nothing is on its way, so this is a place one can come back to
+	return state in [FIRST_DARK, PLAY] and not keeper.walking() and goal == "" and absf(rope_target - beam.x) < 0.06 \
+		and (state == PLAY or number == 4)
+
+func _get_kept(path: String) -> Variant:
+	return get("land").get(path.substr(5)) if path.begins_with("land.") else get(path)
+
+func snapshot() -> Dictionary:
+	var things := {}
+	for k in kept(): things[k] = _get_kept(k)
+	var paid := {}
+	for p: String in places:
+		if places[p].get("paid", false):
+			paid[p] = snappedf(beam.x if p == active else float(places[p].get("x", places[p].start)), 0.01)
+	return {night = number, rock = number == 4 and not Save.crank, state = state, lit = Save.lit.duplicate(),
+		at = [snappedf(keeper.at.x, 0.01), snappedf(keeper.at.y, 0.01)], face = snappedf(keeper.rotation.y, 0.1),
+		x = snappedf(beam.x, 0.01), lo = beam.min_x, hi = beam.max_x, on = beam.on, lamp = mats.lamp.get_shader_parameter("lamp"),
+		active = active, paid = paid, rope = at_rope, turned = ever_dragged, drops = ui.drops, things = things.duplicate(true)}
+
+func _keep(dt: float) -> void:
+	keep_clock -= dt
+	if keep_clock > 0.0 or leaving or not _settled():
+		return
+	keep_clock = 0.4
+	var now := snapshot()
+	var text := JSON.stringify(now)
+	if text == kept_text:
+		return
+	kept_text = text
+	for k in kept_loosely(): now.things[k] = _get_kept(k)
+	Save.store_mid(now)
+
+## A value from a file, only if it is of the kind the night expects.
+static func _like(was: Variant, v: Variant) -> Variant:
+	match typeof(was):
+		TYPE_INT: return int(v) if v is float or v is int else was
+		TYPE_FLOAT: return float(v) if (v is float or v is int) and is_finite(v) else was
+		TYPE_BOOL: return v if v is bool else was
+		TYPE_STRING: return v if v is String else was
+		TYPE_DICTIONARY:
+			if not v is Dictionary: return was
+			var out: Dictionary = v.duplicate()
+			for k: Variant in was: out[k] = _like(was[k], v.get(k, was[k]))
+			return out
+	return was
+
+func _resume(m: Dictionary) -> void:
+	resumed = m
+	Save.lit.assign(m.lit.filter(func(p: Variant) -> bool: return p is String))
+	var things: Dictionary = _like({}, m.get("things"))
+	for k in kept() + kept_loosely():
+		var v: Variant = _like(_get_kept(k), things.get(k))
+		if k.begins_with("land."): get("land").set(k.substr(5), v)
+		else: set(k, v)
+	var paid: Dictionary = _like({}, m.get("paid"))
+	for p: String in paid:
+		if places.has(p):
+			places[p].paid = true
+			places[p].x = clampf(_like(float(places[p].start), paid[p]), places[p].lo, places[p].hi)
+	active = _like("", m.get("active"))
+	if active != "" and not places.has(active): active = ""
+	beam.min_x = _like(beam.min_x, m.get("lo"))
+	beam.max_x = maxf(beam.min_x, _like(beam.max_x, m.get("hi")))
+	beam.move_to(_like(beam.x, m.get("x")))
+	beam.on = clampf(_like(0.0, m.get("on")), 0.0, 1.0)
+	rope_target = beam.x
+	set_lamp(clampf(_like(0.0, m.get("lamp")), 0.0, 1.5))
+	ui.drops = _like(ui.drops, m.get("drops"))
+	ever_dragged = _like(false, m.get("turned"))
+	restored()
+	nav.refresh()
+	var at: Variant = m.get("at")
+	if at is Array and at.size() == 2:
+		var p := Vector2(_like(keeper.at.x, at[0]), _like(keeper.at.y, at[1]))
+		if not nav.grid.is_point_solid(nav.nearest_free(p)):      # otherwise he waits where the night begins
+			keeper.place(p, _like(0.0, m.get("face")))
+
+## The words of the beginning are not said again: one is simply there.
+func _go_on() -> void:
+	state = FIRST_DARK if int(_like(PLAY, resumed.get("state"))) == FIRST_DARK else PLAY
+	create_tween().tween_property(ui, "drops_a", 1.0, 1.0)
+	var rope: String = _like("", resumed.get("rope"))
+	if spots.has(rope) and keeper.at.distance_to(spots[rope].stand) < 0.7:
+		hold_rope_quiet(rope)
+	resumed = {}
 
 # ------------------------------------------------------------------ what each night fills in
 
@@ -423,9 +541,11 @@ func _begin() -> void:
 	Shell.count("night-%d-start" % number)
 	start_music()
 	ui.nights.visible = false
+	ui.fresh.visible = false
 	for l: Label in [ui.title, ui.sub, ui.tap]:
 		ui.fade(l, 0.0, 1.0)
-	begin()
+	if resumed.is_empty(): begin()
+	else: _go_on()
 
 ## Say one thing, then another, unless something else has been said by then.
 func say_then(a: String, secs: float, b: String, secs_b := 6.0) -> void:
@@ -473,7 +593,32 @@ func _marks_at() -> Dictionary:
 	for h in waiting:
 		var q := _free_place(h[2], out.values(), 1.0)
 		out[h[1]] = q if q.y <= high.y else _free_place(h[2], out.values(), -1.0)
+	_spread(out, low, high)
 	return out
+
+## No two marks so close that a finger could mean either: they give way to each other, half each.
+## Every step depends only on where they are, so they do not jump while the camera moves.
+func _spread(at: Dictionary, low: Vector2, high: Vector2) -> void:
+	var names := at.keys()
+	for k in 24:
+		var moved := false
+		for i in names.size():
+			for j in range(i + 1, names.size()):
+				var a: Vector2 = at[names[i]]
+				var b: Vector2 = at[names[j]]
+				var d := a.distance_to(b)
+				if d >= MARK_GAP:
+					continue
+				moved = true
+				var way := (b - a) / d if d > 1.0 else Vector2.DOWN
+				var push := way * (MARK_GAP - d + 0.5) / 2.0
+				at[names[i]] = _inside(a, a - push, low, high)
+				at[names[j]] = _inside(b, b + push, low, high)
+		if not moved:
+			return
+
+func _inside(was: Vector2, p: Vector2, low: Vector2, high: Vector2) -> Vector2:
+	return p.clamp(low.min(was), high.max(was))       # a mark that is out of sight already is not pulled in
 
 func _free_place(p: Vector2, taken: Array, way: float) -> Vector2:
 	for k in taken.size() + 1:            # each step passes one of them for good
@@ -674,6 +819,7 @@ func _process(dt: float) -> void:
 	if state == PLAY:
 		stuck += dt
 	tick(dt)
+	_keep(dt)
 	_mix(dt)
 	_camera(dt, false)
 	_marks(dt)
@@ -695,9 +841,24 @@ func _camera(dt: float, snap: bool) -> void:
 	pitch = lerpf(pitch, pitch_want, r)
 	cam.position = cam_focus + Vector3(0, sin(pitch), cos(pitch)) * cam_dist + sway
 	cam.look_at(cam_focus + sway * 0.4)
+	lift = lerpf(lift, _lift_for_dial(s) if ui.dial > 0.0 and at_rope != "" else 0.0, r)
+	cam.v_offset = -lift
 
 	cut = move_toward(cut, 1.0 if see_inside() else 0.0, dt * 1.6)
 	RenderingServer.global_shader_parameter_set("cutaway", cut)
+
+## On a wide screen the near edge of the light would lie under the dial.
+func _lift_for_dial(s: Vector2) -> float:
+	if not Ui.wide(s) or maxf(beam.on, beam.aim) < 0.5:
+		return 0.0
+	var c := beam.centre()
+	var near := Vector3(c.x, nav.height(Vector2(c.x, c.y + beam.r.y)), c.y + beam.r.y * 1.03)
+	var depth := -(cam.global_transform.affine_inverse() * near).z
+	if depth < 1.0:
+		return lift
+	var px := 2.0 * depth * tan(deg_to_rad(cam.fov / 2.0)) / s.y         # one point of the screen, that far away
+	var y := cam.unproject_position(near).y + lift / px                  # without the lift it has now
+	return clampf(y - (s.y - Ui.DIAL_WIDE), 0.0, s.y * 0.16) * px
 
 func _marks(dt: float) -> void:
 	ui.marks.clear()
@@ -705,7 +866,8 @@ func _marks(dt: float) -> void:
 	for s: String in at:
 		if goal != s and ui.letter.modulate.a < 0.3:
 			var near := clampf(1.6 - keeper.at.distance_to(spots[s].stand) / 5.0, 0.35, 1.0)
-			ui.marks.append({at = at[s], a = near * spots[s].get("faint", 1.0)})
+			var home := cam.unproject_position(spots[s].mark)
+			ui.marks.append({at = at[s], a = near * spots[s].get("faint", 1.0), home = home if not spots[s].has("edge") or get_viewport().get_visible_rect().has_point(home) else at[s]})
 	ui.dial = move_toward(ui.dial, 1.0 if at_rope != "" else 0.0, dt * 3.5)
 	ui.hand = move_toward(ui.hand, 1.0 if at_rope != "" and not ever_dragged else 0.0, dt * 2.0)
 	ui.dial_x = beam.x
@@ -716,16 +878,27 @@ func _animate(dt: float) -> void:
 	var l: float = mats.lamp.get_shader_parameter("lamp")
 	lamp_halo.material_override.set_shader_parameter("power", l * (0.85 + 0.05 * sin(time * 9.0)))
 
+## Weaker phones: draw the 3D a little coarser, then drop the shadows. When it runs well for long
+## enough it becomes finer again; if that was too much, the next try waits twice as long.
 func _keep_smooth(dt: float) -> void:
-	# weaker phones: draw the 3D a little coarser, then drop the shadows
-	if time < 4.0 or quality > 2 or test:
+	if time < 4.0 or test or steady:
 		return
-	slow = slow + dt if Engine.get_frames_per_second() < 34 else maxf(0.0, slow - dt)
-	if slow > 2.5:
-		slow = 0.0
-		quality += 1
-		get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.65][quality]
-		sun.shadow_enabled = quality < 3
+	var fps := Engine.get_frames_per_second()
+	slow = slow + dt if fps < 34 else maxf(0.0, slow - dt)
+	smooth_for = smooth_for + dt if fps >= 52 else maxf(0.0, smooth_for - 3.0 * dt)
+	if slow > 2.5 and quality < WORST:
+		if time - raised_at < 30.0: patience = minf(patience * 2.0, 320.0)
+		_draw_at(quality + 1)
+	elif smooth_for > patience and quality > 0:
+		raised_at = time
+		_draw_at(quality - 1)
+
+func _draw_at(q: int) -> void:
+	quality = clampi(q, 0, WORST)
+	slow = 0.0
+	smooth_for = 0.0
+	get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.65][quality]
+	sun.shadow_enabled = quality < WORST
 
 func _report(dt: float) -> void:
 	test_clock -= dt
