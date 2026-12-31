@@ -41,6 +41,8 @@ func setup() -> void:
 	set_raised(Vector4(-5.4, 5.4, 1.7, Land4.TOP), Land4.TOP)
 	motes.material_override.set_shader_parameter("ground", Land4.BED)
 	add_fireflies(12)
+	add_traces({at = Vector2(1.0, -2.4), wall = -4.55, y = Land4.TOP, near = 5.0, hush = 3.2, loop = "hum", gain = 0.45, steam = [Vector3(1.35, Land4.TOP + 0.55, -0.2)],
+		shadows = [[-0.85, 2, 1.0]], walks = [[Vector2(-0.9, -3.4), Vector2(0.4, -2.9), Vector2(2.6, -1.6)], [Vector2(2.6, 0.6), Vector2(4.0, 0.2), Vector2(5.4, 0.6)]]})
 	add_cat(Vector3(0.4, Land4.TOP + 0.42, -1.75), 0.4)
 	held = parts.past_twig
 	parts.now_tree.scale = Vector3.ONE * 0.02

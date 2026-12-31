@@ -8,6 +8,8 @@ const SAIL_TO := -34.0
 const ROCKS_AT := -28.0
 
 var land: Land1
+var her: Traces                # tonight she does not leave when he comes near
+var quay: Traces               # and they are on their way to the boats
 var choice := ""               # home, harbour or sea
 var filled := false
 var said := {}
@@ -67,6 +69,9 @@ func setup() -> void:
 	var foam: ShaderMaterial = parts.sea.material_override
 	foam.set_shader_parameter("isle_n", 4)
 	foam.set_shader_parameter("isles", [Vector4(-19.3, -6.0, 4.7, 2.5), Vector4(-26.4, 2.0, 0.35, 0.3), Vector4(-32.6, -0.4, 0.8, 0.7), Vector4(-24.8, -11.4, 1.0, 1.0), Vector4(), Vector4()])
+	her = add_traces(Traces.lenio(self, func() -> bool: return land.in_room(keeper.at)))
+	quay = add_traces({at = Vector2(-19.4, -4.6), wall = -5.42, y = 0.35, near = 99.0, shadows = [[-22.55, 7, 1.0], [-19.85, 7, 1.0], [-17.0, 6, 1.0]],
+		walks = [[Vector2(-22.4, -4.4), Vector2(-20.9, -4.0), Vector2(-19.4, -3.9)], [Vector2(-17.0, -4.6), Vector2(-18.0, -4.0), Vector2(-19.6, -3.9)]]})
 	_make_boats()
 	for i in BOATS:
 		answers.append(_halo(Vector3(0, 1.7 + 0.5 * sin(i * 1.7), -66.0 - 5.0 * cos(i * 1.9)), 4.6, Vector3(1.0, 0.75, 0.42)))
@@ -128,7 +133,7 @@ func mix_levels() -> Dictionary:
 	var room := clampf(1.0 - (keeper.at.distance_to(Vector2(6.5, -1.5)) - 1.5) / 7.0, 0.0, 1.0)
 	var song := beam.on if choice != "sea" else look_far
 	var out := {sea = 0.66 - 0.2 * song, drone = 0.55 * (1.0 - 0.8 * song) * (1.0 - 0.6 * dawn), lullaby = song * (0.45 if choice != "sea" else 0.30)}
-	out.hum = beam.on * room * 0.75 if choice == "home" else 0.0
+	out.hum = beam.on * room * 0.75 * her.voice if choice == "home" else 0.0
 	for p: String in Save.lit:
 		if p in levels: out[p] = 0.42 * song     # everyone who was given light plays along
 	return out
@@ -357,7 +362,10 @@ func tick(dt: float) -> void:
 		return
 	extra = {sail = sail}
 	parts.past_door.rotation.y = 1.75
-	parts.past_rocker.rotation.z = 0.10 * sin(time * 1.55)
+	her.company = choice == "home" and state in [ENDING, OVER]
+	her.visible = choice == "home"
+	quay.visible = choice == "harbour" and state in [KINDLING, PLAY]
+	parts.past_rocker.rotation.z = 0.10 * sin(time * 1.55) * her.rocking
 	parts.past_swing.rotation.x = 0.20 * sin(time * 1.35)
 	mats.item.set_shader_parameter("highlight", 0.0)
 	if choice == "harbour": _sail(dt)

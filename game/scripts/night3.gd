@@ -47,6 +47,13 @@ func setup() -> void:
 	motes.material_override.set_shader_parameter("ground", Land3.BED)
 	split_sea(Land3.ISLES, Land3.HIGH, Land3.LOW, Land3.BED)
 	add_cat(Vector3(0.4, Land3.TOP + 0.42, -1.75), 0.4)
+	add_traces({at = Vector2(20.4, -3.4), wall = -4.77, y = Land3.FL, room = inside, loop = "prayer", gain = 0.40,
+		shadows = [[19.45, 6, 1.0], [20.78, 6, -1.0]], walks = [[Vector2(19.6, -2.4), Vector2(19.8, -3.2), Vector2(20.6, -3.5)]]})
+	add_traces({at = Vector2(8.4, 0.4), near = 7.0,         # where one used to walk
+		walks = [[Vector2(6.6, 0.8), Vector2(8.4, 1.2), Vector2(10.6, 1.0)], [Vector2(10.2, 0.2), Vector2(8.2, 0.0), Vector2(6.6, 0.6)]]})
+	add_traces({at = Vector2(-8.6, 0.4), near = 7.0, walks = [[Vector2(-6.6, 0.8), Vector2(-8.4, 1.0), Vector2(-10.2, 0.6)]]})
+	add_traces({at = Vector2(-16.2, -1.4), near = 5.0, steam = [Vector3(-17.0, Land3.TOP + 0.92, -1.75)],
+		walks = [[Vector2(-13.1, -1.0), Vector2(-14.4, -0.3), Vector2(-16.4, -0.3)]]})
 	Texts.fill = {jar = Save.left_jar()}
 	_move_raft(land.raft_x, false)
 	ui.drops = 2

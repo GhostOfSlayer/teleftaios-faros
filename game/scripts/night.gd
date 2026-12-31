@@ -81,6 +81,7 @@ var extra := {}
 var notice := Vector3.INF     # something he has just seen from the corner of his eye
 var petted := 0.0              # seconds of stroking the cat that are left
 var tail_time := 0.0
+var traces: Array[Traces] = []  # who is still at home, see traces.gd
 var shove := 0.0               # he is pushing something
 
 
@@ -458,6 +459,13 @@ func add_fireflies(many: int) -> void:
 		if not nav.grid.is_point_solid(c) and nav.within(p) and nav.height(p) > -0.2: at.append(Vector3(p.x, nav.height(p), p.y))
 	add_child(_swarm(at, 1, "fireflies"))
 
+func add_traces(config: Dictionary) -> Traces:
+	var t := Traces.new(self, config)
+	traces.append(t)
+	if config.has("loop") and config.loop not in loops: loops.append(config.loop)
+	add_child(t)
+	return t
+
 func add_smoke(from: Array[Vector3]) -> void:
 	parts.smoke = _swarm(from, 10, "smoke")
 	add_child(parts.smoke)
@@ -550,6 +558,10 @@ func _build_sound() -> void:
 		add_child(v)
 		voices.append(v)
 
+## What was just heard, for those who play without sound.
+func caption(key: String) -> void:
+	if Shell.captions and state != TITLE: ui.caption(key)
+
 func start_music() -> void:
 	for n: String in levels:
 		sounds[n].play()
@@ -567,6 +579,10 @@ func _mix(dt: float) -> void:
 	if state == TITLE:
 		return
 	var want := mix_levels()
+	for tr in traces:
+		if tr.c.has("loop"):
+			var far := keeper.at.distance_to(tr.c.at)
+			want[tr.c.loop] = float(tr.alive()) * beam.on * tr.voice * tr.c.get("gain", 0.5) * clampf(1.0 - (far - 3.0) / 9.0, 0.0, 1.0)
 	for n: String in levels:
 		var to: float = want.get(n, 0.0) * (1.0 if n in ["sea", "drone"] else bloom)
 		levels[n] = lerpf(levels[n], to, 1.0 - exp(-1.6 * dt))

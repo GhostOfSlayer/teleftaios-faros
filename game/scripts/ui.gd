@@ -375,6 +375,9 @@ func offer_nights(count: int, current: int, half_way := false) -> void:
 func _numeral(i: int) -> String:
 	return (["Α΄", "Β΄", "Γ΄", "Δ΄"] if Texts.lang == "el" else ["I", "II", "III", "IV"])[i]
 
+func caption(key: String) -> void:
+	pass
+
 func hush() -> void:
 	thought_left = 0.0
 

@@ -62,6 +62,15 @@ func setup() -> void:
 	set_raised(Vector4(-6.4, -1.2, 0.5, Land2.TH))
 	add_fireflies(26)
 	add_smoke([Vector3(0.95, 3.5, -4.4)] as Array[Vector3])
+	add_traces({at = Vector2(3.0, -3.4), wall = -4.74, y = Land2.F, room = func() -> bool: return land.in_cafe(keeper.at), loop = "talk", gain = 0.42,
+		shadows = [[2.05, 3, 1.0], [3.62, 3, -1.0]], steam = [Vector3(1.9, 1.02, -2.25)],
+		walks = [[Vector2(4.6, -2.0), Vector2(3.9, -2.4), Vector2(2.9, -2.9)], [Vector2(2.8, -1.9), Vector2(3.6, -2.7), Vector2(4.9, -2.9)]]})
+	add_traces({at = Vector2(16.0, -3.2), wall = -4.77, y = Land2.F, room = func() -> bool: return land.in_school(keeper.at), loop = "kids", gain = 0.36, foot = 0.72,
+		shadows = [[18.65, 5, -1.0, 0.74], [15.55, 5, 1.0, 0.70], [14.25, 5, 1.0, 0.78]],
+		walks = [[Vector2(13.9, -2.4), Vector2(15.0, -2.1), Vector2(16.6, -2.2)], [Vector2(18.4, -2.0), Vector2(17.0, -2.2), Vector2(15.4, -2.1)]]})
+	add_traces({at = Vector2(-7.0, -0.8), wall = 0.33, y = 0.05, near = 6.0, hush = 3.0, loop = "whistle", gain = 0.40,
+		shadows = [[-5.35, 4, -1.0, 1.0, func() -> bool: return land.planted.b and not land.on_terrace(keeper.at)]],
+		walks = [[Vector2(-10.8, 0.6), Vector2(-9.2, 0.3), Vector2(-7.6, 0.4)], [Vector2(-7.4, 0.3), Vector2(-9.0, 0.7), Vector2(-10.9, 0.4)]]})
 	add_cat(Vector3(9.5, 0.44, -1.35), 0.4)
 	for n: String in ["a", "b"]:                   # one fig tree and one sapling for each bed
 		for kind: String in ["now_fig", "past_sapling"]:

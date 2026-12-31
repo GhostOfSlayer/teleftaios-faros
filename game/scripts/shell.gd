@@ -5,6 +5,7 @@ extends RefCounted
 
 static var size := 1.0                # how large the words are
 static var buzzing := true
+static var captions := false         # important sounds are also written
 static var _calls: Array = []         # JavaScript keeps no hold of these, so we must
 
 static func web() -> bool:
