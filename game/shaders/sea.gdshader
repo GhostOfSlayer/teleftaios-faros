@@ -25,12 +25,12 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	vec3 r = reflect(-v, n);
 	float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-	vec3 deep = mix(vec3(0.006, 0.030, 0.070), vec3(0.035, 0.13, 0.20), dawn);
-	vec3 skyc = mix(vec3(0.030, 0.085, 0.18), vec3(0.75, 0.42, 0.30), dawn);
+	vec3 deep = mix(vec3(0.006, 0.034, 0.050), vec3(0.035, 0.13, 0.20), dawn);
+	vec3 skyc = mix(vec3(0.040, 0.095, 0.150), vec3(0.75, 0.42, 0.30), dawn);
 	vec3 col = mix(deep, skyc, clamp(fres * 0.9 + 0.12 + n.x * 0.5, 0.0, 1.0));
 	vec3 moon = normalize(vec3(0.42, 0.066, -1.0));
 	vec3 sun = normalize(vec3(0.55, 0.05, -1.0));
-	col += vec3(0.75, 0.85, 1.0) * pow(max(dot(r, moon), 0.0), 190.0) * 0.8 * (1.0 - dawn);
+	col += vec3(1.0, 0.92, 0.76) * pow(max(dot(r, moon), 0.0), 150.0) * 0.75 * (1.0 - dawn);
 	col += vec3(1.3, 0.70, 0.30) * pow(max(dot(r, sun), 0.0), 40.0) * dawn;
 	float a = atan(-(wp.z - shore.y) / shore.w, (wp.x - shore.x) / shore.z);
 	float coast = length((wp.xz - shore.xy) / shore.zw) / (1.0 + 0.06 * sin(3.0 * a + 1.0) + 0.045 * sin(7.0 * a + 0.5) + 0.02 * sin(13.0 * a));
@@ -45,6 +45,6 @@ void fragment() {
 	if (level == 2) col = col * 0.7 + vec3(0.10, 0.16, 0.12);
 	col += vec3(0.45, 0.62, 1.0) * aim_ring(wp, TIME) * 0.7;
 	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
-	vec3 hor = mix(vec3(0.050, 0.125, 0.235), vec3(0.95, 0.52, 0.30), dawn);
+	vec3 hor = mix(vec3(0.090, 0.140, 0.225), vec3(0.95, 0.52, 0.30), dawn);
 	ALBEDO = mix(col, hor, smoothstep(25.0, 105.0, dist) * 0.85);
 }

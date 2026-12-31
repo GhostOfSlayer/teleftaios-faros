@@ -41,12 +41,23 @@ void fragment() {
 	vec3 n = wn;
 	if (!FRONT_FACING) { n = -n; NORMAL = -NORMAL; }
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
-	ALBEDO = col;
-	vec3 warm = mix(col, vec3(dot(col, vec3(0.35, 0.55, 0.10))), 0.14);
+	// lamplight pulls green towards olive and gold, and leaves red and white alone
+	float green = clamp((col.g - max(col.r, col.b)) * 9.0, 0.0, 1.0);
+	vec3 olive = vec3(col.g * 0.62, col.g * 0.72, col.b * 0.6 + col.g * 0.16);
+	vec3 tuned = mix(col, olive, green * 0.85);
+	// night: colours sleep. Only the lamp wakes them.
+	float grey = dot(col, vec3(0.30, 0.55, 0.15));
+	float awake = max(1.0 - smoothstep(0.93, 1.0, d), dawn);
+	vec3 asleep = mix(vec3(grey), col, 0.58) * vec3(0.98, 1.0, 1.02);
+	ALBEDO = mix(asleep, tuned * 0.75, awake);
+	vec3 warm = mix(tuned, vec3(dot(tuned, vec3(0.35, 0.55, 0.10))), 0.10);
 	float inside = 1.0 - smoothstep(0.93, 1.0, d);
-	float fall = mix(1.0, 0.62, smoothstep(0.2, 1.0, d));
+	float fall = mix(1.12, 0.40, smoothstep(0.05, 1.0, d));
 	float lam = 0.38 + 0.62 * clamp(dot(n, normalize(vec3(-0.55, 0.62, 0.56))) * 0.75 + 0.25, 0.0, 1.0);
 	vec3 e = (warm * 0.95 + 0.012) * inside * fall * lam * vec3(1.78, 1.32, 0.84);
+	// some of the light spills over the edge onto the ruins, and the ground breathes a little mist
+	float spill = step(1.0, d) * exp(-(d - 1.0) * 3.2) * beam_on;
+	e += (asleep * 0.75 + 0.012) * spill * lam * vec3(1.15, 0.66, 0.28);
 	e += col * COLOR.a * vec3(2.4, 1.5, 0.75) * lamp * (COLOR.a > 0.9 ? 1.0 : 1.25);
 	float rim = exp(-pow((d - 1.0) * 46.0, 2.0)) * step(0.02, beam_on);
 	e += vec3(1.7, 0.95, 0.32) * rim * 0.75;

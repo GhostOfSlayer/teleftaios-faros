@@ -310,6 +310,18 @@ func build_world(dir: String) -> Dictionary:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.15
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 0.95
+	env.fog_enabled = false
+	env.fog_light_color = Color(0.13, 0.19, 0.30)
+	env.fog_density = 0.0045
+	env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 0.98
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -790,10 +802,10 @@ func _set_dawn(v: float) -> void:
 
 func _light() -> void:
 	RenderingServer.global_shader_parameter_set("dawn", dawn)
-	env.ambient_light_color = Color(0.30, 0.42, 0.74).lerp(Color(0.86, 0.68, 0.70), dawn)
-	env.ambient_light_energy = lerpf(1.6, 1.9, dawn)
-	sun.light_color = Color(0.55, 0.70, 1.0).lerp(Color(1.0, 0.66, 0.38), dawn)
-	sun.light_energy = lerpf(1.15, 2.3, dawn)
+	env.ambient_light_color = Color(0.36, 0.45, 0.62).lerp(Color(0.86, 0.68, 0.70), dawn)
+	env.ambient_light_energy = lerpf(1.55, 1.9, dawn)
+	sun.light_color = Color(0.66, 0.78, 1.0).lerp(Color(1.0, 0.66, 0.38), dawn)
+	sun.light_energy = lerpf(1.45, 2.3, dawn)
 	sun.look_at_from_position(Vector3(0.45, 0.80, 0.42).lerp(Vector3(0.95, 0.42, 0.30), dawn) * 20.0, Vector3.ZERO)
 
 # ------------------------------------------------------------------ every frame
