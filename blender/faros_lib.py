@@ -209,7 +209,7 @@ def refine(lights):
             t, a, i, deep = todo.pop()
             P = [Vector(p) + Vector(g.o) for p in t]; L = [(P[(k + 1) % 3] - P[k]).length for k in range(3)]; k = L.index(max(L))
             n = (P[1] - P[0]).cross(P[2] - P[0])
-            if deep < 9 and L[k] > .8 and n.length > .16 and any((Vector(l) - P[0]).dot(n) > 0 and all(min(p[q] for p in P) - 2.4 < l[q] < max(p[q] for p in P) + 2.4 for q in range(3)) for l, _ in lights):
+            if deep < 11 and L[k] > .5 and n.length > .06 and any((Vector(l) - P[0]).dot(n) > 0 and all(min(p[q] for p in P) - 2.4 < l[q] < max(p[q] for p in P) + 2.4 for q in range(3)) for l, _ in lights):
                 p, q, r = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; m = tuple((x + y) / 2 for x, y in zip(p, q)); wm = tuple((x + y) / 2 for x, y in zip(a[k], a[(k + 1) % 3]))
                 todo += [((p, m, r), (a[k], wm, a[(k + 2) % 3]), i, deep + 1), ((m, q, r), (wm, a[(k + 1) % 3], a[(k + 2) % 3]), i, deep + 1)]; continue
             v += [tuple(p) for p in t]; w += list(a); c.append(g.c[i]); e.append(g.e[i]); pc.append(g.p[i])
