@@ -173,6 +173,11 @@ func kindle() -> void:
 		rope_target = beam.x
 		ui.say("alive", 6.0))
 
+func hint() -> String:
+	if state == FIRST_DARK: return "tower"
+	if read_letter: return "plate"
+	return "room" if land.in_room(keeper.at) else "door"
+
 func tick(dt: float) -> void:
 	parts.past_door.rotation.y = lerp_angle(parts.past_door.rotation.y, 1.75 if land.unbolted else 0.0, 1.0 - exp(-5.0 * dt))
 	parts.past_rocker.rotation.z = 0.10 * sin(time * 1.55) * her.rocking
@@ -190,9 +195,6 @@ func tick(dt: float) -> void:
 	if at_rope == "rope_a" and not said_rotten and land.stairs_whole() and land.door_gone() and locked_times > 0 and absf(rope_target - beam.x) < 0.05:
 		said_rotten = true
 		ui.say("rotten")
-	if stuck > 45.0 and ui.thought_left < 0.0 and not read_letter:
-		stuck = 0.0
-		ui.say("nudge_room" if room else "nudge_stairs", 6.0)
 	# turned towards the open sea, something out there turns back
 	sea_time = sea_time + dt if beam.x > 13.6 else 0.0
 	if sea_time > 2.2 and not answered:

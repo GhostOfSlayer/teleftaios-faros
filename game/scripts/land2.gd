@@ -19,6 +19,8 @@ const TRUNK: Array[Vector2] = [Vector2(-7.2, -1.5), Vector2(-6.6, -1.4), Vector2
 const PAN_L := Vector2(-4.75, -2.2)         # the scales; the tin is under the right basket
 const PAN_R := Vector2(-2.35, -2.2)
 const TIN := PAN_R
+const SMALL := Vector2(-9.9, -2.9)          # a small pair of scales that shows how the large one thinks
+const SMALL_ARM := 0.5
 const SLATE := Vector2(4.25, -1.37)
 const KEY_POT := Vector2(2.15, -1.12)
 const CAFE_DOOR: Array[Vector2] = [Vector2(2.6, -1.45), Vector2(3.5, -1.45)]
@@ -36,7 +38,8 @@ const BLOCKS: Array[Rect2] = [
 const ROUNDS: Array[Vector3] = [
 	Vector3(-11.8, -0.9, 0.42), Vector3(-9.6, -1.5, 0.62), Vector3(-7.1, -1.5, 0.45), Vector3(-13.2, -3.4, 0.35), Vector3(-10.9, -3.9, 0.35), Vector3(-8.6, -3.6, 0.35),
 	Vector3(8.7, -3.0, 0.95), Vector3(-1.65, -3.1, 0.3), Vector3(-4.75, -2.2, 0.5), Vector3(-5.75, -0.1, 0.25), Vector3(0.0, 0.95, 0.15), Vector3(6.45, 0.95, 0.15), Vector3(12.0, 2.9, 0.15),
-	Vector3(-1.0, -0.9, 0.15), Vector3(-14.6, -0.6, 0.15), Vector3(-12.9, 2.95, 0.42), Vector3(19.75, -1.2, 0.3), Vector3(19.3, -0.4, 0.22)]
+	Vector3(-1.0, -0.9, 0.15), Vector3(-14.6, -0.6, 0.15), Vector3(-12.9, 2.95, 0.42), Vector3(19.75, -1.2, 0.3), Vector3(19.3, -0.4, 0.22),
+	Vector3(-9.9, -2.9, 0.35)]            # the small scales
 enum { FIG_GATE = 1, CAFE_GATE = 2, FLAP_GATE = 4, WINDOW_GATE = 3, CART_GATE = 10 }     # CART_GATE + n: where the cart can stand
 
 var planted := {a = false, b = false}
@@ -55,6 +58,9 @@ func fig_open() -> bool:
 
 func tilt() -> int:                        # 1: the left basket is the heavy one and the tin is free
 	return int(beam.lit(PAN_L)) - int(beam.lit(PAN_R))
+
+func small_tilt() -> int:
+	return int(beam.lit(SMALL - Vector2(SMALL_ARM, 0))) - int(beam.lit(SMALL + Vector2(SMALL_ARM, 0)))
 
 func tin_free() -> bool:
 	return pinned or tilt() == 1

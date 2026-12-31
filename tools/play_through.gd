@@ -18,6 +18,8 @@ var fails := 0
 var resume := false
 var fuzz := 0
 var opened := 0
+var hints := false             # "hints" tells which help would be given on the way
+var last_hint := ""
 
 func _init() -> void:
 	_run.call_deferred()
@@ -30,6 +32,7 @@ func _run() -> void:
 		elif a.begins_with("size="): root.size = Vector2i(int(a.substr(5).get_slice("x", 0)), int(a.get_slice("x", 1)))
 		elif a.begins_with("text="): Shell.size = float(a.substr(5))
 		elif a == "resume": resume = true
+		elif a == "hints": hints = true
 		elif a.begins_with("fuzz="): fuzz = int(a.substr(5))
 		elif a in ["en", "el"]: Texts.lang = a
 		else: wanted.append(a)
@@ -187,10 +190,19 @@ func shot(what: String) -> void:
 	if what == last: quit()
 	shot_n += 1
 
+func check_hint() -> void:                  # there is always help, and it fits what is left to do
+	if night.state != Night.PLAY and not (night.number == 4 and night.state == Night.FIRST_DARK): return
+	var h := night.hint()
+	if not Hints.STEPS.has(h):
+		if not (night.number == 4 and h == "" and (night.get("found") or night.choice != "")): print("  no help in ", path, " for '", h, "'")
+	elif hints and h != last_hint: print("  help: ", h, "   ", night.ui.thought_key)
+	last_hint = h
+
 func still() -> void:
 	await process_frame
 	await until(func() -> bool: return not night.keeper.walking() and night.goal == "" and night.state != Night.KINDLING, "stop walking")
 	await wait(0.4)
+	check_hint()
 
 func tap(s: String) -> void:              # a spot must be on and in sight, as for a finger
 	if not await until(func() -> bool: return night.spot_on(s), "spot " + s): return
@@ -563,9 +575,19 @@ func _last(way: String) -> void:
 			await shot("sit")
 		"harbour":
 			var k := 0
+			var came_back := false
 			while night.state == Night.PLAY and not failed and k < 80:
-				night._turn(maxf(-34.0, night.sail - 1.2))
+				var back: bool = night.sail <= night.STOP_AT and not night.said.has("together")
+				if back and not came_back:
+					await wait(2.0)
+					said("b_last")
+					await shot("ten")
+					await close_and_open()
+				if back: night._turn(night.boats[night.LAST].position.x - 0.8)
+				else: night._turn(maxf(-34.0, night.sail - 1.2))
 				await wait(1.0)
+				if back and not came_back: await shot("the-last")
+				came_back = came_back or back
 				if k % 6 == 0: await shot("sail")
 				k += 1
 			await wait(4.0)
@@ -573,8 +595,26 @@ func _last(way: String) -> void:
 		"sea":
 			await until(func() -> bool: return night.ui.thought_key == "s_wait", "silence")
 			await shot("silence")
-			await until(func() -> bool: return night.ui.thought_key == "s_one", "one light")
-			await shot("one")
+			await until(func() -> bool: return night.searching, "the search")
+			await wait(1.5)
+			await shot("search")
+			for k in night.FAR_ONES.size():
+				var far: float = night._screen_x(night.answers[night.FAR_ONES[k]].position)
+				var best := 0.0
+				var least := 9.0
+				for i in 60:
+					var x := lerpf(night.beam.min_x, night.beam.max_x, i / 59.0)
+					var off := absf(night._screen_x(Vector3(x, 0, night.far_track(x))) - far)
+					if off < least:
+						least = off
+						best = x
+				night._turn(best)
+				await until(func() -> bool: return night.found > k, "far light %d" % k, 12)
+				if k == 0: said("s_one")
+				await wait(0.8)
+				await shot("far%d" % k)
+				await close_and_open()
+				if resume: await wait(4.0)          # the camera comes back from the title
 			await until(func() -> bool: return night.ui.thought_key == "s_eleven", "eleven lights", 90)
 			await wait(1.0)
 			await shot("eleven")

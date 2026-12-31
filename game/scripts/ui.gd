@@ -8,6 +8,7 @@ const GOLD := Color(1.0, 0.80, 0.48)
 const PALE := Color(0.90, 0.92, 0.98)
 const INK := Color(0.16, 0.11, 0.08)
 
+const HELP_AT := Vector2(268, 62)
 const DIAL_WIDE := 92.0              # how much of the bottom the dial takes on a wide screen
 
 static func wide(s: Vector2) -> bool:
@@ -59,6 +60,11 @@ var hand := 0.0                      # "drag here" hint
 var thought_key := ""
 var thought_left := 0.0
 var thought_high := false            # on a wide screen, while the light is turned, words stand above the scene
+var help_button := Button.new()     # ask for one step of help
+var help_on := false
+var help_step := 0                   # steps given, and how many there are
+var help_of := 3
+var help_call := 0.0                 # it glows when the player seems stuck
 var fades := {}
 var lines := VBoxContainer.new()
 var time := 0.0
@@ -204,6 +210,14 @@ func _ready() -> void:
 	here.modulate.a = 0.0
 	here.visible = false
 	root.add_child(here)
+
+	_style_button(help_button, 34)
+	help_button.text = "?"
+	help_button.position = HELP_AT - Vector2(38, 38)
+	help_button.custom_minimum_size = Vector2(76, 76)
+	help_button.modulate.a = 0.0
+	help_button.visible = false
+	root.add_child(help_button)
 
 	root.move_child(canvas, -1)
 	add_to_group("faros_ui")
@@ -404,7 +418,7 @@ func _process(dt: float) -> void:
 	thought.anchor_top = y
 	thought.anchor_bottom = y
 	var line := thought.get_theme_font("font").get_string_size(thought.text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(31 * Shell.size)).x + 60.0
-	var side := maxf(230.0 if thought_high else 24.0, (canvas.size.x - line) / 2.0)
+	var side := maxf(330.0 if thought_high else 24.0, (canvas.size.x - line) / 2.0)
 	thought.offset_left = side
 	thought.offset_right = -side
 	thought.offset_top = 22.0 if thought_high else -thought.get_minimum_size().y
@@ -414,6 +428,8 @@ func _process(dt: float) -> void:
 	here.offset_top = maxf(0.0, 36.0 + maxf(two, thought.get_minimum_size().y) - here.anchor_top * canvas.size.y) if high else here.offset_top if here.visible else 0.0
 	here.offset_bottom = here.offset_top + 88.0
 	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
+	help_button.modulate.a = move_toward(help_button.modulate.a, 0.62 + 0.38 * help_call if help_on and not ask_box.visible and letter.modulate.a < 0.1 else 0.0, dt * 1.5)
+	help_button.visible = help_button.modulate.a > 0.05
 	tap.self_modulate.a = 0.85 + 0.15 * sin(time * 2.2)
 	_place_title()
 	canvas.queue_redraw()
@@ -438,6 +454,13 @@ func paint(c: Control) -> void:
 		c.draw_string(c.get_theme_default_font(), Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
 		for i in 5:
 			_drop(c, Vector2(40 + i * 38, 76), i < drops, drops_a)
+	if help_button.visible:
+		var ha := help_button.modulate.a
+		if help_call > 0.01:
+			var hk := fmod(time * 0.5, 1.0)
+			c.draw_arc(HELP_AT, 38.0 + 16.0 * hk, 0, TAU, 48, Color(GOLD, 0.7 * help_call * (1.0 - hk)), 2.5, true)
+		for i in help_of:                  # one light for every step already given
+			c.draw_circle(HELP_AT + Vector2((i - (help_of - 1) / 2.0) * 15.0, 52.0), 4.0, Color(GOLD, ha if i < help_step else 0.28 * ha), true, -1, true)
 	if dial > 0.01:
 		_dial(c, s)
 

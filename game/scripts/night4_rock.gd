@@ -4,6 +4,8 @@ extends Night
 
 const CUT_DARK := 0.35         # seconds a cutting survives outside the light
 
+const OLD_TWIG := Vector3(4.5, Land4.TOP, -0.6)
+
 var land: Land4
 var carrying := false
 var out_of_light := 0.0
@@ -46,6 +48,13 @@ func setup() -> void:
 	add_cat(Vector3(0.4, Land4.TOP + 0.42, -1.75), 0.4)
 	held = parts.past_twig
 	parts.now_tree.scale = Vector3.ONE * 0.02
+	for kind: String in ["past_twig", "now_tree"]:      # a cutting someone else has planted, to show what becomes of them
+		var m: MeshInstance3D = parts[kind].duplicate()
+		m.position = OLD_TWIG
+		m.scale = Vector3.ONE * (1.2 if kind == "past_twig" else 0.42)
+		m.visible = true
+		add_child(m)
+		parts[kind + "_old"] = m
 	ui.drops = 1
 	keeper.place(Vector2(0.4, 0.2), 0.2)
 
@@ -131,7 +140,8 @@ func _talk() -> void:
 			read("r_slate1", true, func() -> void:
 				slate_left = false
 				stuck = 0.0
-				ui.say("wrote", 6.5)))
+				if Save.lit.has("cafe"): ui.say("wrote", 6.5)
+				else: say_then("wrote", 5.5, "nudge_cafe", 7.0)))
 	else:
 		read("r_slate2", true, func() -> void:
 			slate = 3
@@ -161,6 +171,7 @@ func _push() -> void:
 		state = PLAY
 		stuck = 0.0
 		if land.stop == 3: ui.say("r_there", 6.0)
+		elif not Save.lit.has("school") and not said.has("r_teach_iron"): once("r_teach_iron", 6.5)
 		elif not land.sealed: once("r_hole", 5.0))
 
 func _move_boat(x: float) -> void:
@@ -247,21 +258,22 @@ func tick(dt: float) -> void:
 		_hints(dark)
 
 func _hints(dark: bool) -> void:
+	if not Save.lit.has("orchard") and beam.on > 0.9 and not land.planted and at_rope == "shore" and beam.dist(Land4.JUG) > 1.1 and beam.dist(Vector2(4.5, -0.6)) > 1.05 and ui.thought_left < 0.5 and absf(beam.x - rope_target) < 0.3:
+		once("r_teach_plant", 7.0)
 	if dark and beam.on > 0.9 and ui.thought_left < 0.5 and absf(beam.x - rope_target) < 0.3:
 		if not land.sealed: once("r_sunk", 6.0)
 		elif land.boat_y > Land4.UP - 0.2:
 			if land.climbable(): once("r_tree", 6.5)
 			elif land.planted: once("r_far", 6.5)
 			else: once("r_empty", 6.5)
-	if stuck < 40.0 or ui.thought_left > 0.0 or at_rope != "" and absf(rope_target - beam.x) > 0.05:
-		return
-	stuck = 0.0
-	if where(keeper.at) == "cliff": return
-	if slate == 1: ui.say("nudge_cafe", 7.0)
-	elif not land.sealed: ui.say("r_n1", 7.5)
-	elif not land.planted: ui.say("r_n2", 7.5)
-	elif land.stop < 3: ui.say("r_n3", 7.5)
-	else: ui.say("r_n4", 7.0)
+
+func hint() -> String:
+	if found: return ""
+	if where(keeper.at) == "cliff": return "crank"
+	if slate == 1: return "day"
+	if not land.sealed: return "tar"
+	if not land.planted: return "twig"
+	return "rails" if land.stop < 3 else "tree"
 
 func view(tall: float) -> Array:
 	var at := keeper.at

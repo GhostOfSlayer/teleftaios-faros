@@ -81,6 +81,7 @@ var extra := {}
 var notice := Vector3.INF     # something he has just seen from the corner of his eye
 var petted := 0.0              # seconds of stroking the cat that are left
 var tail_time := 0.0
+var hinted := {}               # how many steps of help have been given, for each thing
 var traces: Array[Traces] = []  # who is still at home, see traces.gd
 var shove := 0.0               # he is pushing something
 
@@ -99,6 +100,7 @@ func _ready() -> void:
 	ui.next.pressed.connect(func() -> void: play_night(number + 1))
 	ui.night_chosen.connect(play_night)
 	ui.ask_yes.pressed.connect(func() -> void: _answer(true))
+	ui.help_button.pressed.connect(help)
 	ui.ask_no.pressed.connect(func() -> void: _answer(false))
 	keeper.arrived.connect(_on_arrived)
 	keeper.stepped.connect(func(hard: bool) -> void: play(("step_stone%d" if hard else "step_grass%d") % randi_range(0, 2), -9.0, randf_range(0.92, 1.08)))
@@ -247,6 +249,9 @@ func spot_on(_s: String) -> bool:           # can it be used now?
 
 func use(_s: String) -> void:
 	pass
+
+func hint() -> String:                      # what the player is at now: a key of Hints.STEPS
+	return ""
 
 func tick(_dt: float) -> void:              # rules, hints and moving parts
 	pass
@@ -947,6 +952,7 @@ func _process(dt: float) -> void:
 	if state == PLAY:
 		stuck += dt
 	tick(dt)
+	_help()
 	_keep(dt)
 	_mix(dt)
 	_camera(dt, false)
@@ -954,6 +960,28 @@ func _process(dt: float) -> void:
 	_animate(dt)
 	if test:
 		_report(dt)
+
+## One step of help more. By itself it goes no further than the rule: the answer is only for those who ask.
+func help(asked := true) -> void:
+	var h := hint()
+	if h == "" or state not in [FIRST_DARK, PLAY]:
+		return
+	var steps: Array = Hints.STEPS[h]
+	var n := mini(int(hinted.get(h, 0)) + 1, steps.size() if asked else clampi(steps.size() - 1, 1, 2))
+	hinted[h] = maxi(n, int(hinted.get(h, 0)))
+	stuck = 0.0
+	ui.say(steps[n - 1], 8.0)
+	if asked: play("click", -12, 1.5)
+	Shell.note("help %s %d" % [h, n])
+
+func _help() -> void:
+	var h := hint() if state in [FIRST_DARK, PLAY] and not showing else ""
+	ui.help_on = h != ""
+	ui.help_step = 0 if h == "" else int(hinted.get(h, 0))
+	ui.help_of = 3 if h == "" else (Hints.STEPS[h] as Array).size()
+	ui.help_call = smoothstep(25.0, 40.0, stuck) if state == PLAY else 0.0
+	if h != "" and state == PLAY and stuck > 45.0 and ui.thought_left <= 0.0 and not (at_rope != "" and absf(rope_target - beam.x) > 0.05):
+		help(false)
 
 func _camera(dt: float, snap: bool) -> void:
 	var s := get_viewport().get_visible_rect().size

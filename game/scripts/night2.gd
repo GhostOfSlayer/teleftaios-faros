@@ -18,8 +18,9 @@ var growth := {a = 0.0, b = 0.0}
 var lean := 0.0                # the scales now, and how fast they move
 var lean_speed := 0.0
 var was_tilt := 0
-var scale_hints := 0
-var counter_hints := 0
+var small_lean := 0.0
+var small_was := 0
+const SMALL_SIZE := Land2.SMALL_ARM / ARM
 
 
 func setup() -> void:
@@ -84,13 +85,22 @@ func setup() -> void:
 	for kind: String in ["scale_pan", "past_lemons", "now_lemons"]:      # the second basket
 		parts[kind + "_r"] = parts[kind].duplicate()
 		add_child(parts[kind + "_r"])
+	# the same thing, small, where nothing depends on it
+	for kind: String in ["scale_arm", "scale_pan", "past_lemons", "now_lemons"]:
+		for side: String in ["_sl", "_sr"]:
+			var m: MeshInstance3D = parts[kind].duplicate()
+			m.scale = Vector3.ONE * SMALL_SIZE
+			m.position = Vector3(Land2.SMALL.x, 0.5, Land2.SMALL.y)
+			add_child(m)
+			parts[kind + side] = m
+	parts.scale_arm_sl.rotation.z = PI / 2          # one of the arms is the post
 	held = parts.past_sapling
 	parts.past_key.visible = false
 	ui.drops = 4
 	keeper.place(Vector2(6.9, 1.6), 0.2)
 
 func kept() -> Array[String]:
-	return ["carrying", "slate", "slate_left", "done", "said", "scale_hints", "counter_hints", "land.planted", "land.unlocked", "land.pinned", "land.cart"]
+	return ["carrying", "slate", "slate_left", "done", "said", "land.planted", "land.unlocked", "land.pinned", "land.cart"]
 
 func kept_loosely() -> Array[String]:
 	return ["lean", "growth"]
@@ -274,6 +284,19 @@ func _weigh(dt: float) -> void:
 			pan.rotation.z = lean_speed * 0.12
 	parts.scale_pin.position.z = move_toward(parts.scale_pin.position.z, PIVOT.z + (0.03 if land.pinned else 0.17), dt * 0.6)
 
+func _weigh_small(dt: float) -> void:
+	var t := land.small_tilt() if beam.on > 0.9 and active == "orchard" else 0
+	if t != small_was and at_rope == "rope_orchard" and state == PLAY:
+		play("scales", -15, 1.5)
+		if t != 0 and not done.orchard: once("scale_small", 7.0)
+	small_was = t
+	small_lean = lerpf(small_lean, TIPPED * t, 1.0 - exp(-4.0 * dt))
+	parts.scale_arm_sr.position.y = 0.95
+	parts.scale_arm_sr.rotation.z = small_lean
+	for side: float in [-1.0, 1.0]:
+		for kind: String in ["scale_pan", "past_lemons", "now_lemons"]:
+			parts[kind + ("_sr" if side > 0.0 else "_sl")].position = Vector3(Land2.SMALL.x + Land2.SMALL_ARM * side * cos(small_lean), 0.95 + Land2.SMALL_ARM * side * sin(small_lean), Land2.SMALL.y)
+
 func _found(place: String, words: String) -> void:
 	done[place] = true
 	stuck = 0.0
@@ -355,6 +378,7 @@ func tick(dt: float) -> void:
 	spots.cart.mark = Vector3(x, 1.15, Land2.CART_Z)
 	parts.past_cafe_door.rotation.y = lerp_angle(parts.past_cafe_door.rotation.y, 1.9 if land.unlocked else 0.0, fresh)
 	_weigh(dt)
+	_weigh_small(dt)
 	parts.past_bell.rotation.z = 0.12 * sin(time * 1.3)
 	parts.past_pot.position.x = lerpf(parts.past_pot.position.x, 2.15 - (0.42 if slate == 4 and (carrying == "key" or land.unlocked) else 0.0), fresh)
 	# in the hand
@@ -393,24 +417,19 @@ func _hints() -> void:
 	elif land.planted.a and not land.planted.b and beam.dist(Land2.BED_A) > 1.1: once("grown_a", 6.0)
 	if land.on_terrace(keeper.at) and not done.orchard: once("scale", 6.5)
 	if land.in_cafe(keeper.at) and keeper.at.x > 4.7 and not done.cafe and land.flap_gone(): once("counter_gone", 5.0)
-	if at_rope != "" and absf(rope_target - beam.x) > 0.05:
-		return
-	if stuck < 40.0 or ui.thought_left > 0.0:
-		return
-	stuck = 0.0
-	if land.in_school(keeper.at):
-		if not done.school: ui.say("nudge_school2", 6.5)
-	elif land.on_terrace(keeper.at):
-		if not done.orchard:
-			if not land.pinned: scale_hints += 1
-			ui.say("nudge_orchard2" if land.pinned else "nudge_scale" if scale_hints == 1 else "nudge_scale2", 7.0)
-	elif active == "orchard" and not done.orchard: ui.say("nudge_orchard", 6.5)
-	elif active == "cafe" and land.unlocked and not done.cafe:
-		counter_hints += 1
-		ui.say("nudge_counter" if counter_hints == 1 else "nudge_counter2", 7.5)
-	elif active == "cafe" and not done.cafe: ui.say("nudge_cafe" if slate > 0 else "nudge_cafe0", 6.5)
-	elif active == "school" and not done.school: ui.say("nudge_school", 6.5)
-	elif both_done(): ui.say("both_done", 6.0)
+
+func hint() -> String:
+	var at := keeper.at
+	if land.in_school(at) and not done.school: return "board"
+	if land.on_terrace(at) and not done.orchard: return "tin" if land.pinned else "scales"
+	if both_done(): return "bench"
+	if active == "" or done[active]: return "pick2"
+	match active:
+		"orchard": return "climb" if land.planted.b else "fig"
+		"cafe":
+			if land.unlocked: return "counter"
+			return "key" if slate == 4 else "day" if slate in [1, 3] else "slate"
+	return "window" if land.cart == 3 else "cart"
 
 func view(tall: float) -> Array:
 	var at := keeper.at

@@ -6,6 +6,8 @@ const BOATS := 11
 const SAIL_FROM := -18.6       # where the boats wait, and where they leave the light behind
 const SAIL_TO := -34.0
 const ROCKS_AT := -28.0
+const SEA_FROM := 10.0         # how far the light turns while he looks for them
+const SEA_TO := 27.0
 
 var land: Land1
 var her: Traces                # tonight she does not leave when he comes near
@@ -18,6 +20,15 @@ var lanterns: Array[MeshInstance3D] = []
 var answers: Array[MeshInstance3D] = []
 var sail := SAIL_FROM
 var speed := 0.0
+var behind := 0.0              # how far the last boat has stayed from the others
+var found := 0                 # lights the player has found far out, before the rest answer by themselves
+var held_on := 0.0             # how long his light has rested on the next one
+var searching := false
+const LAST := 10
+const LAST_AT := -21.4         # where it waits
+const STOP_AT := -26.4         # and where the others notice
+const FAR_ONES: Array[int] = [5, 2, 8]
+const FAR_NOTES: Array[float] = [1.0, 1.122, 1.26]
 var dark_time := 0.0
 var free_sail := false         # past the rocks, they no longer need the light
 var fade := 0.0
@@ -32,6 +43,9 @@ static func shore_line(x: float) -> float:     # how far back the light falls
 	if x > 15.0: return -1.0 - (x - 15.0) * 1.05
 	return lerpf(-1.0, -2.4, smoothstep(-8.0, -16.0, x))
 
+func far_track(x: float) -> float:             # the open sea: it goes out over the water, clear of the island
+	return lerpf(shore_line(x), -13.0 - 0.02 * (x - 18.0) * (x - 18.0), look_far)
+
 static func sea_lane(x: float) -> float:      # and where the boats sail inside it
 	return shore_line(x) + 1.3
 
@@ -45,7 +59,7 @@ func setup() -> void:
 	nav.refresh()
 	keeper.nav = nav
 	beam.r = Vector2(5.5, 5.2)
-	beam.track = shore_line
+	beam.track = far_track
 	beam.min_x = -34.0
 	beam.max_x = 27.0
 	beam.move_to(-2.0)
@@ -95,6 +109,7 @@ func _make_boats() -> void:
 func _place_boats() -> void:
 	for i in BOATS:
 		var x := sail + 2.7 - 1.05 * float(i % 6) - (0.5 if i > 5 else 0.0)
+		if i == LAST: x += behind
 		var side := (0.95 if i > 5 else -0.65) + 0.18 * sin(i * 3.1)
 		var z := sea_lane(x) + side
 		var ahead := Vector2(-1.0, sea_lane(x - 0.6) - sea_lane(x)).normalized() if x < -22.5 else Vector2(-1, 0)
@@ -104,20 +119,26 @@ func _place_boats() -> void:
 		lanterns[i].position = b.position + Vector3(0.8 * b.scale.x * cos(b.rotation.y), 0.7, -0.8 * b.scale.x * sin(b.rotation.y))
 
 func kept() -> Array[String]:
-	return ["choice", "filled", "said"]
+	return ["choice", "filled", "said", "found"]
 
 func kept_loosely() -> Array[String]:
-	return ["sail"]
+	return ["sail", "behind"]
 
 func restored() -> void:
-	if choice not in ["", "home", "harbour"]: choice = ""
+	if choice not in ["", "home", "harbour", "sea"]: choice = ""
+	found = clampi(found, 0, FAR_ONES.size() - 1)
+	behind = clampf(behind, 0.0, 12.0)
+	if choice == "sea":
+		searching = true
+		look_far = 1.0
+		for i in found: _shine(1.5, FAR_ONES[i])
 	sail = clampf(sail, SAIL_TO, SAIL_FROM)
 	if choice == "": beam.on = 0.0
 	ui.drops = int(choice == "")
 
 func _go_on() -> void:
 	super()
-	if choice == "harbour": hold_rope_quiet("rope_a")
+	if choice in ["harbour", "sea"]: hold_rope_quiet("rope_a")
 	elif choice == "" and at_rope != "": create_tween().tween_property(beam, "aim", 1.0, 1.5)
 
 func begin() -> void:
@@ -167,6 +188,9 @@ func use(s: String) -> void:
 			get_tree().create_timer(2.0, false).timeout.connect(func() -> void: ui.say("h_sit", 5.0))
 			_the_end("home", 8.5, ["h_dawn"], 6.0)
 
+func go_to(p: Vector2) -> void:
+	if choice not in ["harbour", "sea"]: super(p)     # there he stays at the rope to the end
+
 func blocked(to: Vector2) -> String:
 	return "stairs" if land.on_terrace(to) else "dark_wall"
 
@@ -209,7 +233,10 @@ func _lit() -> void:
 			hold_rope_quiet("rope_a")
 			ui.say("b_go", 7.0)
 		"sea":
-			state = ENDING
+			state = PLAY
+			beam.min_x = SEA_FROM
+			beam.max_x = SEA_TO
+			ever_dragged = false
 			_wait_for_answer()
 
 func _the_end(which: String, delay: float, words: Array[String], light_to: float) -> void:
@@ -312,16 +339,47 @@ func _wait_for_answer() -> void:
 	tw.tween_callback(ui.say.bind("s_none", 4.5))
 	tw.tween_interval(8.0)
 	tw.tween_callback(ui.say.bind("s_wait", 4.5))
-	tw.tween_interval(8.5)
-	tw.tween_callback(func() -> void: play("answer"))
-	tw.tween_method(_shine.bind(0), 0.0, 1.7, 1.4)
-	tw.tween_interval(0.6)
-	tw.tween_callback(ui.say.bind("s_one", 3.5))
-	tw.parallel().tween_property(self, "look_far", 1.0, 9.0)
-	tw.tween_interval(4.6)
-	var order: Array[int] = [5, 2, 8, 4, 9, 1, 6, 10, 3, 7]
+	tw.tween_property(self, "look_far", 1.0, 6.0).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func() -> void:             # now it is for him to turn towards them
+		searching = true
+		hold_rope_quiet("rope_a")
+		ui.say("s_glimmer", 7.0))
+
+## Something flickers on the horizon. It answers when the light has rested on it for a moment.
+func _search(dt: float) -> void:
+	for i in answers.size():
+		if i not in FAR_ONES.slice(0, found + 1): _shine(0.0, i)
+	var i := FAR_ONES[found]
+	var flicker := 0.28 + 0.22 * sin(time * 2.1) * sin(time * 3.7)
+	var way := _screen_x(answers[i].position) - _screen_x(Vector3(beam.x, 0, beam.centre().y))
+	var near := absf(way) < 0.055
+	held_on = move_toward(held_on, 1.6 if near else 0.0, dt * (1.0 if near else 2.0))
+	_shine(flicker * (1.0 + 0.5 * smoothstep(20.0, 40.0, stuck)) + 1.1 * held_on / 1.6, i)
+	if held_on < 1.6: return
+	held_on = 0.0
+	stuck = 0.0
+	found += 1
+	play("answer", -2.0, FAR_NOTES[found - 1])
+	caption("cap_answer")
+	Shell.buzz(25)
+	create_tween().tween_method(_shine.bind(i), 1.4, 1.6, 0.5)
+	if found == 1: ui.say("s_one", 4.0)
+	if found == FAR_ONES.size():
+		searching = false
+		state = ENDING
+		at_rope = ""
+		_all_answer()
+
+func _screen_x(p: Vector3) -> float:                 # -0.5 to 0.5 of the height of the screen
+	var s := get_viewport().get_visible_rect().size
+	return cam.unproject_position(p).x / s.y
+
+func _all_answer() -> void:
+	var tw := create_tween()
+	tw.tween_interval(1.6)
+	var order: Array[int] = [4, 9, 1, 6, 10, 3, 7, 0]
 	for i in order.size():
-		tw.tween_callback(func() -> void: play("answer", -5.0, [1.0, 1.122, 1.26, 1.335, 1.5, 0.75, 1.0, 1.26, 1.5, 2.0][i]))
+		tw.tween_callback(func() -> void: play("answer", -5.0, [1.335, 1.5, 0.75, 1.0, 1.26, 1.5, 2.0, 1.68][i]))
 		tw.tween_method(_shine.bind(order[i]), 0.0, 1.5, maxf(1.3 - 0.09 * i, 0.5))
 		tw.tween_interval(maxf(0.8 - 0.07 * i, 0.12))
 	tw.tween_interval(1.2)
@@ -335,17 +393,34 @@ func _shine(v: float, i: int) -> void:
 
 func _sail(dt: float) -> void:
 	var lead := absf(beam.x - sail)
-	var going := free_sail or state == PLAY and beam.on > 0.95 and lead < 2.6
+	# one stays where it was. The others stop before the rocks until it has come, and only his light can bring it.
+	var alone := Vector2(boats[LAST].position.x, boats[LAST].position.z)
+	var missing := sail <= STOP_AT and not said.has("together")
+	if not missing and not said.has("together"): behind = maxf(behind, LAST_AT - (sail + 2.7 - 1.05 * float(LAST % 6) - 0.5))
+	if missing and not said.has("last"):
+		said.last = true
+		stuck = 0.0
+		ui.say("b_last", 6.0)
+	if missing and beam.lit(alone, 0.9):
+		if not said.has("found"):
+			said.found = true
+			ui.say("b_found", 4.0)
+		behind = maxf(0.0, behind - 1.25 * dt)
+		stuck = 0.0
+		if behind <= 0.0:
+			said.together = true
+			ui.say("b_all", 5.0)
+	var going := free_sail or state == PLAY and beam.on > 0.95 and lead < 2.6 and not missing
 	# far out they almost stand still, so they are there for as long as one looks at them
 	speed = move_toward(speed, 0.62 * clampf((sail + 48.0) / 6.0, 0.015, 1.0) if going else 0.0, dt * 0.5)
 	sail -= speed * dt
 	_place_boats()
 	if state == PLAY:
-		dark_time = 0.0 if going else dark_time + dt
+		dark_time = 0.0 if going or missing else dark_time + dt
 		if dark_time > 7.0:
 			dark_time = 0.0
 			ui.say("b_wait", 5.5)
-		if sail < ROCKS_AT + 1.5 and not said.has("rocks"):
+		if sail < ROCKS_AT + 1.5 and said.has("together") and ui.thought_left < 1.5 and not said.has("rocks"):
 			said.rocks = true
 			ui.say("b_rocks", 5.0)
 		if sail < SAIL_TO + 2.5:
@@ -369,11 +444,14 @@ func tick(dt: float) -> void:
 	parts.past_swing.rotation.x = 0.20 * sin(time * 1.35)
 	mats.item.set_shader_parameter("highlight", 0.0)
 	if choice == "harbour": _sail(dt)
+	elif choice == "sea" and searching and state == PLAY: _search(dt)
 	elif absf(beam.x - SAIL_FROM) < 14.0: _place_boats()
+	var lonely := said.has("last") and not said.has("together")
 	for i in BOATS:
 		# in the light a lantern is only a lantern; beyond it, it is all one sees of them
 		var p := Vector2(boats[i].position.x, boats[i].position.z)
 		var glow := clampf(1.2 - beam.dist(p), 0.0, 1.0) * 0.5 + 0.9 * fade
+		if lonely: glow = maxf(glow, 0.95 if i == LAST else 0.4)
 		lanterns[i].material_override.set_shader_parameter("power", glow * (1.0 if choice == "harbour" else 0.0) * (1.0 + 0.1 * sin(time * 5.0 + i)))
 	var ring := state == FIRST_DARK and at_rope != ""
 	var z := zone() if ring else ""
@@ -391,6 +469,14 @@ func tick(dt: float) -> void:
 		if land.in_room(keeper.at) and not said.has("in"):
 			said["in"] = true
 			ui.say("h_in", 5.0)
+
+func hint() -> String:
+	if state == FIRST_DARK: return "fill" if not filled else "wheel" if at_rope == "" else "aim"
+	match choice:
+		"home": return "home"
+		"harbour": return "last" if behind > 0.3 and said.has("last") else "lead"
+		"sea": return "far"
+	return ""
 
 func view(tall: float) -> Array:
 	if final:
@@ -420,7 +506,8 @@ func view(tall: float) -> Array:
 		"sea":
 			var near := _wide(tall)
 			for i in BOATS:                   # all eleven fit, on a wide screen and on a narrow one
-				answers[i].position.x = 18.0 + (i - 5.0) * lerpf(6.4, 3.5, tall) + 1.3 * sin(i * 2.4)
+				answers[i].position.x = 18.0 + (i - 5.0) * lerpf(6.4, 3.7, tall) + lerpf(1.3, 0.5, tall) * sin(i * 2.4)
+			reach = lerpf(11.0, 15.0, look_far)
 			var k := smoothstep(0.0, 1.0, look_far)
 			return [(near[0] as Vector3).lerp(Vector3(18.0, 5.4, -14.0), k), lerpf(near[1], lerpf(24.0, 34.0, tall), k)]
 	return _wide(tall)

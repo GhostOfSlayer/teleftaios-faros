@@ -6,7 +6,6 @@ var said := {}
 var done := ""                 # "chapel" or "boat" once its words have been read
 var seen_eleven := false
 var raft_speed := 0.0
-var log_hints := 0
 var log_was := true            # up, when it was last heard
 var log_heard := -9.0
 
@@ -54,13 +53,18 @@ func setup() -> void:
 	add_traces({at = Vector2(-8.6, 0.4), near = 7.0, walks = [[Vector2(-6.6, 0.8), Vector2(-8.4, 1.0), Vector2(-10.2, 0.6)]]})
 	add_traces({at = Vector2(-16.2, -1.4), near = 5.0, steam = [Vector3(-17.0, Land3.TOP + 0.92, -1.75)],
 		walks = [[Vector2(-13.1, -1.0), Vector2(-14.4, -0.3), Vector2(-16.4, -0.3)]]})
+	parts.small_log = parts.log.duplicate()
+	parts.small_log.scale = Vector3.ONE * 0.42
+	parts.small_log.position = Vector3(Land3.SMALL_LOG.x, Land3.BED + 0.12, Land3.SMALL_LOG.y)
+	parts.small_log.rotation.y = PI
+	add_child(parts.small_log)
 	Texts.fill = {jar = Save.left_jar()}
 	_move_raft(land.raft_x, false)
 	ui.drops = 2
 	keeper.place(Vector2(0.2, 0.0), 0.2)
 
 func kept() -> Array[String]:
-	return ["said", "done", "log_hints", "land.raft_x"]
+	return ["said", "done", "land.raft_x"]
 
 func kept_loosely() -> Array[String]:
 	return ["land.raft_y", "land.log_slope"]
@@ -216,6 +220,9 @@ func tick(dt: float) -> void:
 	parts.raft.rotation.z = 0.02 * sin(time * 0.9)
 	parts.log.position.y = Land3.LOG_FOOT
 	parts.log.rotation.z = land.log_slope
+	var small_up := beam.dist(Land3.SMALL_END) > 1.02
+	parts.small_log.rotation.z = lerpf(parts.small_log.rotation.z, 0.84 + bob * 0.5 if small_up else -0.04, k)
+	if small_up and active == "chapel" and at_rope == "chapel" and beam.on > 0.95 and state == PLAY and ui.thought_left < 0.5: once("log_small", 6.5)
 	wheels.raft.position.y = land.raft_y + 1.4
 	spots.raft.mark.y = land.raft_y + 1.45
 	keeper.riding = land.on_raft(keeper.at) or land.on_log(keeper.at) and Land3.land(keeper.at) < Land3.TOP - 0.02
@@ -231,13 +238,16 @@ func tick(dt: float) -> void:
 		if not land.log_up(): once("log_down", 6.5)
 		elif land.log_ready(): once("log_ramp", 6.0)
 		elif land.log_slope > 0.2 and not beam.lit(Land3.LOG): once("log_held", 6.5)
-	if stuck > 45.0 and ui.thought_left < 0.0 and done == "" and active != "":
-		stuck = 0.0
-		var on_the_way := on_rock(keeper.at) != "chapel_top" and (said.has("log_down") or said.has("log_held") or on_rock(keeper.at) == "middle")
-		if active == "chapel" and on_the_way:
-			log_hints += 1
-			ui.say("nudge_log" if log_hints == 1 else "nudge_log2", 7.5)
-		else: ui.say("nudge_raft" if active == "boat" and not land.raft_docked() and said.has("raft_far") else "nudge_cove", 7.5)
+
+func hint() -> String:
+	var here := on_rock(keeper.at)
+	if done != "": return "rest" if done == "chapel" else "deck"
+	if active == "": return "pick1"
+	if active == "chapel":
+		if here == "chapel_top": return "note"
+		return "log" if here == "middle" or said.has("log_down") or said.has("log_held") else "bed"
+	if here == "ledge": return "words"
+	return "rise" if land.raft_docked() else "raft"
 
 func view(tall: float) -> Array:
 	var at := keeper.at
