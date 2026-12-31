@@ -21,6 +21,6 @@ void vertex() {
 void fragment() {
 	float f = pow(abs(dot(normalize(wn), normalize(CAMERA_POSITION_WORLD - wp))), 1.7);
 	float k = pow(1.0 - along, 1.25) * 0.34 + 0.02 * (1.0 - along);
-	k *= 0.93 + 0.07 * sin(wp.x * 1.3 - TIME * 0.6 + wp.y);
+	k *= 0.88 + 0.07 * sin(wp.x * 1.3 - TIME * 0.6 + wp.y) + 0.05 * sin(wp.x * 3.1 + wp.z * 2.0 + TIME * 0.35);
 	ALBEDO = vec3(1.0, 0.72, 0.36) * f * k * smoothstep(0.0, 0.3, beam_on);
 }

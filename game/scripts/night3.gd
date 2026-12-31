@@ -43,7 +43,8 @@ func setup() -> void:
 	parts.past_bell.material_override = _material("front")
 	parts.past_votive.material_override = _material("item")
 	add_wheel("raft", Vector3(-11.8, 0, -1.8))
-	motes.material_override.set_shader_parameter("raised", Vector4(-5.4, 5.4, 1.7, Land3.TOP))
+	set_raised(Vector4(-5.4, 5.4, 1.7, Land3.TOP), Land3.TOP)
+	motes.material_override.set_shader_parameter("ground", Land3.BED)
 	split_sea(Land3.ISLES, Land3.HIGH, Land3.LOW, Land3.BED)
 	add_cat(Vector3(0.4, Land3.TOP + 0.42, -1.75), 0.4)
 	Texts.fill = {jar = Save.left_jar()}
@@ -68,6 +69,9 @@ func begin() -> void:
 	create_tween().tween_property(ui, "drops_a", 1.0, 1.0)
 	say_then("c_start", 5.5, "c_start2", 8.0)
 	revealed = true
+
+func manner() -> String:                    # one takes one's cap off in there
+	return "prayer" if Land3.in_chapel(keeper.at) else ""
 
 func mix_levels() -> Dictionary:
 	var out := {sea = 0.7 - 0.25 * beam.on, drone = 0.5 * (1.0 - 0.7 * beam.on) * (1.0 - 0.6 * dawn), lullaby = 0.30 * beam.on}
@@ -132,7 +136,7 @@ func use(s: String) -> void:
 				stuck = 0.0
 				ui.say("boat_after", 7.0))
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("v_cat", 5.0)
 		"bench":
 			sit(Vector3(21.7, 0.62, -1.2), 0.0)
@@ -170,6 +174,7 @@ func _move_raft(x: float, pushing: bool) -> void:
 	if pushing:
 		keeper.at = Vector2(x + 1.35, Land3.RAFT.y)
 		keeper.gait += 0.12
+		shove = 0.2
 
 func _leave() -> void:
 	ui.end_keys.assign(["end3_1", "end3_2"])

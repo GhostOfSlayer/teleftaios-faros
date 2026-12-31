@@ -52,7 +52,7 @@ rocks(14, 13.2, -1.7, 1.3, 1.45, .25, .42, -1.3, -.3, lambda x, z: x < 12.4 and 
 for _ in range(90): a = R.uniform(.12, math.pi - .12); blob(always, (6.9 * math.cos(a), R.uniform(-1.3, -.1), -3.0 - 4.9 * math.sin(a)), R.uniform(.5, 1.1), pick("rock", "rock2"), .7, .25)
 
 LX, LY, LZ = -1.2, 1.5, -10.2
-for _ in range(46): blob(always, (LX + R.gauss(0, 1.9), R.uniform(-1.2, 1.1), LZ + R.gauss(.6, 1.6)), R.uniform(.9, 1.8), pick("rock", "rock2"), .7, .25)
+for _ in range(46): a, b, d = R.gauss(0, 1.9), R.uniform(-1.2, 1.1), R.gauss(.6, 1.6); blob(always, (LX + a, min(b, 1.1 - .9 * max(0, math.hypot(a, d - .6) - 2.2)), LZ + d), R.uniform(.9, 1.8), pick("rock", "rock2"), .7, .25)
 LAMP = lighthouse(always, LX, LY, LZ)
 
 # ---------------------------------------------------------------- what the sea hides
@@ -146,8 +146,10 @@ tr = Group("now_tree", (BOAT_X, 0, RAIL_Z)); s0 = (.0, .34, 0)
 for a, b, r0, r1 in ((s0, (.18, 1.1, .02), .16, .13), ((.18, 1.1, .02), (.75, 1.75, -.02), .13, .10), ((.75, 1.75, -.02), (1.55, 2.45, -.1), .10, .075), ((1.55, 2.45, -.1), (2.35, 2.85, -.15), .075, .04), ((.18, 1.1, .02), (-.35, 2.0, .05), .10, .06), ((-.35, 2.0, .05), (-.55, 2.9, -.1), .06, .03), ((.75, 1.75, -.02), (.7, 2.7, -.1), .07, .03)): rod(tr, a, b, r0, C["warmstone2"], 7, r1=r1)
 for k in range(5): t = .15 + k * .17; p = (.18 + 1.2 * t, 1.1 + 1.25 * t, -.02); rod(tr, p, (p[0] - .05, p[1] + .03, .3), .035, C["bark2"], 4, r1=.02)     # stubs to climb by
 for c, n, r in (((-.5, 2.85, -.1), 6, .34), ((.7, 3.0, -.2), 6, .34), ((2.2, 3.25, -.45), 5, .30), ((-.75, 2.3, .0), 4, .26), ((1.5, 3.1, -.5), 4, .3)):
+    wind(1.0, 2.2, .5)
     for _ in range(n): blob(tr, tuple(q + R.uniform(-.32, .32) for q in c), R.uniform(.6, 1.0) * r, tint(C[pick_leaf()], .2), .75, .16, 2, vary=.2)
     for _ in range(3): blob(tr, (c[0] + R.uniform(-.35, .35), c[1] - .2, c[2] + .3), .05, C["pink2"], 1.2, .05)
+    still()
 for a in range(6): rod(tr, (.0, .42, 0), (.5 * math.cos(a), .36, .26 * math.sin(a)), .05, C["bark2"], 4, r1=.02)
 st = Group("now_stump", (BOAT_X, 0, RAIL_Z)); rod(st, (.0, .3, 0), (.15, 1.75, 0), .07, C["rot"], 5, r1=.04); rod(st, (.15, 1.6, 0), (.5, 2.15, .1), .04, C["rot"], 4, r1=.012); rod(st, (.12, 1.4, 0), (-.25, 2.0, 0), .035, C["rot"], 4, r1=.01)
 
@@ -165,9 +167,10 @@ for _ in range(620):
     x, z = R.uniform(-5.6, 19.4), R.uniform(-6.6, 1.4); h = land_h(x, z)
     if h < TOP - .02 or TOP + .02 < h < CLIFF - .02 or h < 1 and x < 8 and abs(z + .4 - .3 * math.sin(x)) < .75 or abs(x - wx) < 1.6 and z < wz + .3 and x < 3 or abs(x - tx) < .5 and abs(z - tz) < .5: continue
     if x > 8 and h < 1 and R.random() < .5: continue
-    for _ in range(3): a = R.uniform(0, TAU); rod(past, (x, h - .03, z), (x + .07 * math.cos(a), h + R.uniform(.12, .27), z + .07 * math.sin(a)), .02, tint(pick("grass", "grass2", "leaf2")), 3, r1=.002)
+    wind(h - .03, .27, 1, True); tuft(past, x, h, z)
     if R.random() < .3: blob(past, (x + .05, h + .24, z), .045, pick("pink", "white", "white", "scarf", "oil"), 1, .15)
     if R.random() < .3: rod(now, (x, h - .03, z), (x + R.uniform(-.1, .1), h + R.uniform(.12, .32), z), .012, C["rot"], 3, r1=.002)
+    still()
 
 bake(sys.argv[1], "rock", ["always", "now_ground", "now"], ["always", "past_ground", "past"], ["always", "now_ground"],
      [((-4.4, TOP + 1.8, -2.7), .7), ((3.5, TOP + 1.8, -3.0), .7), ((-.4, TOP + 1.8, 1.2), .7), ((wx - .4, TOP + 1.2, wz - .6), 1.0), ((tx, TOP + .1, tz + .1), .6)], dict(lamp=LAMP, stations=STATIONS))

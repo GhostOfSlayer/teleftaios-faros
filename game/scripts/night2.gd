@@ -59,7 +59,9 @@ func setup() -> void:
 	set_cut(0.42)
 	parts.sea.position.x = 2.5
 	parts.sea.material_override.set_shader_parameter("shore", Vector4(2.5, -2.4, 24.5, 8.6))
-	motes.material_override.set_shader_parameter("raised", Vector4(-6.1, -1.5, 0.2, Land2.TH))
+	set_raised(Vector4(-6.4, -1.2, 0.5, Land2.TH))
+	add_fireflies(26)
+	add_smoke([Vector3(0.95, 3.5, -4.4)] as Array[Vector3])
 	add_cat(Vector3(9.5, 0.44, -1.35), 0.4)
 	for n: String in ["a", "b"]:                   # one fig tree and one sapling for each bed
 		for kind: String in ["now_fig", "past_sapling"]:
@@ -103,6 +105,9 @@ func both_done() -> bool:
 	for p: String in done:
 		n += int(done[p])
 	return n >= 2
+
+func manner() -> String:                    # hands behind his back in the school, a greeting in the coffee house
+	return "pupil" if land.in_school(keeper.at) else "guest" if land.in_cafe(keeper.at) and beam.lit(keeper.at) else ""
 
 func mix_levels() -> Dictionary:
 	var out := {sea = 0.5 - 0.15 * cut, drone = 0.5 * (1.0 - 0.7 * beam.on) * (1.0 - 0.6 * dawn), lullaby = 0.34 * beam.on}
@@ -212,7 +217,7 @@ func use(s: String) -> void:
 			else:
 				ui.say("board_dark", 5.0)
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("v_cat", 5.0)
 		"bench":
 			sat = true
@@ -310,6 +315,7 @@ func _move_cart(x: float) -> void:
 		parts[n].position = Vector3(x, 0, Land2.CART_Z)
 	keeper.at = Vector2(x - 1.0, Land2.CART_Z)
 	keeper.gait += 0.12
+	shove = 0.2
 
 func blocked(to: Vector2) -> String:
 	if land.on_terrace(to) or land.on_terrace(keeper.at):
@@ -343,7 +349,7 @@ func tick(dt: float) -> void:
 	parts.past_bell.rotation.z = 0.12 * sin(time * 1.3)
 	parts.past_pot.position.x = lerpf(parts.past_pot.position.x, 2.15 - (0.42 if slate == 4 and (carrying == "key" or land.unlocked) else 0.0), fresh)
 	# in the hand
-	var hand := keeper.position + Vector3(-0.3, 0.35, 0.2).rotated(Vector3.UP, keeper.rotation.y)
+	var hand := keeper.hand()
 	held.visible = carrying == "cut"
 	held.position = hand
 	parts.past_key.visible = carrying == "key"

@@ -59,7 +59,9 @@ func setup() -> void:
 		if Save.lit.has(p): loops.append(p)
 	build_world("n1")
 	load_models("n4")
-	var plain := _material("past").duplicate() as ShaderMaterial      # the ground gives no outline, or it would hide the rest
+	set_raised(Vector4(2.6, 14.0, 1.5, 1.5))
+	add_smoke([Vector3(9.2, 5.87, -3.5), Vector3(-23.3, 3.4, -6.6), Vector3(-19.4, 3.8, -6.6)] as Array[Vector3])
+	var plain := _material("soil")             # the ground gives no outline, or it would hide the rest
 	plain.set_shader_parameter("outline", false)
 	for n: String in ["past_ground", "n4_past_ground"]: parts[n].material_override = plain
 	var foam: ShaderMaterial = parts.sea.material_override
@@ -153,7 +155,7 @@ func use(s: String) -> void:
 			ui.say("l_aim", 8.0)
 			create_tween().tween_property(beam, "aim", 1.0, 1.5)
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("cat", 6.5)
 		"chair":
 			sit(Vector3(9.25, 1.72, -2.55), -PI / 2)
@@ -186,8 +188,8 @@ func _choose() -> void:
 	tw.tween_method(set_lamp, 0.0, 1.25, 1.1)
 	tw.parallel().tween_property(beam, "aim", 0.0, 2.5)
 	tw.parallel().tween_property(beam, "x", to, 2.0).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(beam, "on", 1.0, 3.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_interval(0.8)
+	awaken(tw, 2.8)
+	tw.tween_interval(0.3)
 	tw.tween_callback(_lit)
 
 func _lit() -> void:

@@ -56,7 +56,7 @@ rocks(60, 20.6, -2.2, 4.25, 3.3, .4, .85); rocks(52, -16.3, -2.2, 4.05, 3.05, .4
 for _ in range(90): a = R.uniform(.12, math.pi - .12); blob(always, (6.6 * math.cos(a) * 1.05, R.uniform(-1.3, -.1), -3.0 - 4.9 * math.sin(a)), R.uniform(.5, 1.1), pick("rock", "rock2"), .7, .25)
 
 LX, LY, LZ = -1.2, 1.5, -10.2
-for _ in range(46): blob(always, (LX + R.gauss(0, 1.9), R.uniform(-1.2, 1.1), LZ + R.gauss(.6, 1.6)), R.uniform(.9, 1.8), pick("rock", "rock2"), .7, .25)
+for _ in range(46): a, b, d = R.gauss(0, 1.9), R.uniform(-1.2, 1.1), R.gauss(.6, 1.6); blob(always, (LX + a, min(b, 1.1 - .9 * max(0, math.hypot(a, d - .6) - 2.2)), LZ + d), R.uniform(.9, 1.8), pick("rock", "rock2"), .7, .25)
 LAMP = lighthouse(always, LX, LY, LZ)
 
 # ---------------------------------------------------------------- what the sea hides
@@ -138,6 +138,19 @@ def ship(g, x, y, z, s, col, ry=0):                           # a little votive 
     b = [P(v) for v in bot]; g.poly(b, col); g.poly(b[::-1], col); rod(g, P((0, 0, 0)), P((0, .85, 0)), .02 * s, C["wood"], 4); t = [P((.02, .8, 0)), P((.02, .22, 0)), P((.42, .24, 0))]; g.poly(t, C["cloth"]); g.poly(t[::-1], C["cloth"])
 votive = Group("past_votive", (20.7, FL + CH, -3.4))
 for k in range(11): x, z = -1.7 + (k % 6) * .66 + (.33 if k > 5 else 0), .5 - 1.0 * (k // 6); h = -.62 - .13 * math.sin(k * 2.1); ship(votive, x, h, z, .46, C[("blue2", "clothr", "white", "leaf2", "wood2", "oil")[k % 6]], .2 * math.sin(k)); rod(votive, (x, h + .38, z), (x, 0, z), .005, C["rope"], 3)
+keep = R.getstate()                                       # near: what the women looked after
+bx(past, 20.35, 20.95, FL + .02, FL + .032, -4.6, -2.3, C["clothr"]); [bx(past, x, x + .03, FL + .032, FL + .036, -4.6, -2.3, C["brass"]) for x in (20.38, 20.89)]
+for k in range(3): cone(past, (21.27 + k * .47, FL + 1.36, CB + .285), .19, .19, .03, C["brass"], 14, 0, (math.pi / 2, 0, 0))
+bx(past, 20.98, 22.47, FL + 1.55, FL + 1.62, CB + .18, CB + .33, C["ochre"]); [blob(past, (21.05 + .17 * k, FL + 1.66, CB + .25), .035, C["brass"], 1, .05) for k in range(9)]
+for x in (21.27, 21.74, 22.21): rod(past, (x, FL + 1.55, CB + .42), (x, FL + 1.25, CB + .42), .004, C["brass"], 3); cone(past, (x, FL + 1.19, CB + .42), .02, .045, .06, C["clothr"], 8); blob(past, (x, FL + 1.27, CB + .42), .018, C["ember"], 1.5, .1, emit=1.0)
+bx(past, 21.0, 22.45, FL + .42, FL + .5, CB + .28, CB + .42, C["wood2"]); [box(past, (21.1 + .16 * k, FL + .40, CB + .43), (.09, .09, .006), C["white"], (0, 0, math.pi / 4)) for k in range(9)]
+for x, c in ((21.12, "pink"), (22.32, "white")):
+    cone(past, (x, FL + .5, CB + .36), .035, .05, .12, C["clothb"], 8)
+    for _ in range(8): blob(past, (x + R.uniform(-.06, .06), FL + .70 + R.uniform(-.05, .06), CB + .37 + R.uniform(-.04, .05)), .032, C[c if R.random() < .6 else "leaf2"], 1, .2)
+for z in (-3.9, -3.2, -2.5): box(past, (CX1 - .23, FL + .70, z), (.05, 1.4, .52), C["wood"]); box(past, (CX1 - .28, FL + .42, z), (.12, .05, .46), C["wood2"]); [box(past, (CX1 - .28, FL + .70, z + s), (.14, 1.2, .04), C["wood2"]) for s in (-.24, .24)]; blob(past, (CX1 - .24, FL + 1.42, z), .06, C["brass"], 1, .05)
+for k in range(4): box(past, (20.72, FL + .75 + .012 * k, CB + .32), (.22, .010, .12), C["oil"], (0, .1 * k, 0)); 
+box(past, (20.72, FL + .72, CB + .30), (.28, .04, .2), C["wood2"]); box(past, (20.72, FL + .85, CB + .21), (.28, .26, .02), C["wood"])      # the box with the candles
+R.setstate(keep)
 for x in (18.95, ): bx(past, x, x + .3, FL, FL + .42, -4.4, -2.7, C["wood2"])
 for g, c in ((always, "warmstone2"),): bx(g, 21.0, 22.4, TOP + .28, TOP + .4, -1.45, -1.05, C[c]); bx(g, 21.1, 21.26, TOP, TOP + .28, -1.4, -1.1, C["stone"]); bx(g, 22.1, 22.26, TOP, TOP + .28, -1.4, -1.1, C["stone"])
 pot(past, 18.4, TOP, -1.55, 1.1, "scarf"); pot(past, 20.6, TOP, -1.35, .9, "white"); rod(past, (17.9, TOP, .3), (17.9, TOP + 1.2, .3), .035, C["iron"], 5); box(past, (17.9, TOP + 1.35, .3), (.18, .28, .18), C["glass"], emit=1.0)
@@ -209,9 +222,10 @@ for p in STATIONS.values(): winch(always, p); rope(always, (LAMP[0], LAMP[1] - .
 for _ in range(900):
     x, z = R.uniform(-20, 24.5), R.uniform(-6.6, 1.6)
     if land_h(x, z) < TOP - .02 or CX0 - .3 < x < CX1 + .3 and z < -.9 or -18.9 < x < -13.9 and -2.7 < z < .4 or abs(z + .4 - .3 * math.sin(x)) < .75 or abs(x - wx) < 1.5 and z < wz + .3 or 9 < x < 12: continue
-    for _ in range(3): a = R.uniform(0, TAU); rod(past, (x, TOP - .03, z), (x + .07 * math.cos(a), TOP + R.uniform(.12, .27), z + .07 * math.sin(a)), .02, tint(pick("grass", "grass2", "leaf2")), 3, r1=.002)
+    wind(TOP - .03, .27, 1, True); tuft(past, x, TOP, z)
     if R.random() < .3: blob(past, (x + .05, TOP + .24, z), .045, pick("pink", "white", "white", "scarf", "oil"), 1, .15)
     if R.random() < .3: rod(now, (x, TOP - .03, z), (x + R.uniform(-.1, .1), TOP + R.uniform(.12, .32), z), .012, C["rot"], 3, r1=.002)
+    still()
 
 bake(sys.argv[1], "cove", ["always", "now_ground", "now", "now_cut"], ["always", "past_ground", "past", "past_cut", "past_votive", "past_note"], ["always", "now_ground"],
      [((21.4, FL + 1.1, CF + .45), .7), ((21.7, FL + 1.3, -4.2), 1.1), ((19.6, FL + 1.5, -3.2), .9), ((-14.35, TOP + 1.8, -1.4), 1.0), ((17.9, TOP + 1.35, .5), .7), ((-4.4, TOP + 1.8, -2.7), .7), ((4.6, TOP + 1.8, -2.2), .7), ((-.4, TOP + 1.8, 1.1), .7), ((wx + .57, TOP + 1.0, wz + .4), .6)],

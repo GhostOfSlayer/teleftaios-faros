@@ -35,9 +35,12 @@ func setup() -> void:
 	for p: String in ["orchard", "cafe", "school", "chapel", "boat"]:
 		if Save.lit.has(p): loops.append(p)
 	pitch = 0.34
+	hour = 5
 	build_world("n5")
 	split_sea(Land4.ISLES, Land4.HIGH, Land4.LOW, Land4.BED)
-	motes.material_override.set_shader_parameter("raised", Vector4(-5.4, 5.4, 1.7, Land4.TOP))
+	set_raised(Vector4(-5.4, 5.4, 1.7, Land4.TOP), Land4.TOP)
+	motes.material_override.set_shader_parameter("ground", Land4.BED)
+	add_fireflies(12)
 	add_cat(Vector3(0.4, Land4.TOP + 0.42, -1.75), 0.4)
 	held = parts.past_twig
 	parts.now_tree.scale = Vector3.ONE * 0.02
@@ -62,7 +65,7 @@ func begin() -> void:
 	tw.tween_interval(3.0)
 	tw.tween_callback(play.bind("ignite", -4))
 	tw.tween_method(set_lamp, 0.0, 0.85, 0.9)
-	tw.tween_property(beam, "on", 1.0, 2.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	awaken(tw)
 	tw.tween_callback(func() -> void:
 		state = PLAY
 		stuck = 0.0)
@@ -114,7 +117,7 @@ func use(s: String) -> void:
 			if carrying: _plant()
 			else: _push()
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("v_cat", 5.0)
 		"crank":
 			_take()
@@ -162,6 +165,7 @@ func _move_boat(x: float) -> void:
 	_place_boat(x)
 	keeper.at = Vector2(x - 1.45, Land4.BOAT_Z)
 	keeper.gait += 0.12
+	shove = 0.2
 
 func _place_boat(x: float) -> void:
 	for n: String in ["past_boat", "past_tar", "past_hole"]:
@@ -219,7 +223,7 @@ func tick(dt: float) -> void:
 	# in the hand; the same small tree stands in the boat once it is planted
 	held.visible = carrying or land.planted
 	held.scale = Vector3.ONE * (1.0 if carrying else 1.3)
-	held.position = keeper.position + Vector3(-0.3, 0.35, 0.2).rotated(Vector3.UP, keeper.rotation.y) if carrying else parts.past_boat.position + Vector3(0, 0.34, 0)
+	held.position = keeper.hand() if carrying else parts.past_boat.position + Vector3(0, 0.34, 0)
 	if carrying and state == PLAY:
 		out_of_light = out_of_light + dt if not beam.lit(keeper.at, 1.02) else 0.0
 		if out_of_light > CUT_DARK:

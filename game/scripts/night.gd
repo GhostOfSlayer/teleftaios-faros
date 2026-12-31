@@ -5,7 +5,9 @@ extends Node3D
 
 enum { TITLE, FIRST_DARK, KINDLING, PLAY, READING, ENDING, OVER, ASKING }
 
-const WORST := 3                          # the coarsest quality
+const WORST := 4                          # the coarsest quality
+const SKY := ["low", "top", "glow", "moon_dir", "moon_tint", "moon_size", "moon_bite", "stars", "clouds", "day_low", "day_mid", "day_top", "sun_dir", "sun_tint", "day_clouds"]
+const SEA := ["low", "day_low", "moon_dir", "moon_tint", "moon_path", "sun_dir", "sun_tint", "haze", "haze_tint"]
 const MARK_GAP := 124.0                   # two marks closer than this could take each other's tap
 const ACTORS := "res://models/n1/"        # the keeper, the cat and the rope wheel belong to every night
 
@@ -62,6 +64,10 @@ var smooth_for := 0.0          # seconds it has run well at this quality
 var patience := 20.0           # how long it must run well before the picture is made finer again
 var raised_at := -999.0
 var quality := 0
+var finest := 0                # phones in a browser never get the glow
+var hour := 0                  # which sky, see mood.gd; the number of the night unless set
+var wake := 2.0                # what the light brings back: 0 to 1 it rises, 1 to 2 its lamps are lit
+var bloom := 1.0               # the music of a place waits for its walls
 var lift := 0.0                # how far the picture is raised so that the dial does not cover the light
 var resumed := {}              # what this night went on from, until it begins
 var kept_text := ""            # the last snapshot, without what never stands still
@@ -71,6 +77,9 @@ var test := false
 var steady := false            # pictures are taken: the quality stays
 var test_clock := 0.0
 var extra := {}
+var petted := 0.0              # seconds of stroking the cat that are left
+var tail_time := 0.0
+var shove := 0.0               # he is pushing something
 
 
 func _ready() -> void:
@@ -91,6 +100,9 @@ func _ready() -> void:
 	keeper.arrived.connect(_on_arrived)
 	keeper.stepped.connect(func(hard: bool) -> void: play(("step_stone%d" if hard else "step_grass%d") % randi_range(0, 2), -9.0, randf_range(0.92, 1.08)))
 	RenderingServer.global_shader_parameter_set("lamp_pos", parts.lamp.position)
+	set_wake(2.0)
+	finest = int(OS.has_feature("web_android") or OS.has_feature("web_ios"))
+	_draw_at(finest)
 	if not Save.mid.is_empty() and not Save.quick:
 		_resume(Save.mid)
 	beam.apply()
@@ -266,6 +278,14 @@ func build_world(dir: String) -> Dictionary:
 		add_wheel(s, Vector3(p[0], p[1] + 1.15, p[2] + 0.02))
 	keeper.body = _mesh(ACTORS + "keeper_body", mats.actor)
 	keeper.lantern = _mesh(ACTORS + "keeper_lantern", mats.actor)
+	keeper.head = _mesh(ACTORS + "keeper_head", mats.actor)
+	keeper.cap = _mesh(ACTORS + "keeper_cap", mats.actor)
+	keeper.arm_r = _mesh(ACTORS + "keeper_arm_r", mats.actor)
+	keeper.arm_l = _mesh(ACTORS + "keeper_arm_l", mats.actor)
+	keeper.arm_r.position = Vector3(0.17, 0.74, 0)
+	keeper.arm_l.position = Vector3(-0.17, 0.74, 0)
+	for n: Node3D in [keeper.head, keeper.cap, keeper.arm_r, keeper.arm_l]:
+		keeper.body.add_child(n)
 	for i in 2:
 		keeper.boots.append(_mesh(ACTORS + "keeper_boot", mats.actor))
 	keeper.glow = OmniLight3D.new()
@@ -278,6 +298,11 @@ func build_world(dir: String) -> Dictionary:
 	add_child(keeper)
 
 	parts.sea = add_sea(Vector2(230, 170), Vector3(2, -0.85, -45))
+
+	if hour == 0: hour = number
+	for k: String in ["actor", "always", "now", "now_front", "blank"]:
+		Mood.give(hour, _material(k), ["haze", "haze_tint"])
+	Mood.give(hour, parts.sea.material_override, SEA)
 
 	var cone := tube(14, 48, "cone")
 	add_child(cone)
@@ -303,6 +328,7 @@ func build_world(dir: String) -> Dictionary:
 	add_child(sun)
 	var sky := Sky.new()
 	sky.sky_material = _shader("sky")
+	Mood.give(hour, sky.sky_material, SKY)
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -333,7 +359,8 @@ func _material(kind: String) -> ShaderMaterial:
 	if not mats.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/world.gdshader")
-		m.set_shader_parameter("era", {now = 1, blank = 1, now_front = 1, past = 2, front = 2, item = 2}.get(kind, 0))
+		m.set_shader_parameter("era", {now = 1, blank = 1, now_front = 1, past = 2, front = 2, item = 2, soil = 2, afloat = 2}.get(kind, 0))
+		m.set_shader_parameter("rises", kind in ["past", "front", "item"])
 		m.set_shader_parameter("front_wall", kind in ["front", "now_front"])
 		mats[kind] = m
 	return mats[kind]
@@ -347,6 +374,8 @@ func kind_of(n: String) -> String:
 	if n == "now_cut": return "now_front"
 	if n in ["past_letter", "past_note", "past_tin", "past_list", "past_slate", "past_key"]: return "item"
 	if n in ["now_letter", "now_tin"]: return "blank"
+	if n == "past_ground": return "soil"
+	if n.begins_with("past_boat_"): return "afloat"
 	if n.begins_with("past"): return "past"
 	if n.begins_with("now"): return "now"
 	return "lamp" if n == "lamp" else "always"
@@ -399,6 +428,7 @@ func split_sea(rocks: Array[Array], at_high: float, at_low: float, bed: float) -
 		isles.append(isles[0])
 	high.set_shader_parameter("isles", isles)
 	var low := add_sea(Vector2(60, 24), Vector3(2, at_low, -1), 0.8)
+	Mood.give(hour, low.material_override, SEA)
 	low.material_override.set_shader_parameter("level", 2)
 	low.material_override.set_shader_parameter("calm", 0.3)
 	low.material_override.set_shader_parameter("shore", Vector4(0, 0, 0.01, 0.01))
@@ -407,15 +437,55 @@ func split_sea(rocks: Array[Array], at_high: float, at_low: float, bed: float) -
 	add_child(wall)
 	motes.material_override.set_shader_parameter("ground", bed)
 
+## The step of the land where walls stand higher than the rest: x from, x to, z up to, height.
+func set_raised(v: Vector4, ground := 0.05) -> void:
+	motes.material_override.set_shader_parameter("raised", v)
+	for k: String in ["past", "front", "item"]:
+		_material(k).set_shader_parameter("raised", v)
+		_material(k).set_shader_parameter("ground", ground)
+
+## Fireflies over the dark meadows, at places picked by dice that always fall the same way.
+func add_fireflies(many: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7 * number
+	var at: Array[Vector3] = []
+	for i in 4000:
+		if at.size() >= many: break
+		var c := Vector2i(dice.randi_range(nav.grid.region.position.x, nav.grid.region.end.x - 1), dice.randi_range(nav.grid.region.position.y, nav.grid.region.end.y - 1))
+		var p := nav.grid.get_point_position(c)
+		if not nav.grid.is_point_solid(c) and nav.within(p) and nav.height(p) > -0.2: at.append(Vector3(p.x, nav.height(p), p.y))
+	add_child(_swarm(at, 1, "fireflies"))
+
+func add_smoke(from: Array[Vector3]) -> void:
+	parts.smoke = _swarm(from, 10, "smoke")
+	add_child(parts.smoke)
+
+func _swarm(at: Array[Vector3], each: int, shader: String) -> MultiMeshInstance3D:
+	var s := MultiMeshInstance3D.new()
+	s.multimesh = MultiMesh.new()
+	s.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	s.multimesh.mesh = QuadMesh.new()
+	s.multimesh.instance_count = at.size() * each
+	for i in at.size() * each:
+		s.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i / each]))
+	s.material_override = _shader(shader)
+	_never_cull(s)
+	return s
+
 func add_cat(p: Vector3, turn := 0.0) -> void:
 	var o: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ACTORS + "origins.json")).origins
 	var body := _mesh(ACTORS + "cat", _material("actor"))
 	var tail := _mesh(ACTORS + "cat_tail", _material("actor"))
+	var face := _mesh(ACTORS + "cat_head", _material("actor"))
 	body.position = p
 	body.rotation.y = turn
 	add_child(body)
 	body.add_child(tail)
 	tail.position = Vector3(o.cat_tail[0] - o.cat[0], o.cat_tail[1] - o.cat[1], o.cat_tail[2] - o.cat[2])
+	body.add_child(face)
+	face.position = Vector3(o.cat_head[0] - o.cat[0], o.cat_head[1] - o.cat[1], o.cat_head[2] - o.cat[2])
+	parts.cat = body
+	parts.cat_head = face
 	parts.cat_tail = tail
 
 ## A sheet with UVs 0..1 both ways; the shader bends it into shape.
@@ -496,7 +566,8 @@ func _mix(dt: float) -> void:
 		return
 	var want := mix_levels()
 	for n: String in levels:
-		levels[n] = lerpf(levels[n], want.get(n, 0.0), 1.0 - exp(-1.6 * dt))
+		var to: float = want.get(n, 0.0) * (1.0 if n in ["sea", "drone"] else bloom)
+		levels[n] = lerpf(levels[n], to, 1.0 - exp(-1.6 * dt))
 		sounds[n].volume_db = linear_to_db(maxf(levels[n], 0.0005))
 
 # ------------------------------------------------------------------ input
@@ -748,7 +819,8 @@ func _burn(place: String, rope: String, again: bool) -> void:
 			ui.drops -= 1)
 	var lamp: float = mats.lamp.get_shader_parameter("lamp")
 	tw.tween_method(set_lamp, lamp, 1.25, 0.9)
-	tw.tween_property(beam, "on", 1.0, 1.4 if again else 3.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	if again: tw.tween_property(beam, "on", 1.0, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	else: awaken(tw)
 	tw.tween_callback(func() -> void:
 		state = PLAY
 		rope_target = beam.x
@@ -756,6 +828,29 @@ func _burn(place: String, rope: String, again: bool) -> void:
 		if again: ui.say("rope_again", 3.0)
 		else: ui.say("alive_" + place if Texts.T.has("alive_" + place) else "sea_low", 6.0)
 		hold_rope_quiet(rope))
+
+## The first light of a place. It runs over the ground and the grass comes up behind it, then the walls
+## stand up from the middle outwards, then their lamps are lit one by one, and only then there is music.
+func awaken(tw: Tween, spread := 2.4) -> void:
+	tw.tween_callback(func() -> void:
+		bloom = 0.0
+		set_wake(0.0))
+	tw.tween_property(beam, "on", 1.0, spread).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_callback(play.bind("rise", -5.0)).set_delay(spread * 0.45)
+	tw.parallel().tween_method(set_wake, 0.0, 1.0, 3.4).set_delay(spread * 0.5)
+	tw.tween_callback(Shell.buzz.bind(25))
+	tw.tween_method(set_wake, 1.0, 2.0, 1.1)
+	tw.parallel().tween_property(self, "bloom", 1.7, 0.8)
+	tw.tween_callback(func() -> void:                  # it swells once, then stays with him quietly
+		set_wake(2.0)
+		create_tween().tween_property(self, "bloom", 1.0, 7.0).set_delay(2.0))
+
+func set_wake(v: float) -> void:
+	wake = v
+	for k: String in ["past", "front", "item", "afloat"]:
+		if mats.has(k): mats[k].set_shader_parameter("wake", v)
+	motes.material_override.set_shader_parameter("burst", sin(PI * clampf(v, 0.0, 1.0)))
+	if parts.has("smoke"): parts.smoke.material_override.set_shader_parameter("strength", clampf(v - 1.0, 0.0, 1.0))
 
 func hold_rope_quiet(s: String) -> void:
 	at_rope = s
@@ -802,10 +897,11 @@ func _set_dawn(v: float) -> void:
 
 func _light() -> void:
 	RenderingServer.global_shader_parameter_set("dawn", dawn)
-	env.ambient_light_color = Color(0.36, 0.45, 0.62).lerp(Color(0.86, 0.68, 0.70), dawn)
-	env.ambient_light_energy = lerpf(1.55, 1.9, dawn)
-	sun.light_color = Color(0.66, 0.78, 1.0).lerp(Color(1.0, 0.66, 0.38), dawn)
-	sun.light_energy = lerpf(1.45, 2.3, dawn)
+	var m: Dictionary = Mood.ALL[hour]
+	env.ambient_light_color = m.ambient[0].lerp(m.ambient[1], dawn)
+	env.ambient_light_energy = lerpf(m.ambient_power[0], m.ambient_power[1], dawn)
+	sun.light_color = m.light[0].lerp(m.light[1], dawn)
+	sun.light_energy = lerpf(m.light_power[0], m.light_power[1], dawn)
 	sun.look_at_from_position(Vector3(0.45, 0.80, 0.42).lerp(Vector3(0.95, 0.42, 0.30), dawn) * 20.0, Vector3.ZERO)
 
 # ------------------------------------------------------------------ every frame
@@ -885,12 +981,59 @@ func _marks(dt: float) -> void:
 	ui.dial_x = beam.x
 
 func _animate(dt: float) -> void:
-	if parts.has("cat_tail"):
-		parts.cat_tail.rotation.y = 0.35 * sin(time * 0.9) + 0.15 * sin(time * 2.3)
+	_live(dt)
 	var l: float = mats.lamp.get_shader_parameter("lamp")
 	lamp_halo.material_override.set_shader_parameter("power", l * (0.85 + 0.05 * sin(time * 9.0)))
 
-## Weaker phones: draw the 3D a little coarser, then drop the shadows. When it runs well for long
+## How he stands in this place, when nothing else keeps him busy.
+func manner() -> String:
+	return ""
+
+## What he looks at when no mark near him says anything: usually the light, if it is not too far.
+func _interest() -> Vector3:
+	if state in [ENDING, OVER]:
+		var s: Vector3 = Mood.ALL[hour].sun_dir
+		return keeper.position + s.normalized() * 40.0 + Vector3(0, 4.0, 0) if dawn > 0.12 else Vector3.INF
+	if state == KINDLING or at_rope != "":
+		return Vector3(beam.centre().x, nav.height(beam.centre()) + 1.2, beam.centre().y) if beam.on > 0.05 else parts.lamp.global_position
+	var best := Vector3.INF
+	var near := 3.6
+	for s: String in spots:
+		var d: float = keeper.position.distance_to(spots[s].mark)
+		if d < near and spot_on(s):
+			near = d
+			best = spots[s].mark
+	if best == Vector3.INF and beam.on > 0.5 and beam.centre().distance_to(keeper.at) < 9.0 and not beam.lit(keeper.at):
+		best = Vector3(beam.centre().x, nav.height(beam.centre()) + 1.0, beam.centre().y)
+	return best
+
+func pet() -> void:
+	petted = 4.5
+	play("purr", -2)
+
+func _live(dt: float) -> void:
+	petted -= dt
+	shove -= dt
+	if shove > 0.0: keeper.pace = 0.39
+	keeper.busy = held != null and held.visible
+	keeper.interest = _interest()
+	keeper.work = beam.x
+	keeper.pose = "push" if shove > 0.0 else "crouch" if petted > 0.0 else "rope" if at_rope != "" else "read" if state == READING else manner()
+	if not parts.has("cat_tail"):
+		return
+	var happy := smoothstep(0.0, 1.0, petted) * smoothstep(4.5, 3.7, petted)
+	tail_time += dt * (1.0 + 1.4 * happy)
+	parts.cat_tail.rotation.y = 0.35 * sin(tail_time * 0.9) + 0.15 * sin(tail_time * 2.3)
+	parts.cat_tail.rotation.x = -0.9 * happy
+	parts.cat.scale.y = 1.0 + 0.022 * sin(time * (1.9 + 1.0 * happy))
+	# it follows him with its eyes when he passes, and sleeps on when he does not
+	var face: Node3D = parts.cat_head
+	var d: Vector3 = parts.cat.to_local(keeper.global_position + Vector3(0, 0.9, 0)) - Vector3(-0.21, 0.22, 0.03)
+	var awake := smoothstep(4.2, 2.6, d.length()) if petted <= 0.0 else 1.0
+	var to := Vector3(clampf(-atan2(d.y, Vector2(d.x, d.z).length()), -0.6, 0.2) * awake + 0.22 * (1.0 - awake), clampf(atan2(d.x, d.z), -0.9, 0.9) * awake, 0.30 * happy * sin(time * 2.4))
+	face.rotation = face.rotation.lerp(to, 1.0 - exp(-3.0 * dt))
+
+## Weaker machines: first without the glow, then draw the 3D a little coarser, then drop the shadows. When it runs well for long
 ## enough it becomes finer again; if that was too much, the next try waits twice as long.
 func _keep_smooth(dt: float) -> void:
 	if time < 4.0 or test or steady:
@@ -901,15 +1044,17 @@ func _keep_smooth(dt: float) -> void:
 	if slow > 2.5 and quality < WORST:
 		if time - raised_at < 30.0: patience = minf(patience * 2.0, 320.0)
 		_draw_at(quality + 1)
-	elif smooth_for > patience and quality > 0:
+	elif smooth_for > patience and quality > finest:
 		raised_at = time
 		_draw_at(quality - 1)
 
 func _draw_at(q: int) -> void:
-	quality = clampi(q, 0, WORST)
+	quality = clampi(q, finest, WORST)
 	slow = 0.0
 	smooth_for = 0.0
-	get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.65][quality]
+	get_viewport().scaling_3d_scale = [1.0, 1.0, 0.8, 0.65, 0.65][quality]
+	env.glow_enabled = quality == 0
+	parts.sea.material_override.set_shader_parameter("fine", quality < 2)
 	sun.shadow_enabled = quality < WORST
 
 func _report(dt: float) -> void:

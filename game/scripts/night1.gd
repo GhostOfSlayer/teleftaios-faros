@@ -32,6 +32,9 @@ func setup() -> void:
 	land = Land1.new(beam)
 	nav = land
 	build_world("n1")
+	set_raised(Vector4(2.6, 99.0, 1.5, 1.5))
+	add_fireflies(16)
+	add_smoke([Vector3(9.2, 5.87, -3.5)] as Array[Vector3])
 	answer_halo = _halo(Vector3(20, 0.6, -62), 7.0, Vector3(1.0, 0.75, 0.42))
 	keeper.nav = nav
 	keeper.place(Vector2(-4.6, 1.0), -0.6)
@@ -141,7 +144,7 @@ func use(s: String) -> void:
 		"jar":
 			ui.say("jar", 6.5)
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("cat", 6.5)
 		"chair":
 			sit(Vector3(9.25, 1.72, -2.55), -PI / 2)
@@ -160,8 +163,8 @@ func kindle() -> void:
 		ui.drops = 4)
 	tw.tween_method(set_lamp, 0.0, 1.25, 1.1)
 	tw.tween_interval(0.35)
-	tw.tween_property(beam, "on", 1.0, 3.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_interval(0.6)
+	awaken(tw, 2.8)
+	tw.tween_interval(0.3)
 	tw.tween_callback(func() -> void:
 		state = PLAY
 		revealed = true

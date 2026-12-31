@@ -90,6 +90,10 @@ n = int(3.4 * SR); t = np.arange(n) / SR; x = noise(3.4, lambda f: (f > 60) / (1
 ch = np.zeros(n)
 for k, nn in enumerate(("A3", "E4", "A4", "C5", "E5", "A5")): p = pluck(hz(nn), 2.6, .4, .5); i = int((.35 + .11 * k) * SR); ch[i:i + len(p)] += p[:n - i]
 save("ignite", verb(np.concatenate([.8 * x + ch, np.zeros(SR)]), 2.4, .6), .7)
+# walls stand up out of the ground: a low breath of stone, and one string after another, higher and higher
+n = int(4.2 * SR); t = np.arange(n) / SR; x = noise(4.2, lambda f: (f > 35) / (1 + (f / 190) ** 1.6)) * np.sin(np.pi * np.minimum(1, t / 3.4)) ** 1.4 * .55 * (.8 + .2 * np.sin(TAU * 7 * t + 2 * np.sin(TAU * 1.1 * t)))
+for k, nn in enumerate(("A2", "E3", "A3", "C4", "E4", "A4", "B4", "C5", "E5", "A5", "C6", "E6")): p = pluck(hz(nn), 2.4, .30 + .02 * k, .52 - .022 * k); i = int((.25 + 2.5 * (k / 11) ** .85) * SR); x[i:i + len(p)] += p[:n - i]
+save("rise", verb(np.concatenate([x, np.zeros(SR)]), 2.8, .7), .6, "88k")
 n = int(.6 * SR); x = np.zeros(n)
 for t0 in (0, .13, .3): q = noise(.12, bp(420, 330)) * env(int(.12 * SR), .001, 45); i = int(t0 * SR); x[i:i + len(q)] += q
 save("locked", x, .55, "64k")
