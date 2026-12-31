@@ -22,7 +22,8 @@ const BLOCKS: Array[Rect2] = [
 	Rect2(-3.5, -6.5, 3.6, 2.2), Rect2(0.5, -4.4, 2.6, 1.1), Rect2(-0.95, -2.2, 1.95, 0.85), Rect2(3.3, 0.6, 0.6, 0.4), Rect2(13.2, -2.75, 0.6, 0.4), Rect2(1.15, -2.7, 0.7, 0.4)]
 const ROUNDS: Array[Vector3] = [
 	Vector3(4.3, -5.1, 0.4), Vector3(-4.4, -2.9, 0.18), Vector3(3.5, -3.2, 0.18), Vector3(-0.4, 1.0, 0.18), Vector3(1.35, -0.2, 0.42), Vector3(5.3, -2.5, 0.32),
-	Vector3(17.4, -1.2, 0.5), Vector3(18.6, -3.4, 0.55), Vector3(16.0, -4.0, 0.55), Vector3(19.1, -0.4, 0.2), Vector3(18.7, -2.9, 0.3)]
+	Vector3(17.4, -1.2, 0.5), Vector3(18.6, -3.4, 0.55), Vector3(16.0, -4.0, 0.55), Vector3(19.1, -0.4, 0.2), Vector3(18.7, -2.9, 0.3),
+	Vector3(4.5, -0.6, 0.28)]
 enum { WET = 1, CLIMB = 2, BOAT = 10 }     # BOAT + n: where the boat can stand
 
 var sealed := false            # tarred, so it floats

@@ -15,6 +15,9 @@ func _init() -> void:
 		var pos := bin.slice(o, o + n * 12).to_vector3_array()
 		var nor := bin.slice(o + n * 12, o + n * 24).to_vector3_array()
 		var rgba := bin.slice(o + n * 24, o + n * 28)
+		var air := bin.slice(o + n * 28, o + n * 36).to_float32_array()      # how much it moves in the wind, height above its root if it sprouts
+		var rise := bin.slice(o + n * 36, o + n * 44).to_float32_array()     # when its piece gets up, and how high the piece reaches
+		var past: bool = m.name.begins_with("past")
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for t in range(0, n, 3):
@@ -22,6 +25,8 @@ func _init() -> void:
 				var i := t + k
 				st.set_color(Color8(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]))
 				st.set_normal(nor[i])
+				st.set_uv(Vector2(air[i * 2], air[i * 2 + 1]))
+				if past: st.set_uv2(Vector2(rise[i * 2], rise[i * 2 + 1]))
 				st.add_vertex(pos[i])
 		st.index()
 		var mesh := st.commit(null, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)

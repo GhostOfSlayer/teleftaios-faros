@@ -14,7 +14,8 @@
 #fm button,#fm-note button{border-radius:30px;min-height:48px;padding:8px 16px}
 #fm .wide{display:block;width:100%;margin:10px 0}
 #fm .row{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:10px 0;flex-wrap:wrap}
-#fm .row>button{flex:1}
+#fm .row>button{flex:1;padding:8px 10px}
+#fm .row>span:first-child{min-width:86px}
 #fm button.on{background:#ffcc7a;color:#0a1223}
 #fm button.danger{color:#ff9d8a;border-color:#a4564a}
 #fm input[type=range]{flex:1;min-width:140px;height:40px;accent-color:#ffcc7a}

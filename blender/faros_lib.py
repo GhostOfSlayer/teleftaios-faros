@@ -25,17 +25,41 @@ C = dict(
 )
 
 groups = {}
+_air = None                                               # what is drawn from here on moves in the wind
+
+
+def wind(root, high, much=1.0, sprout=False):
+    """Still at the height root, moving fully at root + high (high < 0 for what hangs). sprout: grows out of the ground when the light comes."""
+    global _air; _air = (root, high, much, sprout)
+def still():
+    global _air; _air = None
+
+
+_piece = [0, 0]                                           # number of the piece being made, and how deep in helpers we are
+def piece(f):
+    """What is drawn by one call of f stays in one piece when it rises out of the ground, see bake()."""
+    def g(*a, **k):
+        if _piece[1] == 0: _piece[0] += 1
+        _piece[1] += 1
+        try: return f(*a, **k)
+        finally: _piece[1] -= 1
+    return g
 
 
 class Group:
     def __init__(self, name, origin=(0, 0, 0)):
-        self.name, self.o, self.v, self.c, self.e = name, origin, [], [], []
+        self.name, self.o, self.v, self.c, self.e, self.w, self.p = name, origin, [], [], [], [], []
         groups[name] = self
 
     def tri(self, a, b, c, col, emit=0.0):
         self.v += [tuple(a), tuple(b), tuple(c)]
-        self.c.append(col); self.e.append(emit)
+        if _air is None: self.w += [(0, 0)] * 3
+        else:
+            root, high, much, sprout = _air
+            for p in (a, b, c): t = max(0, min(1, (p[1] - root) / high)); self.w.append((much * t, max(0, p[1] - root) if sprout else 0))
+        self.c.append(col); self.e.append(emit); self.p.append(_piece[0])
 
+    @piece
     def poly(self, pts, col, emit=0.0):
         for i in range(1, len(pts) - 1): self.tri(pts[0], pts[i], pts[i + 1], col, emit)
 
@@ -53,6 +77,7 @@ def rot(p, rx=0, ry=0, rz=0):
     return (x, y, z)
 
 
+@piece
 def box(g, c, s, col, ang=(0, 0, 0), emit=0.0, taper=1.0):
     """c centre, s full size."""
     a, b, d = s[0] / 2, s[1] / 2, s[2] / 2
@@ -67,6 +92,7 @@ def bx(g, x0, x1, y0, y1, z0, z1, col, emit=0.0):
     box(g, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), col, emit=emit)
 
 
+@piece
 def cone(g, c, r0, r1, h, col, seg=8, emit=0.0, ang=(0, 0, 0), caps=True, ph=0.0):
     ring = lambda r, y: [tuple(q + w for q, w in zip(rot((r * math.cos(i * TAU / seg + ph), y, -r * math.sin(i * TAU / seg + ph)), *ang), c)) for i in range(seg)]
     a, b = ring(r0, 0), ring(r1, h)
@@ -87,6 +113,7 @@ def ico(sub):
     return _ico[sub]
 
 
+@piece
 def blob(g, c, r, col, sq=1.0, jit=.18, sub=1, emit=0.0, vary=.08, sx=1.0, sz=1.0):
     vs, fs = ico(sub); th = R.uniform(0, 6); ct, st = math.cos(th), math.sin(th)
     p = []
@@ -96,6 +123,7 @@ def blob(g, c, r, col, sq=1.0, jit=.18, sub=1, emit=0.0, vary=.08, sx=1.0, sz=1.
     for f in fs: g.tri(p[f[0]], p[f[1]], p[f[2]], tint(col, vary), emit)
 
 
+@piece
 def rod(g, a, b, r, col, seg=5, emit=0.0, r1=None):
     a, b = Vector(a), Vector(b); d = b - a; u = d.orthogonal().normalized(); w = d.normalized().cross(u)
     r1 = r if r1 is None else r1
@@ -111,6 +139,19 @@ def rope(g, a, b, sag, col, r=.018, n=10):
     for i in range(n + 1):
         t = i / n; P.append([a[k] + (b[k] - a[k]) * t for k in range(3)]); P[-1][1] -= sag * 4 * t * (1 - t)
     for p, q in zip(P, P[1:]): rod(g, p, q, r, col, 3)
+
+
+G = random.Random(23)                                     # its own dice, so that the rest of the island stays where it was
+def tuft(g, x, y, z, wild=1.0):
+    """A handful of grass: bent blades, dark at the root and light at the tip."""
+    for _ in range(3): R.uniform(0, TAU); R.uniform(.12, .27); tint(pick("grass", "grass2", "leaf2"))
+    base = C[G.choice(("grass", "grass2", "grass2", "leaf2"))]
+    for _ in range(10):
+        a = G.uniform(0, TAU); r = G.uniform(0, .20); h = G.uniform(.13, .30) * wild; w = G.uniform(.014, .024); lean = h * G.uniform(.15, .5); t = G.uniform(0, TAU); k = G.uniform(.8, 1.2)
+        p = (x + r * math.cos(a), z + r * math.sin(a)); s = (w * math.cos(t), w * math.sin(t)); d = (-math.sin(t), math.cos(t))
+        q = lambda u, v, f: (p[0] + d[0] * lean * u * u + s[0] * v, y - .02 + h * f, p[1] + d[1] * lean * u * u + s[1] * v)
+        lo = tuple(min(1, c * .80 * k) for c in base); hi = tuple(min(1, c * 1.6 * k + e) for c, e in zip(base, (.05, .04, 0)))
+        g.poly([q(0, -1, 0), q(0, 1, 0), q(.55, .8, .58), q(.55, -.8, .58)], lo); g.tri(q(.55, -.8, .58), q(.55, .8, .58), q(1, 0, 1), hi)
 
 
 def smooth(a, b, x):
@@ -157,8 +198,35 @@ def lighthouse(always, LX, LY, LZ):
     return lamp
 
 
+def refine(lights):
+    """Cut large faces near a lamp into smaller ones, or its light would have no corner to fall on."""
+    for name, g in groups.items():
+        if not name.startswith("past") or name == "past_ground": continue
+        v, c, e, w, pc = [], [], [], [], []
+        if len(g.p) != len(g.c): g.p = [0] * len(g.c)
+        todo = [(g.v[3 * i:3 * i + 3], g.w[3 * i:3 * i + 3], i, 0) for i in range(len(g.c))]
+        while todo:
+            t, a, i, deep = todo.pop()
+            P = [Vector(p) + Vector(g.o) for p in t]; L = [(P[(k + 1) % 3] - P[k]).length for k in range(3)]; k = L.index(max(L))
+            n = (P[1] - P[0]).cross(P[2] - P[0])
+            if deep < 11 and L[k] > .5 and n.length > .06 and any((Vector(l) - P[0]).dot(n) > 0 and all(min(p[q] for p in P) - 2.4 < l[q] < max(p[q] for p in P) + 2.4 for q in range(3)) for l, _ in lights):
+                p, q, r = t[k], t[(k + 1) % 3], t[(k + 2) % 3]; m = tuple((x + y) / 2 for x, y in zip(p, q)); wm = tuple((x + y) / 2 for x, y in zip(a[k], a[(k + 1) % 3]))
+                todo += [((p, m, r), (a[k], wm, a[(k + 2) % 3]), i, deep + 1), ((m, q, r), (wm, a[(k + 1) % 3], a[(k + 2) % 3]), i, deep + 1)]; continue
+            v += [tuple(p) for p in t]; w += list(a); c.append(g.c[i]); e.append(g.e[i]); pc.append(g.p[i])
+        g.v, g.c, g.e, g.w, g.p = v, c, e, w, pc
+
+
+def rise(g, P):
+    """For every corner: when its piece gets up (0 first, 1 last; low ones before high ones) and how high the piece reaches."""
+    ids = np.repeat(np.array(g.p if len(g.p) == len(g.c) else [0] * len(g.c)), 3); _, at = np.unique(ids, return_inverse=True); m = at.max() + 1
+    lo, hi = np.full((m, 3), 1e9), np.full((m, 3), -1e9); np.minimum.at(lo, at, P); np.maximum.at(hi, at, P); c = (lo + hi) / 2
+    when = .62 * np.clip(c[:, 1] / 5.5, 0, 1) + .38 * (.5 + .25 * np.sin(c[:, 0] * 1.3 + 1) + .25 * np.sin(c[:, 2] * 1.7 + c[:, 0] * .6))
+    return np.stack([when, hi[:, 1]], 1)[at].astype("<f4")
+
+
 def bake(out, blend, nows, pasts, always, lights, info):
     """Ambient occlusion and warm light into vertex colours, then meshes.bin, meshes.json and a .blend file."""
+    refine(lights)
     W = {n: np.array(g.v, dtype=np.float64).reshape(-1, 3) + np.array(g.o) for n, g in groups.items()}
     def bvh(names):
         a = np.concatenate([W[n] for n in names]); return BVHTree.FromPolygons([Vector(p) for p in a], [(i, i + 1, i + 2) for i in range(0, len(a), 3)], all_triangles=True)
@@ -193,12 +261,13 @@ def bake(out, blend, nows, pasts, always, lights, info):
                                 d /= dl; nl = nn.dot(d)
                                 if nl <= 0 or tr.ray_cast(o, d, dl - .14)[0] is not None and dl > .3: continue
                                 warm += li * nl / (1 + 1.1 * dl * dl) * (1 - dl / 4.5)
-                    cache[key] = (ao, min(.72, warm))
+                    cache[key] = (ao, min(.56, warm))
                 ao, warm = cache[key]; q = max(em, warm)
+                if g.w[f * 3 + k][1] > 0: ao = max(ao, .85)              # grass is lit like the ground it stands on
                 col[f * 3 + k] = [(c * (1 if em > .5 else .22 + .78 * ao)) for c in base] + [q]
         rgb8 = np.clip(np.power(np.clip(col[:, :3], 0, 1), 1 / 2.2) * 255 + .5, 0, 255).astype(np.uint8); a8 = np.clip(col[:, 3:] * 255 + .5, 0, 255).astype(np.uint8)
-        pos = (P - np.array(g.o)).astype("<f4"); nor = np.repeat(N, 3, 0).astype("<f4")
-        meta.append(dict(name=name, count=n, origin=list(g.o), offset=len(blobout))); blobout += pos.tobytes() + nor.tobytes() + np.concatenate([rgb8, a8], 1).tobytes(); total += n // 3
+        pos = (P - np.array(g.o)).astype("<f4"); nor = np.repeat(N, 3, 0); blades = np.array(g.w).reshape(-1, 2)[:, 1] > 0; blades = np.repeat(blades.reshape(-1, 3).any(1), 3); nor[blades] = nor[blades] * .35 + np.array([0, .94, .1]); nor = (nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)).astype("<f4")
+        meta.append(dict(name=name, count=n, origin=list(g.o), offset=len(blobout))); blobout += pos.tobytes() + nor.tobytes() + np.concatenate([rgb8, a8], 1).tobytes() + np.array(g.w, "<f4").tobytes() + rise(g, P).tobytes(); total += n // 3
         # the same mesh in Blender, z up
         me = bpy.data.meshes.new(name); pb = P * [1, 1, 1]; me.from_pydata([(x, -z, y) for x, y, z in pb], [], [(i, i + 1, i + 2) for i in range(0, n, 3)])
         at = me.color_attributes.new("Col", 'BYTE_COLOR', 'CORNER'); at.data.foreach_set("color", np.concatenate([np.clip(col[:, :3], 0, 1), np.ones((n, 1), np.float32)], 1).ravel())

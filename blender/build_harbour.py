@@ -70,7 +70,7 @@ def boat(name, col, trim, crew):
             for k, c in ((0, "wood2"), (1, col), (2, trim)):
                 h0, h1 = (0, .3, .8, 1)[k], (0, .3, .8, 1)[k + 1]; q = [P(t0, h0, s), P(t1, h0, s), P(t1, h1, s), P(t0, h1, s)]; q = q if s > 0 else q[::-1]; g.poly(q, tint(C[c], .05)); g.poly([(a, b + .004, d - s * .022) for a, b, d in q[::-1]], C["wood"])
     for i in range(N): t0, t1 = -1 + 2 * i / N, -1 + 2 * (i + 1) / N; g.poly([P(t0, .3, 1), P(t1, .3, 1), P(t1, .3, -1), P(t0, .3, -1)], C["wood"])
-    rod(g, (.16, .0, 0), (.16, 1.55, 0), .028, C["wood"], 5); t = [(.12, 1.48, 0), (.12, .5, .02), (-.78, .55, .16)]; g.poly(t, C["cloth"]); g.poly(t[::-1], C["cloth"]); rod(g, (.12, .5, .02), (-.78, .55, .16), .015, C["wood"], 4)
+    rod(g, (.16, .0, 0), (.16, 1.55, 0), .028, C["wood"], 5); t = [(.12, 1.48, 0), (.12, .5, .02), (-.78, .55, .16)]; wind(1.48, -1, .5); g.poly(t, C["cloth"]); g.poly(t[::-1], C["cloth"]); still(); rod(g, (.12, .5, .02), (-.78, .55, .16), .015, C["wood"], 4)
     for c in crew: person(g, *c)
     rod(g, (.8, .25, 0), (.8, .62, 0), .014, C["iron"], 4); box(g, (.8, .7, 0), (.1, .14, .1), C["glass"], emit=1.0); cone(g, (.8, .77, 0), .08, .01, .06, C["iron"], 4)
 boat("past_boat_a", "blue2", "white", ((.42, .0, .0, .95, "coat", "coat2", True), (-.12, .0, .1, .9, "clothr", "scarf", False), (-.38, .0, -.06, .62, "clothb", "wood", False)))
@@ -81,7 +81,8 @@ for _ in range(420):
     x, z = R.uniform(QX0, QX1), R.uniform(QB - .8, -4.8)
     if any(abs(x - c) < 1.6 and -7.4 < z < -5.1 for c in (-22.9, -20.0, -17.0)): continue
     h = T + smooth(-5.6, -8.4, z) * (1.3 + .7 * math.sin(x * .8))
-    for _ in range(3): a = R.uniform(0, TAU); rod(past, (x, h - .04, z), (x + .07 * math.cos(a), h + R.uniform(.12, .27), z + .07 * math.sin(a)), .02, tint(pick("grass", "grass2", "leaf2")), 3, r1=.002)
+    wind(h - .03, .27, 1, True); tuft(past, x, h, z)
+still()
 tree(past, -15.4, T, -6.6, .95); tree(now, -15.4, T, -6.6, .95, False)
 bake(sys.argv[1], "harbour", ["always", "now_ground", "now"], ["always", "past_ground", "past"], ["always", "now_ground"],
      [((x + .52, T + 1.0, -5.0), .8) for x in (-22.9, -20.0, -17.0)] + [((x, T + 2.25, QZ - .65), .8) for x in (-22.3, -17.9)], {})

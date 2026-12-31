@@ -150,10 +150,12 @@ table(past, 5.7, 0, -.15); box(past, (5.7, .755, -.15), (.4, .03, .3), C["wood2"
 for x in (.0, 6.45):                                      # vine over the front
     rod(cut, (x, 0, .95), (x, 2.75, .95), .05, C["wood"], 5); rod(cut, (x, 2.75, .95), (x, 2.8, KF), .04, C["wood"], 5); rod(now, (x, 0, .95), (x + .1, R.uniform(1.4, 2.6), .9), .05, C["rot"], 5)
 rod(cut, (0, 2.77, .95), (6.45, 2.77, .95), .04, C["wood"], 5); rod(past, (6.55, 0, .8), (6.45, 2.7, .9), .05, C["wood"], 5, r1=.03)
+wind(2.6, .4, .3)
 for _ in range(95): blob(cut, (R.uniform(-.1, 6.5), 2.86 + R.uniform(-.09, .09), .95 - 2.2 * R.random() ** 1.7), R.uniform(.11, .2), pick("leaf", "leaf2", "grass2"), .5, .25)
 for _ in range(9):
     x = R.uniform(.2, 6.2)
     for k in range(8): blob(cut, (x + R.uniform(-.05, .05), 2.72 - .035 * k, .9 + R.uniform(-.05, .05)), .038, C["pink2"], 1, .05)
+still()
 # inside
 for i in range(10):
     for j in range(6): bx(past, .4 + i * .56, .4 + (i + 1) * .56 - .01, F, F + .02, KB + .2 + j * .533, KB + .2 + (j + 1) * .533 - .01, C["cloth"] if (i + j) % 2 else C["clothr"])
@@ -168,6 +170,17 @@ table(past, 1.5, F, -2.4, .46); chair(past, .85, F, -2.4, math.pi / 2, C["blue2"
 lst = Group("past_list", (2.75, F + 1.5, KB + .215)); box(lst, (0, 0, 0), (.62, .8, .02), C["paper"], emit=.22)
 for k in range(9): box(lst, (0 if k == 0 else -.05, .3 - .07 * k, .012), (.36 if k == 0 else .44 - .06 * (k % 3), .016, .004), C["dark"])
 rod(past, (3.2, F + KH - .1, -3.6), (3.2, F + 2.25, -3.6), .01, C["iron"], 3); cone(past, (3.2, F + 2.08, -3.6), .16, .05, .16, C["glass"], 9, 1.0)
+keep = R.getstate()                                       # near the counter: his coffee pots, his radio, a hat someone left
+for k, r in enumerate((.055, .045, .035)): cone(past, (1.0 + .17 * k, F + 1.06, -3.5), r, r * .75, .07 + .01 * (2 - k), C["brass"], 8); rod(past, (1.0 + .17 * k + r, F + 1.12, -3.5), (1.0 + .17 * k + r + .11, F + 1.16, -3.46), .008, C["wood"], 3)
+box(past, (.72, F + 1.10, -3.52), (.26, .07, .2), C["sand"] if "sand" in C else C["brass"])                                      # the tray of hot sand
+box(past, (1.75, F + 1.21, -3.55), (.42, .30, .2), C["wood2"]); cone(past, (1.66, F + 1.22, -3.45), .10, .10, .012, C["cloth"], 12, 0, (math.pi / 2, 0, 0)); box(past, (1.87, F + 1.27, -3.445), (.12, .06, .01), C["glass"], emit=.7)
+for s in (0, .06): cone(past, (1.84 + s, F + 1.15, -3.45), .017, .017, .02, C["brass"], 7, 0, (math.pi / 2, 0, 0))
+for x, c in ((3.9, "coat"), (3.62, "wood")): rod(past, (x, F + 2.05, KB + .2), (x, F + 2.05, KB + .32), .014, C["brass"], 4); cone(past, (x, F + 1.98, KB + .30), .15, .15, .015, C[c], 11, 0, (1.3, 0, 0)); cone(past, (x, F + 1.98, KB + .31), .09, .075, .1, C[c], 10, 0, (1.3, 0, 0))
+rod(past, (3.76, F + 2.05, KB + .24), (3.80, F + 1.2, KB + .28), .016, C["wood2"], 5)                                             # and his stick
+box(past, (1.36, F + .755, -2.30), (.36, .03, .28), C["wood2"], (0, .15, 0)); [box(past, (1.36 + s * .09, F + .772, -2.30), (.155, .006, .23), C["wood"], (0, .15, 0)) for s in (-1, 1)]; [cone(past, (1.36 + (k - 4) * .037, F + .776, -2.30 + (.08 if k % 2 else -.08)), .017, .017, .01, C["white" if k % 3 else "clothr"], 7) for k in range(9)]    # the backgammon, left open
+for k in range(7): rod(past, (.62 + .1 * k, F + 2.2, KB + .24), (.62 + .1 * k, F + 1.95, KB + .24), .006, C["rope"], 3); blob(past, (.62 + .1 * k, F + 1.92 - .02 * (k % 2), KB + .26), .045, C["clothr"], 1.5, .1)     # peppers drying
+for k in range(3): blob(past, (3.4 + .13 * k, F + 1.10, -3.5), .05, C["lemon"], .8, .05)
+R.setstate(keep)
 # as it is now
 stone_face(now, True, KX0, KD0 - .1, KF, F, F + 2.4, STONES, .36, .02, jag(1, 1.2, 2.3, F)); stone_face(now, True, KD1 + .1, KX1, KF, F, F + 2.4, STONES, .36, .02, jag(11, .8, 2.2, F))
 stone_face(now, True, KX0, KX1, KB + .2, F, F + 2.6, STONES, .36, .015, jag(4, 1.2, 2.6, F)); stone_face(now, False, KB, KF, KX0 + .1, F, F + 2.4, STONES, .36, .015, jag(7, 1.2, 2.4, F)); stone_face(now, False, KB, KF, KX1 - .1, F, F + 2.2, STONES, .36, .02, jag(9, .8, 2.1, F))
@@ -196,6 +209,8 @@ bx(past, SX0, SX1, F, F + SH, SB, SB + .2, C["lime"]); SRY, SZM = SH + 1.05, (SF
 for x in (SX0, SX1 - .2):
     bx(past, x, x + .2, F, F + SH, SB + .2, SF - .2, C["white"])
     for s in (x, x + .2): t = [(s, F + SH, SF), (s, F + SH, SB), (s, F + SRY, SZM)]; past.poly(t if s > x else t[::-1], C["white"])
+for g, za, zb in ((cut, SF - .02, SZM), (past, SB + .02, SZM)):      # boards under the tiles
+    for k in range(6): t0, t1 = k / 6, (k + 1) / 6; q = lambda x, t: (x, F + SH - .04 + (SRY - SH + .0) * t, za + (zb - za) * t); g.poly([q(SX0 + .1, t0), q(SX1 - .1, t0), q(SX1 - .1, t1), q(SX0 + .1, t1)], C["wood2"] if k % 2 else C["wood"])
 tiles(cut, SX0 - .25, SX1 + .25, F + SH - .12, F + SRY + .05, SF + .25, SZM, False); tiles(past, SX0 - .25, SX1 + .25, F + SH - .12, F + SRY + .05, SB - .25, SZM, True)
 bx(past, SX0 - .25, SX1 + .25, F + SRY + .03, F + SRY + .14, SZM - .09, SZM + .09, C["tile2"])
 for x in (17.7, 18.5): bx(past, x, x + .14, F + SRY, F + SRY + .85, SZM - .12, SZM + .12, C["white"])
@@ -214,6 +229,16 @@ cone(past, (15.45, F + .02, -4.5), .2, .2, .55, C["iron"], 8); blob(past, (15.45
 rod(past, (16.0, F + SH - .05, -3.6), (16.0, F + 2.35, -3.6), .01, C["iron"], 3); cone(past, (16.0, F + 2.18, -3.6), .16, .05, .16, C["glass"], 9, 1.0)
 for k, (dx, dz) in enumerate(((0, 0), (.42, 0), (.84, -.21), (.84, .21), (1.26, 0), (1.68, -.21), (1.68, .21))): box(past, (17.6 + dx, .035, .35 + dz), (.38, .02, .38), C["chalk"]); box(past, (17.6 + dx, .038, .35 + dz), (.32, .022, .32), C["dirt"])
 blob(past, (19.3, .15, -.4), .15, C["clothr"], 1, .02, 2); pot(past, 15.7, F, -1.32, .8); pot(past, 19.75, 0, -1.2, 1.1, "oil")
+keep = R.getstate()                                       # near: letters over the board, a globe, bags on their hooks, what they drew
+text(past, "Α Β Γ Δ Ε Ζ Η Θ", 17.2, F + 2.40, SB + .215, .20, C["blue2"], .15); bx(past, 16.1, 18.3, F + 2.33, F + 2.345, SB + .2, SB + .22, C["wood2"])
+rod(past, (18.68, F + .64, -3.2), (18.68, F + .72, -3.2), .012, C["brass"], 4); blob(past, (18.68, F + .82, -3.2), .11, C["blue2"], 1, .01, 2, vary=.02); [blob(past, (18.68 + .085 * math.cos(a), F + .82 + b, -3.2 + .085 * math.sin(a)), .045, C["leaf2"], 1, .2) for a, b in ((.7, .03), (1.6, -.02), (2.6, .05))]
+for k, c in enumerate(("clothr", "clothb", "leaf2")): box(past, (16.88, F + .665 + .03 * k, -3.2), (.24, .028, .17), C[c], (0, .15 * k, 0))
+blob(past, (16.28, F + .68, -3.1), .04, C["clothr"], 1, .03, 2)                                                          # an apple for the teacher
+rod(past, (SX1 - .22, F + 1.35, -4.5), (SX1 - .22, F + 1.35, -2.3), .02, C["wood"], 4)
+for k, c in enumerate(("clothr", "wood2", "clothb", "leaf2", "ochre")): z = -4.35 + .46 * k; rod(past, (SX1 - .24, F + 1.36, z), (SX1 - .26, F + 1.12, z), .010, C["rope"], 3); box(past, (SX1 - .30, F + 1.0, z), (.10, .26, .24), C[c], (0, 0, .05)); box(past, (SX1 - .355, F + 1.05, z), (.02, .13, .22), C["cloth"], (0, 0, .05))
+for k, (y, z, c) in enumerate(((1.75, -4.2, "oil"), (1.80, -3.6, "clothb"), (1.74, -3.0, "clothr"))): box(past, (SX0 + .215, F + y, z), (.012, .30, .38), C["paper"], (.05 * (k - 1), 0, 0)); blob(past, (SX0 + .225, F + y + .03, z), .07, C[c], 1, .3, sx=.1); box(past, (SX0 + .224, F + y - .09, z), (.006, .02, .26), C["leaf2"])
+for x in (16.0, 17.2): cone(past, (x + .38, F + .655, -3.24), .025, .03, .035, C["blue2"], 7)
+R.setstate(keep)
 # as it is now
 stone_face(ncut, True, SX0, SD0, SF, F, F + 2.7, STONES, .36, .01, jag(21, 1.8, 2.7, F)); stone_face(ncut, True, SD1, SW0, SF, F, F + 2.7, STONES, .36, .01, jag(22, 1.7, 2.6, F))
 stone_face(ncut, True, SW0, SW1, SF, F, F + WY0, STONES, .36, 0); stone_face(ncut, True, SW1, SX1, SF, F, F + 2.7, STONES, .36, .01, jag(23, 1.5, 2.5, F)); box(ncut, ((SW0 + SW1) / 2, F + WY1 + .07, SF - .1), (1.7, .16, .3), C["rot"], (0, 0, .04))
@@ -239,7 +264,9 @@ rod(always, (PX, -.1, PZ), (PX + .15, 1.7, PZ), .52, C["bark"], 9, r1=.38)
 for k in range(7): a = k * TAU / 7; rod(always, (PX, .25, PZ), (PX + .95 * math.cos(a), -.06, PZ + .95 * math.sin(a)), .17, C["bark2"], 5, r1=.05)
 for b in ((-1.9, 3.5, .1), (1.9, 3.3, -.2), (.4, 4.3, .5), (-.9, 4.1, -.9), (1.1, 4.0, -1.2), (-2.3, 2.9, -.9), (2.3, 2.8, .6)):
     e = (PX + b[0], b[1], PZ + b[2]); rod(always, (PX + .15, 1.6, PZ), e, .2, C["bark"], 6, r1=.06)
+    wind(1.7, 3.0, .5)
     for _ in range(5): blob(always, tuple(q + R.uniform(-.55, .55) for q in e), R.uniform(.55, .95), pick("plane", "plane2", "leaf"), .72, .16, 2, vary=.14)
+    still()
 BZ = -1.35
 for k in range(3): bx(always, 7.55 + k * .78, 7.55 + (k + 1) * .78 - .02, .32, .44, BZ - .22, BZ + .22, tint(C["warmstone2"], .06))
 for x in (7.75, 9.5): bx(always, x, x + .2, -.05, .32, BZ - .17, BZ + .17, C["stone"])
@@ -255,12 +282,13 @@ for _ in range(2300):                                     # grass, flowers, dead
     a, t = R.uniform(0, TAU), math.sqrt(R.random()) * .86; k = coast(a); x, z = IC[0] + math.cos(a) * IR[0] * t * k, IC[1] - math.sin(a) * IR[1] * t * k
     if street(x, z) or OX0 - .2 < x < OX1 + .2 and OZ0 < z < OZ1 + .2 or KX0 - .3 < x < KX1 + .4 and -5.2 < z < 1.0 or SX0 - .3 < x < SX1 + .3 and -5.2 < z < -.9 or any(math.hypot(x - p, z - q) < .75 for p, q in BEDS) or math.hypot(x + 11.8, z + .9) < .5: continue
     h = land_h(x, z)
-    for _ in range(3): a2 = R.uniform(0, TAU); rod(past, (x, h - .02, z), (x + .07 * math.cos(a2), h + R.uniform(.12, .27), z + .07 * math.sin(a2)), .02, tint(pick("grass", "grass2", "leaf2")), 3, r1=.002)
+    wind(h - .03, .27, 1, True); tuft(past, x, h, z)
     if R.random() < .3: blob(past, (x + .05, h + .24, z), .045, pick("pink", "white", "white", "scarf", "oil"), 1, .15)
     if R.random() < .3: rod(now, (x, h - .02, z), (x + R.uniform(-.1, .1), h + R.uniform(.12, .32), z), .012, C["rot"], 3, r1=.002)
+    still()
 
 bake(sys.argv[1], "village", ["always", "now_ground", "now", "now_cut", "now_board", "now_tin"],
      ["always", "past_ground", "past", "past_cut", "past_cafe_door", "past_school_door", "past_sash", "past_board", "past_list"], ["always", "now_ground"],
      [((1.5, F + 1.25, -2.55), 1.1), ((3.2, F + 1.95, -3.6), 1.3), ((.95, F + .4, -3.9), .6), ((1.3, F + 1.3, KF + .45), .7), ((5.35, F + 1.3, KF + .45), .7), ((3.05, F + 1.5, KF + .5), .6),
-      ((16.0, F + 2.05, -3.6), 1.6), ((15.45, F + .4, -4.0), .4), ((16.7, F + 1.6, SF + .45), .8), ((18.5, F + 1.6, SF + .45), .7), ((12.0, 2.2, 2.6), .7), ((-1.0, 2.2, -.6), .7)],
+      ((16.0, F + 2.05, -3.6), 1.6), ((15.45, F + .4, -4.0), .4), ((16.7, F + 1.6, SF + .45), .42), ((18.5, F + 1.6, SF + .45), .38), ((12.0, 2.2, 2.6), .7), ((-1.0, 2.2, -.6), .7)],
      dict(lamp=LAMP, stations=STATIONS))

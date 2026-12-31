@@ -20,13 +20,16 @@ const LOG_UP := 0.322                      # its slope with the barrels afloat, 
 const LOG_LOW := -0.113
 const BARRELS := Vector2(15.95, 0.3)
 const LOG_DRY := Vector2(14.4, 0.3)        # up to here it would be under the water of now
+const SMALL_LOG := Vector2(9.0, 1.65)        # the same as the long one, small, where nothing depends on it
+const SMALL_END := Vector2(7.15, 1.65)
 const NOTE := Vector2(20.13, -4.0)
 const VOTIVE := Vector2(20.9, -3.4)
 const LETTER := Vector2(-15.35, -1.45)
 const BLOCKS: Array[Rect2] = [
 	Rect2(-3.2, -6.5, 3.0, 2.1), Rect2(1.2, -4.95, 2.7, 0.6), Rect2(1.9, -3.65, 1.1, 0.6), Rect2(-0.95, -2.2, 1.95, 0.85),
 	Rect2(4.1, 0.3, 0.6, 0.4), Rect2(-4.7, 0.3, 0.6, 0.4), Rect2(9.8, -2.95, 0.6, 0.4), Rect2(17.2, -1.2, 0.6, 0.4), Rect2(-14.0, -3.1, 0.6, 0.4),
-	Rect2(-18.95, -2.65, 4.9, 1.95), Rect2(18.75, -4.6, 0.6, 2.0), Rect2(19.7, -4.8, 0.95, 0.75), Rect2(20.9, -1.6, 1.6, 0.65), Rect2(21.1, -4.9, 1.5, 0.75)]
+	Rect2(-18.95, -2.65, 4.9, 1.95), Rect2(18.75, -4.6, 0.6, 2.0), Rect2(19.7, -4.8, 0.95, 0.75), Rect2(20.9, -1.6, 1.6, 0.65), Rect2(21.1, -4.9, 1.5, 0.75),
+	Rect2(6.8, 1.35, 2.3, 0.6)]              # the small log
 const ROUNDS: Array[Vector3] = [
 	Vector3(4.3, -4.9, 0.4), Vector3(-4.4, -2.9, 0.18), Vector3(4.6, -2.4, 0.18), Vector3(-0.4, 0.9, 0.18), Vector3(18.4, -1.55, 0.25), Vector3(20.6, -1.35, 0.22),
 	Vector3(17.9, 0.3, 0.18), Vector3(23.6, -3.8, 0.4), Vector3(-19.1, -3.6, 0.4), Vector3(-13.2, -4.2, 0.3), Vector3(-13.3, 0.15, 0.18), Vector3(-18.8, 0.1, 0.18)]

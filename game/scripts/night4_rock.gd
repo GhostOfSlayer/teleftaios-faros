@@ -4,6 +4,8 @@ extends Night
 
 const CUT_DARK := 0.35         # seconds a cutting survives outside the light
 
+const OLD_TWIG := Vector3(4.5, Land4.TOP, -0.6)
+
 var land: Land4
 var carrying := false
 var out_of_light := 0.0
@@ -35,14 +37,35 @@ func setup() -> void:
 	for p: String in ["orchard", "cafe", "school", "chapel", "boat"]:
 		if Save.lit.has(p): loops.append(p)
 	pitch = 0.34
+	hour = 5
 	build_world("n5")
 	split_sea(Land4.ISLES, Land4.HIGH, Land4.LOW, Land4.BED)
-	motes.material_override.set_shader_parameter("raised", Vector4(-5.4, 5.4, 1.7, Land4.TOP))
+	set_raised(Vector4(-5.4, 5.4, 1.7, Land4.TOP), Land4.TOP)
+	motes.material_override.set_shader_parameter("ground", Land4.BED)
+	add_fireflies(12)
+	add_traces({at = Vector2(1.0, -2.4), wall = -4.55, y = Land4.TOP, near = 5.0, hush = 3.2, loop = "hum", gain = 0.45, steam = [Vector3(1.35, Land4.TOP + 0.55, -0.2)],
+		shadows = [[-0.85, 2, 1.0]], walks = [[Vector2(-0.9, -3.4), Vector2(0.4, -2.9), Vector2(2.6, -1.6)], [Vector2(2.6, 0.6), Vector2(4.0, 0.2), Vector2(5.4, 0.6)]]})
 	add_cat(Vector3(0.4, Land4.TOP + 0.42, -1.75), 0.4)
 	held = parts.past_twig
 	parts.now_tree.scale = Vector3.ONE * 0.02
+	for kind: String in ["past_twig", "now_tree"]:      # a cutting someone else has planted, to show what becomes of them
+		var m: MeshInstance3D = parts[kind].duplicate()
+		m.position = OLD_TWIG
+		m.scale = Vector3.ONE * (1.2 if kind == "past_twig" else 0.42)
+		m.visible = true
+		add_child(m)
+		parts[kind + "_old"] = m
 	ui.drops = 1
 	keeper.place(Vector2(0.4, 0.2), 0.2)
+
+func kept() -> Array[String]:
+	return ["carrying", "slate", "slate_left", "said", "land.sealed", "land.planted", "land.stop"]
+
+func kept_loosely() -> Array[String]:
+	return ["growth", "land.boat_y"]
+
+func restored() -> void:
+	land.stop = clampi(land.stop, 0, 3)
 
 func begin() -> void:
 	state = KINDLING
@@ -53,7 +76,7 @@ func begin() -> void:
 	tw.tween_interval(3.0)
 	tw.tween_callback(play.bind("ignite", -4))
 	tw.tween_method(set_lamp, 0.0, 0.85, 0.9)
-	tw.tween_property(beam, "on", 1.0, 2.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	awaken(tw)
 	tw.tween_callback(func() -> void:
 		state = PLAY
 		stuck = 0.0)
@@ -105,7 +128,7 @@ func use(s: String) -> void:
 			if carrying: _plant()
 			else: _push()
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("v_cat", 5.0)
 		"crank":
 			_take()
@@ -117,7 +140,8 @@ func _talk() -> void:
 			read("r_slate1", true, func() -> void:
 				slate_left = false
 				stuck = 0.0
-				ui.say("wrote", 6.5)))
+				if Save.lit.has("cafe"): ui.say("wrote", 6.5)
+				else: say_then("wrote", 5.5, "nudge_cafe", 7.0)))
 	else:
 		read("r_slate2", true, func() -> void:
 			slate = 3
@@ -147,12 +171,14 @@ func _push() -> void:
 		state = PLAY
 		stuck = 0.0
 		if land.stop == 3: ui.say("r_there", 6.0)
+		elif not Save.lit.has("school") and not said.has("r_teach_iron"): once("r_teach_iron", 6.5)
 		elif not land.sealed: once("r_hole", 5.0))
 
 func _move_boat(x: float) -> void:
 	_place_boat(x)
 	keeper.at = Vector2(x - 1.45, Land4.BOAT_Z)
 	keeper.gait += 0.12
+	shove = 0.2
 
 func _place_boat(x: float) -> void:
 	for n: String in ["past_boat", "past_tar", "past_hole"]:
@@ -171,7 +197,7 @@ func _take() -> void:
 	ui.say("r_crank", 5.5)
 	Save.crank = true
 	Save.fresh_crank = true
-	Save.store()
+	Save.store_mid({})
 	var tw := create_tween()
 	tw.tween_interval(3.5)
 	tw.tween_property(beam, "on", 0.0, 3.0).set_trans(Tween.TRANS_SINE)
@@ -210,7 +236,7 @@ func tick(dt: float) -> void:
 	# in the hand; the same small tree stands in the boat once it is planted
 	held.visible = carrying or land.planted
 	held.scale = Vector3.ONE * (1.0 if carrying else 1.3)
-	held.position = keeper.position + Vector3(-0.3, 0.35, 0.2).rotated(Vector3.UP, keeper.rotation.y) if carrying else parts.past_boat.position + Vector3(0, 0.34, 0)
+	held.position = keeper.hand() if carrying else parts.past_boat.position + Vector3(0, 0.34, 0)
 	if carrying and state == PLAY:
 		out_of_light = out_of_light + dt if not beam.lit(keeper.at, 1.02) else 0.0
 		if out_of_light > CUT_DARK:
@@ -227,26 +253,27 @@ func tick(dt: float) -> void:
 			play("chalk", -2)
 			ui.say("answered", 6.0)
 	# on the rock there is only the moon, so let it show more
-	env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.6 if where(keeper.at) in ["ledge", "tree", "cliff"] else 1.6, 1.0 - exp(-1.2 * dt))
+	env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.6 if where(keeper.at) in ["ledge", "tree", "cliff"] else 2.0, 1.0 - exp(-1.2 * dt))
 	if state == PLAY:
 		_hints(dark)
 
 func _hints(dark: bool) -> void:
+	if not Save.lit.has("orchard") and beam.on > 0.9 and not land.planted and at_rope == "shore" and beam.dist(Land4.JUG) > 1.1 and beam.dist(Vector2(4.5, -0.6)) > 1.05 and ui.thought_left < 0.5 and absf(beam.x - rope_target) < 0.3:
+		once("r_teach_plant", 7.0)
 	if dark and beam.on > 0.9 and ui.thought_left < 0.5 and absf(beam.x - rope_target) < 0.3:
 		if not land.sealed: once("r_sunk", 6.0)
 		elif land.boat_y > Land4.UP - 0.2:
 			if land.climbable(): once("r_tree", 6.5)
 			elif land.planted: once("r_far", 6.5)
 			else: once("r_empty", 6.5)
-	if stuck < 40.0 or ui.thought_left > 0.0 or at_rope != "" and absf(rope_target - beam.x) > 0.05:
-		return
-	stuck = 0.0
-	if where(keeper.at) == "cliff": return
-	if slate == 1: ui.say("nudge_cafe", 7.0)
-	elif not land.sealed: ui.say("r_n1", 7.5)
-	elif not land.planted: ui.say("r_n2", 7.5)
-	elif land.stop < 3: ui.say("r_n3", 7.5)
-	else: ui.say("r_n4", 7.0)
+
+func hint() -> String:
+	if found: return ""
+	if where(keeper.at) == "cliff": return "crank"
+	if slate == 1: return "day"
+	if not land.sealed: return "tar"
+	if not land.planted: return "twig"
+	return "rails" if land.stop < 3 else "tree"
 
 func view(tall: float) -> Array:
 	var at := keeper.at

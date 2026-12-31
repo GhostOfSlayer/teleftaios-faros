@@ -13,10 +13,14 @@ def tree(g, x, y, z, s=1.0, alive=True, leaves=("leaf", "leaf2"), fruit=None, tr
     for b in ((-.85, .8, .1), (.8, .7, -.15), (.25, 1.15, .2), (-.35, 1.05, -.25)):
         e = tuple(t + q * s for t, q in zip(top, b)); rod(g, top, e, .075 * s, tc, 5, r1=.03 * s)
         for _ in range(3):
+            wind(y + .7 * s, 2.0 * s, .5)
             if alive: blob(g, tuple(q + R.uniform(-.28, .28) * s for q in e), R.uniform(.36, .56) * s, pick(*leaves), .8, .14, 2, vary=.16)
             else: rod(g, e, tuple(q + R.uniform(-.4, .5) * s for q in e), .022 * s, C["rot"], 3, r1=.006)
+            still()
         if fruit and alive:
+            wind(y + .7 * s, 2.0 * s, .5)
             for _ in range(5): blob(g, tuple(q + R.uniform(-.5, .5) * s for q in e[:2]) + (e[2] + R.uniform(.25, .55) * s,), .07 * s, C[fruit], 1, .08)
+            still()
 
 def wall(g, x0, x1, z, y0, h, col, holes=(), th=.2):     # front face at z, holes = (x0, x1, y0, y1)
     xs = x0
@@ -44,6 +48,7 @@ def tiles(g, x0, x1, ys, ye, zs, ze, flip, n=8, w=.36):
             P = lambda x, t, u: (x, ys + (ye - ys) * t + u, zs + (ze - zs) * t); col = tint(pick("tile", "tile", "tile2"), .12)
             for q in ([P(xa, t0, .02), P(xm, t0, .085), P(xm, t1, .05), P(xa, t1, -.01)], [P(xm, t0, .085), P(xb, t0, .02), P(xb, t1, -.01), P(xm, t1, .05)]): g.poly(q[::-1] if flip else q, col)
 
+@piece
 def text(g, s, x, y, z, size, col, emit=0.0):            # real letters, from the game's own font
     cu = bpy.data.curves.new("t", "FONT"); cu.body = s; cu.font = bpy.data.fonts.load(FONT, check_existing=True); cu.size = size; cu.align_x = "CENTER"; cu.resolution_u = 2
     ob = bpy.data.objects.new("t", cu); me = ob.to_mesh(); me.calc_loop_triangles()
@@ -69,11 +74,14 @@ def table(g, x, y, z, r=.42, top="white"):
     cone(g, (x, y, z), .2, .16, .04, C["iron"], 8); rod(g, (x, y, z), (x, y + .7, z), .03, C["iron"], 5); cone(g, (x, y + .7, z), r, r, .04, C[top], 14)
 def cup(g, x, y, z): cone(g, (x, y, z), .075, .075, .01, C["white"], 9); cone(g, (x, y + .01, z), .03, .045, .06, C["white"], 9); cone(g, (x, y + .06, z), .038, .038, .008, C["dark"], 8)
 def pot(g, x, y, z, s=1.0, flower="pink"):
-    cone(g, (x, y, z), .12 * s, .18 * s, .27 * s, C["tile"], 8); blob(g, (x, y + .42 * s, z), .2 * s, C["leaf2"], .9)
+    cone(g, (x, y, z), .12 * s, .18 * s, .27 * s, C["tile"], 8); wind(y + .25 * s, .5 * s, .25); blob(g, (x, y + .42 * s, z), .2 * s, C["leaf2"], .9)
     for _ in range(7): blob(g, (x + R.uniform(-.17, .17) * s, y + (.45 + R.uniform(-.08, .16)) * s, z + R.uniform(-.05, .19) * s), .05 * s, C[flower], 1, .2)
+    still()
 def rubble(g, x0, x1, y, z0, z1, n, big=.24, top=0.0):
     for _ in range(n): blob(g, (R.uniform(x0, x1), y + R.uniform(0, top), R.uniform(z0, z1)), R.uniform(.08, big), pick("stone", "stone2", "stone2"), .65, .25)
 def jag(seed, lo, hi, y=0): return lambda a: y + lo + (hi - lo) * (.5 + .8 * noise.noise(Vector((a * 1.3, seed, 0)))) + .12 * noise.noise(Vector((a * 5, seed, 3)))
 def weeds(now, x, y, z, n=9):
+    wind(y, .45, .8)
     for _ in range(n): a = R.uniform(0, TAU); rod(now, (x, y, z), (x + .16 * math.cos(a), y + R.uniform(.2, .45), z + .16 * math.sin(a)), .012, C["moss"], 3, r1=.003)
+    still()
 STONES = ("stone", "stone", "stone2")

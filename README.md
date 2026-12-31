@@ -32,7 +32,10 @@ A calm 3D puzzle game for phone and desktop, in Greek and English.
 ## Τι έχει
 
 - 4 νύχτες και 3 τέλη
-- Αποθήκευση της νύχτας που έφτασες
+- Αποθήκευση σε κάθε βήμα, και κωδικός για να συνεχίσεις σε άλλη συσκευή
+- Βοήθεια σε τρία σκαλιά με το «?», μόνο όσο τη ζητάς
+- Αφή, ποντίκι, πληκτρολόγιο ή χειριστήριο
+- Μεγάλα γράμματα, λεζάντες για τους ήχους, έντονο όριο για το φως, χωριστή ένταση για μουσική και ήχους
 - Αγγλικά από την αρχή, ελληνικά με το κουμπί ΕΛ / EN πάνω δεξιά
 - Παίζει και χωρίς internet μετά το πρώτο άνοιγμα, και μπαίνει στην αρχική οθόνη του κινητού
 - Χωρίς λογαριασμό και χωρίς διαφημίσεις
@@ -50,7 +53,7 @@ You are the keeper of a lighthouse on a deserted Greek islet. Five jars of oil a
 2. **Turn the beam.** Take a rope and drag. Some things exist only in the light, others only in the dark.
 3. **Walk and read.** Tap to go somewhere. The letters tell you who lived here.
 
-Four nights, three endings, progress saved on your device. No account, no ads. The game starts in English; the ΕΛ / EN button at the top right switches to Greek. After the first visit it also plays offline, and you can add it to your phone's home screen.
+Four nights, three endings, progress saved on your device. Touch, mouse, keyboard or gamepad. The “?” gives help in three small steps, only when you ask. Large text, sound captions, a strong edge for the light and separate music volume are in the settings. No account, no ads. The game starts in English; the ΕΛ / EN button at the top right switches to Greek. After the first visit it also plays offline, and you can add it to your phone's home screen.
 
 ## Συντελεστές · Credits
 
@@ -97,6 +100,13 @@ godot --headless --path game --script ../tools/test_rules.gd
 
 # παίζει μόνο του και τις 13 διαδρομές ως το τέλος (με xvfb-run και shots=DIR βγάζει και εικόνες)
 godot --headless --path game --script ../tools/play_through.gd
+# ... -- keys   ή   -- pad      το ίδιο, μόνο με πληκτρολόγιο ή χειριστήριο
+
+# το μενού του υπολογιστή και ο κωδικός προόδου
+godot --headless --path game --script ../tools/test_menu.gd
+
+# το τρέιλερ, γυρισμένο μέσα από το παιχνίδι
+tools/trailer.sh /tmp/trailer
 
 # έκδοση για browser (φτιάχνει το web/), και αυτόματο παίξιμο σε μέγεθος κινητού
 tools/build_web.sh

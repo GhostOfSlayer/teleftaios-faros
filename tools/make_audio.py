@@ -90,6 +90,10 @@ n = int(3.4 * SR); t = np.arange(n) / SR; x = noise(3.4, lambda f: (f > 60) / (1
 ch = np.zeros(n)
 for k, nn in enumerate(("A3", "E4", "A4", "C5", "E5", "A5")): p = pluck(hz(nn), 2.6, .4, .5); i = int((.35 + .11 * k) * SR); ch[i:i + len(p)] += p[:n - i]
 save("ignite", verb(np.concatenate([.8 * x + ch, np.zeros(SR)]), 2.4, .6), .7)
+# walls stand up out of the ground: a low breath of stone, and one string after another, higher and higher
+n = int(4.2 * SR); t = np.arange(n) / SR; x = noise(4.2, lambda f: (f > 35) / (1 + (f / 190) ** 1.6)) * np.sin(np.pi * np.minimum(1, t / 3.4)) ** 1.4 * .55 * (.8 + .2 * np.sin(TAU * 7 * t + 2 * np.sin(TAU * 1.1 * t)))
+for k, nn in enumerate(("A2", "E3", "A3", "C4", "E4", "A4", "B4", "C5", "E5", "A5", "C6", "E6")): p = pluck(hz(nn), 2.4, .30 + .02 * k, .52 - .022 * k); i = int((.25 + 2.5 * (k / 11) ** .85) * SR); x[i:i + len(p)] += p[:n - i]
+save("rise", verb(np.concatenate([x, np.zeros(SR)]), 2.8, .7), .6, "88k")
 n = int(.6 * SR); x = np.zeros(n)
 for t0 in (0, .13, .3): q = noise(.12, bp(420, 330)) * env(int(.12 * SR), .001, 45); i = int(t0 * SR); x[i:i + len(q)] += q
 save("locked", x, .55, "64k")
@@ -186,3 +190,30 @@ fr = 82 + 46 * np.sin(np.pi * np.minimum(1, t / 1.6)) ** 2 + 6 * np.sin(TAU * 9 
 x += shape(np.sign(np.sin(np.cumsum(fr) / SR * TAU)) * np.maximum(0, np.sin(TAU * 14 * t + 2.5 * np.sin(TAU * 1.1 * t))) ** 2, bp(380, 210)) * np.sin(np.pi * np.minimum(1, t / 1.6)) * .85
 for t0, f0, a0 in ((.95, 128, .55), (1.32, 146, .9), (1.52, 119, .5)): m = int(.3 * SR); q = np.sin(TAU * f0 * np.arange(m) / SR * (1 + .12 * np.exp(-np.arange(m) / 900))) * env(m, .002, 15) * a0; k = noise(.05, bp(700, 500)) * env(int(.05 * SR), .001, 70) * a0 * .5; i = int(t0 * SR); x[i:i + m] += q; x[i:i + len(k)] += k
 save("log", x * np.minimum(1, (2.1 - t) / .25), .34, "64k")
+
+# people one cannot make out: talk behind a wall, without words. Syllables of a throat through three resonances.
+def murmur(secs, voices, seed):
+    dice = np.random.default_rng(seed); n = int(secs * SR); out = np.zeros(n)
+    vowels = ((700, 1150, 2500), (480, 1700, 2450), (320, 2100, 2800), (520, 900, 2400), (350, 780, 2300))
+    for base, amp, big, start in voices:
+        t0 = start
+        while t0 < secs - 1.5:
+            for _ in range(dice.integers(3, 9)):                  # one breath
+                d = dice.uniform(.11, .24); m = int((d + .06) * SR); t = np.arange(m) / SR
+                f = base * (1 + .10 * np.sin(TAU * dice.uniform(.3, .9) * (t0 + t)) + dice.uniform(-.07, .07)); ph = np.cumsum(f * (1 - .10 * t / d)) / SR * TAU
+                v = sum(np.sin(k * ph) / k ** 1.1 for k in range(1, 26)); w = vowels[dice.integers(5)]
+                v = shape(v, lambda q: sum(a * np.exp(-((q - c * big) / (90 + .07 * c)) ** 2) for c, a in zip(w, (1, .42, .16))))
+                add(out, t0, amp * v * np.sin(np.pi * np.arange(m) / m) ** .7); t0 += d
+            t0 += dice.uniform(.5, 2.4)
+    return out
+wall = lambda q: 1 / (1 + (q / 850) ** 2)                      # heard through a wall
+save("talk", verb(shape(murmur(24, ((112, 1, 1, .2), (94, .9, .95, 2.1), (135, .6, 1.05, 5.0)), 3), wall), 1.2, .5), .42, "64k")
+save("kids", verb(shape(murmur(22, ((330, .8, 1.32, .3), (375, .7, 1.4, 1.6), (300, .6, 1.3, 4.2), (410, .5, 1.42, 7.0)), 8), lambda q: 1 / (1 + (q / 1500) ** 2)), 1.6, .6), .34, "64k")
+save("prayer", verb(shape(murmur(24, ((208, .8, 1.15, .4), (186, .7, 1.12, 3.0)), 14), lambda q: 1 / (1 + (q / 1100) ** 2)), 3.4, .9), .34, "64k")
+# an old man whistles the tune while he waters
+x = np.zeros(LEN)
+for t, d, f in melody():
+    f = f * 2; n = int((d + .05) * SR); t_ = np.arange(n) / SR
+    g = f * (1 - .03 * np.exp(-t_ / .05) + .010 * np.sin(TAU * 5.6 * t_) * np.minimum(1, t_ / .3)); p = np.cumsum(g) / SR * TAU
+    add(x, t, (np.sin(p) + .06 * np.sin(2 * p) + .05 * noise(n / SR + .001, bp(f, 500))[:n]) * np.minimum(1, t_ / .06) * np.minimum(1, (n / SR - t_) / .12))
+save("whistle", verb(x, 2.4, .6), .26, "72k")

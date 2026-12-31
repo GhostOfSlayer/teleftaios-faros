@@ -18,8 +18,9 @@ var growth := {a = 0.0, b = 0.0}
 var lean := 0.0                # the scales now, and how fast they move
 var lean_speed := 0.0
 var was_tilt := 0
-var scale_hints := 0
-var counter_hints := 0
+var small_lean := 0.0
+var small_was := 0
+const SMALL_SIZE := Land2.SMALL_ARM / ARM
 
 
 func setup() -> void:
@@ -59,7 +60,18 @@ func setup() -> void:
 	set_cut(0.42)
 	parts.sea.position.x = 2.5
 	parts.sea.material_override.set_shader_parameter("shore", Vector4(2.5, -2.4, 24.5, 8.6))
-	motes.material_override.set_shader_parameter("raised", Vector4(-6.1, -1.5, 0.2, Land2.TH))
+	set_raised(Vector4(-6.4, -1.2, 0.5, Land2.TH))
+	add_fireflies(26)
+	add_smoke([Vector3(0.95, 3.5, -4.4)] as Array[Vector3])
+	add_traces({at = Vector2(3.0, -3.4), wall = -4.74, y = Land2.F, room = func() -> bool: return land.in_cafe(keeper.at), loop = "talk", gain = 0.42,
+		shadows = [[2.05, 3, 1.0], [3.62, 3, -1.0]], steam = [Vector3(1.9, 1.02, -2.25)],
+		walks = [[Vector2(4.6, -2.0), Vector2(3.9, -2.4), Vector2(2.9, -2.9)], [Vector2(2.8, -1.9), Vector2(3.6, -2.7), Vector2(4.9, -2.9)]]})
+	add_traces({at = Vector2(16.0, -3.2), wall = -4.77, y = Land2.F, room = func() -> bool: return land.in_school(keeper.at), loop = "kids", gain = 0.36, foot = 0.72,
+		shadows = [[18.65, 5, -1.0, 0.74], [15.55, 5, 1.0, 0.70], [14.25, 5, 1.0, 0.78]],
+		walks = [[Vector2(13.9, -2.4), Vector2(15.0, -2.1), Vector2(16.6, -2.2)], [Vector2(18.4, -2.0), Vector2(17.0, -2.2), Vector2(15.4, -2.1)]]})
+	add_traces({at = Vector2(-7.0, -0.8), wall = 0.33, y = 0.05, near = 6.0, hush = 3.0, loop = "whistle", gain = 0.40,
+		shadows = [[-5.35, 4, -1.0, 1.0, func() -> bool: return land.planted.b and not land.on_terrace(keeper.at)]],
+		walks = [[Vector2(-10.8, 0.6), Vector2(-9.2, 0.3), Vector2(-7.6, 0.4)], [Vector2(-7.4, 0.3), Vector2(-9.0, 0.7), Vector2(-10.9, 0.4)]]})
 	add_cat(Vector3(9.5, 0.44, -1.35), 0.4)
 	for n: String in ["a", "b"]:                   # one fig tree and one sapling for each bed
 		for kind: String in ["now_fig", "past_sapling"]:
@@ -73,10 +85,30 @@ func setup() -> void:
 	for kind: String in ["scale_pan", "past_lemons", "now_lemons"]:      # the second basket
 		parts[kind + "_r"] = parts[kind].duplicate()
 		add_child(parts[kind + "_r"])
+	# the same thing, small, where nothing depends on it
+	for kind: String in ["scale_arm", "scale_pan", "past_lemons", "now_lemons"]:
+		for side: String in ["_sl", "_sr"]:
+			var m: MeshInstance3D = parts[kind].duplicate()
+			m.scale = Vector3.ONE * SMALL_SIZE
+			m.position = Vector3(Land2.SMALL.x, 0.5, Land2.SMALL.y)
+			add_child(m)
+			parts[kind + side] = m
+	parts.scale_arm_sl.rotation.z = PI / 2          # one of the arms is the post
 	held = parts.past_sapling
 	parts.past_key.visible = false
 	ui.drops = 4
 	keeper.place(Vector2(6.9, 1.6), 0.2)
+
+func kept() -> Array[String]:
+	return ["carrying", "slate", "slate_left", "done", "said", "land.planted", "land.unlocked", "land.pinned", "land.cart"]
+
+func kept_loosely() -> Array[String]:
+	return ["lean", "growth"]
+
+func restored() -> void:
+	land.cart = clampi(land.cart, 0, 3)
+	slate = clampi(slate, 0, 4)
+	was_tilt = land.tilt()
 
 func begin() -> void:
 	state = PLAY
@@ -92,6 +124,9 @@ func both_done() -> bool:
 	for p: String in done:
 		n += int(done[p])
 	return n >= 2
+
+func manner() -> String:                    # hands behind his back in the school, a greeting in the coffee house
+	return "pupil" if land.in_school(keeper.at) else "guest" if land.in_cafe(keeper.at) and beam.lit(keeper.at) else ""
 
 func mix_levels() -> Dictionary:
 	var out := {sea = 0.5 - 0.15 * cut, drone = 0.5 * (1.0 - 0.7 * beam.on) * (1.0 - 0.6 * dawn), lullaby = 0.34 * beam.on}
@@ -201,7 +236,7 @@ func use(s: String) -> void:
 			else:
 				ui.say("board_dark", 5.0)
 		"cat":
-			play("purr", -2)
+			pet()
 			ui.say("v_cat", 5.0)
 		"bench":
 			sat = true
@@ -248,6 +283,19 @@ func _weigh(dt: float) -> void:
 			pan.position = end
 			pan.rotation.z = lean_speed * 0.12
 	parts.scale_pin.position.z = move_toward(parts.scale_pin.position.z, PIVOT.z + (0.03 if land.pinned else 0.17), dt * 0.6)
+
+func _weigh_small(dt: float) -> void:
+	var t := land.small_tilt() if beam.on > 0.9 and active == "orchard" else 0
+	if t != small_was and at_rope == "rope_orchard" and state == PLAY:
+		play("scales", -15, 1.5)
+		if t != 0 and not done.orchard: once("scale_small", 7.0)
+	small_was = t
+	small_lean = lerpf(small_lean, TIPPED * t, 1.0 - exp(-4.0 * dt))
+	parts.scale_arm_sr.position.y = 0.95
+	parts.scale_arm_sr.rotation.z = small_lean
+	for side: float in [-1.0, 1.0]:
+		for kind: String in ["scale_pan", "past_lemons", "now_lemons"]:
+			parts[kind + ("_sr" if side > 0.0 else "_sl")].position = Vector3(Land2.SMALL.x + Land2.SMALL_ARM * side * cos(small_lean), 0.95 + Land2.SMALL_ARM * side * sin(small_lean), Land2.SMALL.y)
 
 func _found(place: String, words: String) -> void:
 	done[place] = true
@@ -299,6 +347,7 @@ func _move_cart(x: float) -> void:
 		parts[n].position = Vector3(x, 0, Land2.CART_Z)
 	keeper.at = Vector2(x - 1.0, Land2.CART_Z)
 	keeper.gait += 0.12
+	shove = 0.2
 
 func blocked(to: Vector2) -> String:
 	if land.on_terrace(to) or land.on_terrace(keeper.at):
@@ -329,10 +378,11 @@ func tick(dt: float) -> void:
 	spots.cart.mark = Vector3(x, 1.15, Land2.CART_Z)
 	parts.past_cafe_door.rotation.y = lerp_angle(parts.past_cafe_door.rotation.y, 1.9 if land.unlocked else 0.0, fresh)
 	_weigh(dt)
+	_weigh_small(dt)
 	parts.past_bell.rotation.z = 0.12 * sin(time * 1.3)
 	parts.past_pot.position.x = lerpf(parts.past_pot.position.x, 2.15 - (0.42 if slate == 4 and (carrying == "key" or land.unlocked) else 0.0), fresh)
 	# in the hand
-	var hand := keeper.position + Vector3(-0.3, 0.35, 0.2).rotated(Vector3.UP, keeper.rotation.y)
+	var hand := keeper.hand()
 	held.visible = carrying == "cut"
 	held.position = hand
 	parts.past_key.visible = carrying == "key"
@@ -367,24 +417,19 @@ func _hints() -> void:
 	elif land.planted.a and not land.planted.b and beam.dist(Land2.BED_A) > 1.1: once("grown_a", 6.0)
 	if land.on_terrace(keeper.at) and not done.orchard: once("scale", 6.5)
 	if land.in_cafe(keeper.at) and keeper.at.x > 4.7 and not done.cafe and land.flap_gone(): once("counter_gone", 5.0)
-	if at_rope != "" and absf(rope_target - beam.x) > 0.05:
-		return
-	if stuck < 40.0 or ui.thought_left > 0.0:
-		return
-	stuck = 0.0
-	if land.in_school(keeper.at):
-		if not done.school: ui.say("nudge_school2", 6.5)
-	elif land.on_terrace(keeper.at):
-		if not done.orchard:
-			if not land.pinned: scale_hints += 1
-			ui.say("nudge_orchard2" if land.pinned else "nudge_scale" if scale_hints == 1 else "nudge_scale2", 7.0)
-	elif active == "orchard" and not done.orchard: ui.say("nudge_orchard", 6.5)
-	elif active == "cafe" and land.unlocked and not done.cafe:
-		counter_hints += 1
-		ui.say("nudge_counter" if counter_hints == 1 else "nudge_counter2", 7.5)
-	elif active == "cafe" and not done.cafe: ui.say("nudge_cafe" if slate > 0 else "nudge_cafe0", 6.5)
-	elif active == "school" and not done.school: ui.say("nudge_school", 6.5)
-	elif both_done(): ui.say("both_done", 6.0)
+
+func hint() -> String:
+	var at := keeper.at
+	if land.in_school(at) and not done.school: return "board"
+	if land.on_terrace(at) and not done.orchard: return "tin" if land.pinned else "scales"
+	if both_done(): return "bench"
+	if active == "" or done[active]: return "pick2"
+	match active:
+		"orchard": return "climb" if land.planted.b else "fig"
+		"cafe":
+			if land.unlocked: return "counter"
+			return "key" if slate == 4 else "day" if slate in [1, 3] else "slate"
+	return "window" if land.cart == 3 else "cart"
 
 func view(tall: float) -> Array:
 	var at := keeper.at

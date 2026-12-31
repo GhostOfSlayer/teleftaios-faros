@@ -129,6 +129,9 @@ for g, zs, ze in ((cut, HF + .28, ZM), (past, HB - .28, ZM)):       # tiled roof
             q1 = [P(xa, t0, .02), P(xm, t0, .085), P(xm, t1, .05), P(xa, t1, -.01)]
             q2 = [P(xm, t0, .085), P(xb, t0, .02), P(xb, t1, -.01), P(xm, t1, .05)]
             for q in (q1, q2): g.poly(q if g is cut else q[::-1], col)
+for g, za, zb in ((cut, HF - .02, ZM), (past, HB + .02, ZM)):      # boards under the tiles
+    for k in range(6):
+        t0, t1 = k / 6, (k + 1) / 6; q = lambda x, t: (x, Y + HH - .06 + (RY - HH + .02) * t, za + (zb - za) * t); w = [q(HX0 + .1, t0), q(HX1 - .1, t0), q(HX1 - .1, t1), q(HX0 + .1, t1)]; past_c = C["wood2"] if k % 2 else C["wood"]; g.poly(w, past_c)
 bx(past, HX0 - .25, HX1 + .25, Y + RY + .03, Y + RY + .14, ZM - .09, ZM + .09, C["tile2"])
 bx(past, 8.95, 9.45, Y + 3.32, Y + 4.25, -3.75, -3.25, C["white"]); bx(past, 8.88, 9.52, Y + 4.25, Y + 4.37, -3.82, -3.18, C["tile"])
 for a, b in WIN:
@@ -151,13 +154,14 @@ for _ in range(230):
     t = R.random()
     if t < .55: p = (4.72 + R.gauss(0, .13), Y + .15 + 2.2 * (t / .55), HF + .1 + R.random() * .14)
     else: u = (t - .55) / .45; p = (4.75 + u * 1.9, Y + 2.24 + .12 * math.sin(u * 6) + R.gauss(0, .10), HF + .2 + R.random() * .2)
-    blob(cut, p, R.uniform(.065, .135), pick("pink", "pink", "pink2", "leaf", "leaf2"), 1, .25)
+    wind(Y + .2, 2.2, .3); blob(cut, p, R.uniform(.065, .135), pick("pink", "pink", "pink2", "leaf", "leaf2"), 1, .25); still()
 rod(cut, (4.72, Y, HF + .1), (4.7, Y + 2.2, HF + .1), .045, C["wood"], 5, r1=.02)
 
 def pot(x, z, s=1.0, g=past, flower="pink"):
     y = Y if x > T0 else 0
-    cone(g, (x, y, z), .12 * s, .18 * s, .27 * s, C["tile"], 8); blob(g, (x, y + .42 * s, z), .2 * s, C["leaf2"], .9)
+    cone(g, (x, y, z), .12 * s, .18 * s, .27 * s, C["tile"], 8); wind(y + .25 * s, .5 * s, .25); blob(g, (x, y + .42 * s, z), .2 * s, C["leaf2"], .9)
     for _ in range(7): blob(g, (x + R.uniform(-.17, .17) * s, y + (.45 + R.uniform(-.08, .16)) * s, z + R.uniform(-.05, .19) * s), .05 * s, C[flower], 1, .2)
+    still()
 pot(4.75, -.62); pot(6.18, -.8, 1.15, flower="scarf"); pot(3.0, .85, .9); pot(10.3, -.75, 1.2, flower="white")
 bx(past, 7.55, 8.75, Y + .36, Y + .43, -.98, -.62, C["blue2"])       # bench
 for x in (7.65, 8.6): bx(past, x, x + .07, Y, Y + .36, -.95, -.65, C["blue"])
@@ -212,6 +216,30 @@ jar = Group("past_jar", (7.45, Y + 1.31, HB + .36))
 cone(jar, (0, 0, 0), .10, .125, .10, C["oil"], 9, .8); cone(jar, (0, .10, 0), .125, .115, .13, C["oil"], 9, .8); cone(jar, (0, .23, 0), .115, .06, .06, C["lime"], 9)
 cone(jar, (0, .29, 0), .055, .055, .05, C["bread"], 8); box(jar, (0, .13, .122), (.13, .08, .008), C["paper"], emit=.3)
 
+# what one sees only from near: the table laid for two, her work left half done
+keep = R.getstate()
+for s in (-1, 1): rod(past, (TX + .38 * s + .2, Y + .80, TZ - .1), (TX + .38 * s + .2, Y + .80, TZ + .1), .008, C["brass"], 3); cone(past, (TX + .38 * s, Y + .82, TZ - .02), .10, .10, .004, C["blue2"], 10)
+cone(past, (TX - .52, Y + .795, TZ - .22), .05, .075, .05, C["ochre"] if "ochre" in C else C["brass"], 8); [blob(past, (TX - .52 + R.uniform(-.035, .035), Y + .85, TZ - .22 + R.uniform(-.035, .035)), .022, C["leaf"], 1, .1) for _ in range(6)]   # olives
+cone(past, (TX + .30, Y + .795, TZ - .27), .035, .045, .15, C["clothb"], 7)                                                                          # basil in a cup
+for _ in range(9): blob(past, (TX + .30 + R.uniform(-.05, .05), Y + .98 + R.uniform(-.04, .06), TZ - .27 + R.uniform(-.05, .05)), .035, C["leaf2"], 1, .2)
+for a in range(3): rod(past, (TX - .06 + .05 * (a - 1), Y + .895, TZ - .29), (TX - .03 + .05 * (a - 1), Y + .905, TZ - .16), .008, C["wood"], 3)       # cuts in the bread
+rod(past, (TX - .22, Y + .80, TZ - .30), (TX - .20, Y + .80, TZ - .10), .010, C["iron"], 3)
+bask = (7.24, Y + .03, -3.74); cone(past, bask, .13, .17, .16, C["rope"], 9)                                                                        # her wool, beside the rocking chair
+for dx, dz, c in ((-.05, .02, "clothr"), (.06, .03, "clothb"), (.0, -.05, "cloth")): blob(past, (bask[0] + dx, bask[1] + .18, bask[2] + dz), .07, C[c], 1, .04, 2)
+rod(past, (bask[0] - .1, bask[1] + .1, bask[2]), (bask[0] + .04, bask[1] + .38, bask[2] + .05), .007, C["wood2"], 3); rod(past, (bask[0] + .1, bask[1] + .1, bask[2]), (bask[0] - .02, bask[1] + .38, bask[2] + .03), .007, C["wood2"], 3)
+for k in range(3): cone(past, (6.95, Y + .035 + .006 * k, -3.45), .62 - .17 * k, .62 - .17 * k, .008, C[("clothb", "cloth", "clothr")[k]], 16)      # a round rug
+rod(past, (8.45, Y + 1.98, HB + .24), (9.8, Y + 1.98, HB + .24), .012, C["iron"], 4)                                                               # pans and garlic over the hearth
+for x, r in ((8.65, .10), (8.95, .13)): cone(past, (x, Y + 1.70, HB + .25), r, r, .035, C["brass"], 11, 0, (math.pi / 2, 0, 0)); rod(past, (x, Y + 1.70 + r, HB + .26), (x, Y + 1.97, HB + .26), .010, C["iron"], 3)
+for k in range(7): blob(past, (9.5 + .035 * (-1) ** k, Y + 1.90 - .055 * k, HB + .28), .042, C["white"], .9, .1)
+cone(past, (9.12, Y + .34, HB + .68), .13, .15, .17, C["iron"], 10); rod(past, (9.12, Y + .5, HB + .68), (9.12, Y + .8, HB + .6), .010, C["iron"], 3)     # the pot on the fire
+for x, c in ((8.5, "white"), (9.72, "white")): cone(past, (x, Y + 1.33, HB + .32), .02, .10, .012, C[c], 10, 0, (1.35, 0, 0))
+for k in range(9): box(past, (8.43 + .17 * k, Y + 1.22, HB + .625), (.10, .06, .006), C["white"], (0, 0, math.pi / 4))                              # lace along the mantelpiece
+for k in range(4):
+    for c, w in (("clothb", .10),): bx(past, 4.865, 5.735, Y + .531, Y + .534, HB + .72 + k * .16, HB + .76 + k * .16, C[c])                        # stripes of the blanket
+sh = (7.15, Y + .03, HF - .29); [box(past, (sh[0] + s, sh[1] + .04, sh[2]), (.09, .07, .22), C["wood2"], (0, .15 * s, 0)) for s in (-.07, .08)]      # two pairs of shoes by the door, one small
+[box(past, (6.35 + s, Y + .06, HF - .28), (.07, .05, .15), C["clothr"], (0, .3 * s, 0)) for s in (-.05, .06)]
+R.setstate(keep)
+
 # garden: fig tree with a swing, washing line
 def tree(g, x, y, z, alive, s=1.0):
     rod(g, (x, y, z), (x + .1 * s, y + 1.3 * s, z), .17 * s, C["wood"] if alive else C["rot"], 7, r1=.11 * s)
@@ -223,7 +251,7 @@ def tree(g, x, y, z, alive, s=1.0):
             for _ in range(3):
                 r = R.uniform(.38, .6) * s; q = [q + R.uniform(-.3, .3) * s for q in e]
                 if x > HX1: q[0] = max(q[0], HX1 + .4 + r)      # keep the leaves out of the house
-                blob(g, q, r, pick("leaf", "leaf2"), .8, .14, 2, vary=.16)
+                wind(y + .7 * s, 2.2 * s, .5); blob(g, q, r, pick("leaf", "leaf2"), .8, .14, 2, vary=.16); still()
         else:
             for _ in range(3): rod(g, e, tuple(q + R.uniform(-.4, .5) * s for q in e), .022 * s, C["rot"], 3, r1=.006)
 FX, FZ = 11.55, -2.3
@@ -233,7 +261,10 @@ for s in (-.2, .2): rod(swing, (s, 0, 0), (s, -1.7, 0), .012, C["rope"], 3)
 box(swing, (0, -1.7, 0), (.52, .04, .2), C["wood2"])
 rod(past, (10.35, Y + 2.24, FZ + .25), (11.65, Y + 2.2, FZ + .1), .05, C["wood"], 5)
 rod(past, (12.45, Y, .5), (12.45, Y + 1.55, .5), .03, C["wood"], 5); rod(past, (10.6, Y, .5), (10.6, Y + 1.55, .5), .03, C["wood"], 5); rope(past, (10.6, Y + 1.5, .5), (12.45, Y + 1.5, .5), .06, C["rope"], .008)
-for x, wd, h, c in ((10.95, .42, .55, "white"), (11.45, .3, .42, "clothr"), (11.98, .5, .62, "cloth")): box(past, (x, Y + 1.46 - h / 2, .5), (wd, h, .015), C[c], (.07, 0, .02))
+for x, wd, h, c in ((10.95, .42, .55, "white"), (11.45, .3, .42, "clothr"), (11.98, .5, .62, "cloth")):     # washing, cut in strips so that it can billow
+    wind(Y + 1.46, -.6, 2.6)
+    for k in range(5): past.poly([(x + s * wd / 2, Y + 1.46 - h * t, .5) for s, t in ((-1, k / 5), (1, k / 5), (1, (k + 1) / 5), (-1, (k + 1) / 5))][::-1], C[c])
+    still(); [rod(past, (x + s * wd * .42, Y + 1.43, .5), (x + s * wd * .42, Y + 1.52, .5), .012, C["wood2"], 3) for s in (-1, 1)]
 tree(past, -2.6, 0, -3.3, True, 1.0); tree(now, -2.6, 0, -3.3, False, 1.0)
 tree(past, 1.1, .0, -3.0, True, .8); tree(now, 1.1, .0, -3.0, False, .8)
 
@@ -301,6 +332,9 @@ blob(cat, (0, .12, 0), .17, C["catw"], .85, .04, 2, sx=1.35); blob(cat, (.06, .1
 blob(cat, (-.23, .22, .05), .105, C["catw"], .95, .03, 2); blob(cat, (-.22, .27, .03), .075, C["cato"], .8, .03, 2)
 for s in (-.045, .055): cone(cat, (-.235 + s, .295, .045), .035, .001, .075, C["cato"], 4)
 for s in (-.262, -.205): box(cat, (s, .225, .149), (.028, .007, .01), C["dark"])
+ch = Group("cat_head", (-3.56, .54, 1.98)); hd = [i for i in range(len(cat.c)) if max(cat.v[3 * i + k][0] for k in range(3)) < -.115 and min(cat.v[3 * i + k][1] for k in range(3)) > .115]     # its head turns by itself
+for i in hd: ch.v += [(x + .21, y - .22, z - .03) for x, y, z in cat.v[3 * i:3 * i + 3]]; ch.w += cat.w[3 * i:3 * i + 3]; ch.c.append(cat.c[i]); ch.e.append(cat.e[i])
+cat.v = [p for i in range(len(cat.c)) if i not in hd for p in cat.v[3 * i:3 * i + 3]]; cat.w = cat.w[:len(cat.v)]; cat.c, cat.e = [c for i, c in enumerate(cat.c) if i not in hd], [c for i, c in enumerate(cat.e) if i not in hd]
 tail = Group("cat_tail", (-3.13, .4, 2.0)); pr = (0, 0, 0)
 for k in range(1, 8):
     q = (.17 * math.sin(k * .42), -.02 * k + .004 * k * k, .035 * k); rod(tail, pr, q, .032 - .002 * k, C["cato"] if k % 2 else C["catw"], 5); pr = q
@@ -310,10 +344,10 @@ for _ in range(1500):
     a, t = R.uniform(0, TAU), math.sqrt(R.random()) * .83; k = coast(a); x, z = IC[0] + math.cos(a) * IR[0] * t * k, IC[1] - math.sin(a) * IR[1] * t * k
     if T0 - .2 < x < T1 + .2 and TZ0 < z < TZ1 + .15 or -.3 < x < 2.7 and abs(z) < .95 or path_d(x, z) < .62 or math.hypot(x - LX, z - LZ) < 1.6: continue
     h = land_h(x, z)
-    for _ in range(3):
-        a2 = R.uniform(0, TAU); rod(past, (x, h - .02, z), (x + .07 * math.cos(a2), h + R.uniform(.12, .27), z + .07 * math.sin(a2)), .02, tint(pick("grass", "grass2", "leaf2")), 3, r1=.002)
+    wind(h - .03, .27, 1, True); tuft(past, x, h, z)
     if R.random() < .3: blob(past, (x + .05, h + .24, z), .045, pick("pink", "white", "white", "scarf", "oil"), 1, .15)
     if R.random() < .3: rod(now, (x, h - .02, z), (x + R.uniform(-.1, .1), h + R.uniform(.12, .32), z), .012, C["rot"], 3, r1=.002)
+    still()
 for x, z in ((-4.7, 1.25), (-3.0, -.35), (-1.7, -.6)):      # little lanterns along the path
     rod(past, (x, 0, z), (x, .5, z), .025, C["iron"], 4); box(past, (x, .6, z), (.12, .18, .12), C["glass"], emit=1.0); cone(past, (x, .69, z), .1, .01, .08, C["iron"], 4)
     rod(now, (x, 0, z), (x + .12, .35, z), .025, C["rot"], 4)
@@ -322,12 +356,14 @@ for x, z in ((-4.7, 1.25), (-3.0, -.35), (-1.7, -.6)):      # little lanterns al
 body = Group("keeper_body")
 cone(body, (0, .12, 0), .30, .255, .22, C["coat2"], 9, caps=True); cone(body, (0, .34, 0), .255, .15, .50, C["coat"], 9)
 for k in range(3): blob(body, (.0, .42 + .14 * k, .245 - .032 * k), .02, C["brass"], 1, .02)
-cone(body, (0, .79, 0), .175, .15, .11, C["scarf"], 9); box(body, (.09, .68, .19), (.09, .26, .035), C["scarf"], (-.18, 0, .08))
-rod(body, (.17, .74, 0), (.31, .54, .13), .058, C["coat"], 6); blob(body, (.33, .51, .15), .05, C["skin"], 1, .04)
-rod(body, (-.17, .74, 0), (-.27, .47, .03), .058, C["coat"], 6); blob(body, (-.275, .44, .035), .05, C["skin"], 1, .04)
-blob(body, (0, 1.0, .015), .155, C["skin"], 1.0, .02, 2, vary=.03); blob(body, (0, 1.0, -.045), .155, (.55, .53, .50), 1.0, .05, 2)
-cone(body, (0, 1.07, 0), .175, .185, .09, C["coat2"], 10); cone(body, (0, 1.16, 0), .20, .16, .05, C["coat"], 10); box(body, (0, 1.075, .17), (.24, .025, .13), C["dark"], (.2, 0, 0)); box(body, (0, 1.125, .182), (.055, .055, .02), C["brass"])
-for s in (-.055, .055): blob(body, (s, 1.01, .155), .016, C["dark"], 1.2, 0)
+cone(body, (0, .79, 0), .175, .15, .11, C["scarf"], 9); wind(.80, -.3, 1.2); [body.poly([(.045, .81 - .055 * k, .19 + .012 * k), (.135, .81 - .055 * k, .19 + .012 * k), (.137, .755 - .055 * k, .202 + .012 * k), (.043, .755 - .055 * k, .202 + .012 * k)][::-1], C["scarf"]) for k in range(5)]; still()
+# arms that hang from the shoulder: his hands are at (.16, -.23, .15) and (-.105, -.30, .035) from it
+armr = Group("keeper_arm_r", (.17, .74, 0)); rod(armr, (0, 0, 0), (.14, -.20, .13), .058, C["coat"], 6); cone(armr, (.125, -.185, .115), .062, .062, .03, C["coat2"], 6, 0, (.5, 0, -.5)); blob(armr, (.16, -.23, .15), .05, C["skin"], 1, .04)
+arml = Group("keeper_arm_l", (-.17, .74, 0)); rod(arml, (0, 0, 0), (-.10, -.27, .03), .058, C["coat"], 6); blob(arml, (-.105, -.30, .035), .05, C["skin"], 1, .04)
+head = Group("keeper_head", (0, .88, 0)); blob(head, (0, .12, .015), .155, C["skin"], 1.0, .02, 2, vary=.03); blob(head, (0, .12, -.045), .155, (.55, .53, .50), 1.0, .05, 2)
+blob(head, (0, .105, .172), .030, C["skin"], .9, .03); blob(head, (0, .045, .115), .092, (.62, .60, .56), .85, .06, 2, sx=1.05, sz=.75)                       # nose and beard
+for s in (-.055, .055): blob(head, (s, .13, .155), .016, C["dark"], 1.2, 0); box(head, (s, .165, .162), (.06, .014, .02), (.62, .60, .56), (0, 0, -s * 3)); box(head, (s * .62, .078, .172), (.065, .024, .03), (.66, .64, .60), (0, 0, s * 5))
+cap = Group("keeper_cap", (0, 1.06, 0)); cone(cap, (0, .01, 0), .175, .185, .09, C["coat2"], 10); cone(cap, (0, .10, 0), .20, .16, .05, C["coat"], 10); box(cap, (0, .015, .17), (.24, .025, .13), C["dark"], (.2, 0, 0)); box(cap, (0, .065, .182), (.055, .055, .02), C["brass"])
 boot = Group("keeper_boot"); box(boot, (0, .06, .03), (.13, .13, .23), C["dark"])
 lan = Group("keeper_lantern"); box(lan, (0, -.17, 0), (.11, .17, .11), C["glass"], emit=1.0); cone(lan, (0, -.085, 0), .09, .02, .07, C["iron"], 6); cone(lan, (0, -.28, 0), .085, .085, .03, C["iron"], 6); rod(lan, (0, -.02, 0), (0, .02, 0), .012, C["iron"], 3)
 
