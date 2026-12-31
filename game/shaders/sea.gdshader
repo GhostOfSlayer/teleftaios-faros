@@ -7,7 +7,7 @@ uniform int isle_n = 0;                            // square rocks: centre and h
 uniform vec4 isles[6];
 uniform int level = 0;                             // 0 plain sea, 1 the high sea with a hole in it, 2 the low sea inside the hole
 uniform float calm = 1.0;
-uniform vec3 deep_night = vec3(0.010, 0.040, 0.060);
+uniform vec3 deep_night = vec3(0.013, 0.046, 0.068);
 uniform vec3 deep_day = vec3(0.035, 0.13, 0.20);
 uniform vec3 low = vec3(0.055, 0.135, 0.250);        // the sky it mirrors, see sky.gdshader
 uniform vec3 day_low = vec3(1.0, 0.55, 0.30);
@@ -66,8 +66,8 @@ void fragment() {
 	vec3 col = mix(deep, skyc, clamp(fres * 0.9 + 0.12 + n.x * 0.5, 0.0, 1.0));
 	col += moon_tint * pow(max(dot(r, normalize(moon_dir)), 0.0), 150.0) * moon_path * (1.0 - dawn);
 	col += sun_tint * pow(max(dot(r, normalize(sun_dir)), 0.0), 40.0) * dawn;
-	float gleam = !fine ? 0.0 : soft(wp.xz * vec2(1.1, 2.6) + vec2(TIME * 0.25, -TIME * 0.12)) * soft(wp.xz * vec2(2.9, 5.3) - vec2(TIME * 0.4, 0.0));
-	col += (low * 0.9 + 0.01) * smoothstep(0.42, 0.72, gleam) * mix(0.55, 0.25, dawn);
+	float gleam = !fine ? 0.0 : soft(wp.xz * vec2(0.9, 4.2) + vec2(TIME * 0.25, -TIME * 0.12)) * soft(wp.xz * vec2(2.6, 9.0) - vec2(TIME * 0.4, 0.0));
+	col += (low * 0.9 + 0.01) * smoothstep(0.42, 0.72, gleam) * mix(0.34, 0.25, dawn);
 	float a = atan(-(wp.z - shore.y) / shore.w, (wp.x - shore.x) / shore.z);
 	float coast = length((wp.xz - shore.xy) / shore.zw) / (1.0 + 0.06 * sin(3.0 * a + 1.0) + 0.045 * sin(7.0 * a + 0.5) + 0.02 * sin(13.0 * a));
 	float size = min(shore.z, shore.w);

@@ -188,7 +188,7 @@ func _choose() -> void:
 	tw.tween_method(set_lamp, 0.0, 1.25, 1.1)
 	tw.parallel().tween_property(beam, "aim", 0.0, 2.5)
 	tw.parallel().tween_property(beam, "x", to, 2.0).set_trans(Tween.TRANS_SINE)
-	awaken(tw, 2.8)
+	awaken(tw, 2.8, false)
 	tw.tween_interval(0.3)
 	tw.tween_callback(_lit)
 

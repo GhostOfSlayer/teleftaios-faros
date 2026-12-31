@@ -131,7 +131,7 @@ for g, zs, ze in ((cut, HF + .28, ZM), (past, HB - .28, ZM)):       # tiled roof
             for q in (q1, q2): g.poly(q if g is cut else q[::-1], col)
 for g, za, zb in ((cut, HF - .02, ZM), (past, HB + .02, ZM)):      # boards under the tiles
     for k in range(6):
-        t0, t1 = k / 6, (k + 1) / 6 - .012; q = lambda x, t: (x, Y + HH - .06 + (RY - HH + .02) * t, za + (zb - za) * t); w = [q(HX0 + .1, t0), q(HX1 - .1, t0), q(HX1 - .1, t1), q(HX0 + .1, t1)]; past_c = C["wood2"] if k % 2 else C["wood"]; g.poly(w, past_c)
+        t0, t1 = k / 6, (k + 1) / 6; q = lambda x, t: (x, Y + HH - .06 + (RY - HH + .02) * t, za + (zb - za) * t); w = [q(HX0 + .1, t0), q(HX1 - .1, t0), q(HX1 - .1, t1), q(HX0 + .1, t1)]; past_c = C["wood2"] if k % 2 else C["wood"]; g.poly(w, past_c)
 bx(past, HX0 - .25, HX1 + .25, Y + RY + .03, Y + RY + .14, ZM - .09, ZM + .09, C["tile2"])
 bx(past, 8.95, 9.45, Y + 3.32, Y + 4.25, -3.75, -3.25, C["white"]); bx(past, 8.88, 9.52, Y + 4.25, Y + 4.37, -3.82, -3.18, C["tile"])
 for a, b in WIN:

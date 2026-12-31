@@ -48,6 +48,7 @@ def tiles(g, x0, x1, ys, ye, zs, ze, flip, n=8, w=.36):
             P = lambda x, t, u: (x, ys + (ye - ys) * t + u, zs + (ze - zs) * t); col = tint(pick("tile", "tile", "tile2"), .12)
             for q in ([P(xa, t0, .02), P(xm, t0, .085), P(xm, t1, .05), P(xa, t1, -.01)], [P(xm, t0, .085), P(xb, t0, .02), P(xb, t1, -.01), P(xm, t1, .05)]): g.poly(q[::-1] if flip else q, col)
 
+@piece
 def text(g, s, x, y, z, size, col, emit=0.0):            # real letters, from the game's own font
     cu = bpy.data.curves.new("t", "FONT"); cu.body = s; cu.font = bpy.data.fonts.load(FONT, check_existing=True); cu.size = size; cu.align_x = "CENTER"; cu.resolution_u = 2
     ob = bpy.data.objects.new("t", cu); me = ob.to_mesh(); me.calc_loop_triangles()

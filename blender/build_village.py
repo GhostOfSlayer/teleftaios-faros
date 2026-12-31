@@ -210,7 +210,7 @@ for x in (SX0, SX1 - .2):
     bx(past, x, x + .2, F, F + SH, SB + .2, SF - .2, C["white"])
     for s in (x, x + .2): t = [(s, F + SH, SF), (s, F + SH, SB), (s, F + SRY, SZM)]; past.poly(t if s > x else t[::-1], C["white"])
 for g, za, zb in ((cut, SF - .02, SZM), (past, SB + .02, SZM)):      # boards under the tiles
-    for k in range(6): t0, t1 = k / 6, (k + 1) / 6 - .012; q = lambda x, t: (x, F + SH - .04 + (SRY - SH + .0) * t, za + (zb - za) * t); g.poly([q(SX0 + .1, t0), q(SX1 - .1, t0), q(SX1 - .1, t1), q(SX0 + .1, t1)], C["wood2"] if k % 2 else C["wood"])
+    for k in range(6): t0, t1 = k / 6, (k + 1) / 6; q = lambda x, t: (x, F + SH - .04 + (SRY - SH + .0) * t, za + (zb - za) * t); g.poly([q(SX0 + .1, t0), q(SX1 - .1, t0), q(SX1 - .1, t1), q(SX0 + .1, t1)], C["wood2"] if k % 2 else C["wood"])
 tiles(cut, SX0 - .25, SX1 + .25, F + SH - .12, F + SRY + .05, SF + .25, SZM, False); tiles(past, SX0 - .25, SX1 + .25, F + SH - .12, F + SRY + .05, SB - .25, SZM, True)
 bx(past, SX0 - .25, SX1 + .25, F + SRY + .03, F + SRY + .14, SZM - .09, SZM + .09, C["tile2"])
 for x in (17.7, 18.5): bx(past, x, x + .14, F + SRY, F + SRY + .85, SZM - .12, SZM + .12, C["white"])

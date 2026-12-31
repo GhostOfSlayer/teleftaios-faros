@@ -67,6 +67,7 @@ var quality := 0
 var finest := 0                # phones in a browser never get the glow
 var hour := 0                  # which sky, see mood.gd; the number of the night unless set
 var wake := 2.0                # what the light brings back: 0 to 1 it rises, 1 to 2 its lamps are lit
+var showing := false           # the camera goes to see it
 var bloom := 1.0               # the music of a place waits for its walls
 var lift := 0.0                # how far the picture is raised so that the dial does not cover the light
 var resumed := {}              # what this night went on from, until it begins
@@ -77,6 +78,7 @@ var test := false
 var steady := false            # pictures are taken: the quality stays
 var test_clock := 0.0
 var extra := {}
+var notice := Vector3.INF     # something he has just seen from the corner of his eye
 var petted := 0.0              # seconds of stroking the cat that are left
 var tail_time := 0.0
 var shove := 0.0               # he is pushing something
@@ -831,18 +833,20 @@ func _burn(place: String, rope: String, again: bool) -> void:
 
 ## The first light of a place. It runs over the ground and the grass comes up behind it, then the walls
 ## stand up from the middle outwards, then their lamps are lit one by one, and only then there is music.
-func awaken(tw: Tween, spread := 2.4) -> void:
+func awaken(tw: Tween, spread := 2.4, follow := true) -> void:
 	tw.tween_callback(func() -> void:
+		showing = follow
 		bloom = 0.0
 		set_wake(0.0))
 	tw.tween_property(beam, "on", 1.0, spread).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_callback(play.bind("rise", -5.0)).set_delay(spread * 0.45)
-	tw.parallel().tween_method(set_wake, 0.0, 1.0, 3.4).set_delay(spread * 0.5)
+	tw.parallel().tween_method(set_wake, 0.0, 1.0, 3.9).set_delay(spread * 0.5)
 	tw.tween_callback(Shell.buzz.bind(25))
 	tw.tween_method(set_wake, 1.0, 2.0, 1.1)
 	tw.parallel().tween_property(self, "bloom", 1.7, 0.8)
 	tw.tween_callback(func() -> void:                  # it swells once, then stays with him quietly
 		set_wake(2.0)
+		get_tree().create_timer(1.6, false).timeout.connect(func() -> void: showing = false)
 		create_tween().tween_property(self, "bloom", 1.0, 7.0).set_delay(2.0))
 
 func set_wake(v: float) -> void:
@@ -941,6 +945,10 @@ func _camera(dt: float, snap: bool) -> void:
 	var v := view(tall)
 	var f: Vector3 = v[0]
 	var dist: float = v[1]
+	if showing:                               # all of the light, and slowly nearer while the walls rise
+		var c := beam.centre()
+		f = f.lerp(Vector3(c.x, maxf(nav.height(c), 0.0) + lerpf(1.6, 1.2, tall), c.y - 0.6), 0.9)
+		dist = clampf(beam.r.x * 1.45 / (tan(deg_to_rad(cam.fov / 2.0)) * minf(s.x / s.y, 1.35)), 11.0, 26.0) * lerpf(1.08, 0.96, wake / 2.0)
 	var r := 1.0 if snap else 1.0 - exp(-1.9 * dt)
 	cam_focus = cam_focus.lerp(f, r)
 	cam_dist = lerpf(cam_dist, dist, r)
@@ -996,6 +1004,8 @@ func _interest() -> Vector3:
 		return keeper.position + s.normalized() * 40.0 + Vector3(0, 4.0, 0) if dawn > 0.12 else Vector3.INF
 	if state == KINDLING or at_rope != "":
 		return Vector3(beam.centre().x, nav.height(beam.centre()) + 1.2, beam.centre().y) if beam.on > 0.05 else parts.lamp.global_position
+	if notice != Vector3.INF:
+		return notice
 	var best := Vector3.INF
 	var near := 3.6
 	for s: String in spots:

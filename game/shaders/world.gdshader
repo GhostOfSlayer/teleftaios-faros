@@ -32,11 +32,11 @@ void vertex() {
 		if (UV.y > 0.0) p.y -= UV.y * smoothstep(0.80, 0.99, far) * (1.0 - dawn);      // blades that sprout as the light reaches them
 		else if (rises && wake < 1.0) {
 			float stand = p.x > raised.x && p.x < raised.y && p.z < raised.z ? raised.w : ground;
-			if (p.y > stand + 0.09) {
-				float k = clamp(wake * 1.85 - 0.50 * min(length((p.xz - beam_c) / beam_r), 1.0) - 0.35 * (0.5 + 0.25 * sin(p.x * 1.3 + 1.0) + 0.25 * sin(p.z * 1.7 + p.x * 0.6)), 0.0, 1.0);
+			if (UV2.y > stand + 0.09) {      // floors are there at once; every stone and tile comes up by itself, the low ones first
+				float k = clamp(wake * 2.5 - UV2.x * 1.5, 0.0, 1.0);
 				float q = k - 1.0;
-				float up = 1.0 + 2.1 * q * q * q + 1.1 * q * q;      // a little too far, and back
-				p.y = max(stand - 0.12, p.y - 4.7 * (1.0 - up));
+				float up = 1.0 + 1.9 * q * q * q + 0.9 * q * q;      // a little too far, and back
+				p.y -= (UV2.y - stand + 0.4) * (1.0 - up);
 				rising = 4.0 * k * (1.0 - k);
 			}
 		}
@@ -63,7 +63,7 @@ void fragment() {
 		float grid = bayer2(FRAGCOORD.xy * 0.5) * 0.25 + bayer2(FRAGCOORD.xy) + 0.03;
 		if (ghost < grid) discard;
 	}
-	if (front_wall && wp.y > cut_y) {
+	if (front_wall && wp.y > cut_y && !IN_SHADOW_PASS) {       // it still keeps the moon out of the room
 		float h = fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453);
 		if (h < cutaway * 1.02) discard;
 	}

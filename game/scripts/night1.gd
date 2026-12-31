@@ -12,6 +12,7 @@ var locked_times := 0
 var said_rotten := false
 var sea_time := 0.0
 var answered := false
+var traces := Traces.new(self) # someone is still at home, see traces.gd
 var sea_look := 0.0            # seconds left of the camera looking out to sea
 
 
@@ -35,6 +36,7 @@ func setup() -> void:
 	set_raised(Vector4(2.6, 99.0, 1.5, 1.5))
 	add_fireflies(16)
 	add_smoke([Vector3(9.2, 5.87, -3.5)] as Array[Vector3])
+	add_child(traces)
 	answer_halo = _halo(Vector3(20, 0.6, -62), 7.0, Vector3(1.0, 0.75, 0.42))
 	keeper.nav = nav
 	keeper.place(Vector2(-4.6, 1.0), -0.6)
@@ -71,7 +73,7 @@ func mix_levels() -> Dictionary:
 		sea = 0.62 - 0.22 * cut,
 		drone = 0.55 * (1.0 - 0.7 * near) * (1.0 - 0.6 * dawn),
 		lullaby = near * (0.42 + 0.25 * cut),
-		hum = near * door * (0.75 if state != READING else 0.35),
+		hum = near * door * (0.75 if state != READING else 0.35) * traces.voice,
 	}
 
 func inside() -> bool:
@@ -163,7 +165,7 @@ func kindle() -> void:
 		ui.drops = 4)
 	tw.tween_method(set_lamp, 0.0, 1.25, 1.1)
 	tw.tween_interval(0.35)
-	awaken(tw, 2.8)
+	awaken(tw, 2.8, false)
 	tw.tween_interval(0.3)
 	tw.tween_callback(func() -> void:
 		state = PLAY
@@ -173,7 +175,7 @@ func kindle() -> void:
 
 func tick(dt: float) -> void:
 	parts.past_door.rotation.y = lerp_angle(parts.past_door.rotation.y, 1.75 if land.unbolted else 0.0, 1.0 - exp(-5.0 * dt))
-	parts.past_rocker.rotation.z = 0.10 * sin(time * 1.55)
+	parts.past_rocker.rotation.z = 0.10 * sin(time * 1.55) * traces.rocking
 	parts.past_swing.rotation.x = 0.20 * sin(time * 1.35)
 	var pulse := 0.35 + 0.35 * sin(time * 2.6)
 	mats.item.set_shader_parameter("highlight", pulse if not read_letter else 0.0)
