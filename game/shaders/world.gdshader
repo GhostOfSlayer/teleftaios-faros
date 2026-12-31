@@ -12,6 +12,7 @@ uniform bool rises = false;    // it stands up out of the ground the first time 
 uniform float wake = 2.0;      // 0 to 1 the walls rise, 1 to 2 the lamps in them are lit one by one
 uniform float ground = 0.0;
 uniform vec4 raised = vec4(0.0, -1.0, 0.0, 0.0);   // x from, x to, z up to, height of the terrace
+uniform bool plain_edge = false;    // see strong_edge
 uniform float haze = 0.05;     // low mist from the sea, only where it is dark
 uniform vec3 haze_tint = vec3(0.45, 0.60, 0.80);
 global uniform float cutaway;
@@ -109,5 +110,10 @@ void fragment() {
 	e += vec3(0.45, 0.62, 1.0) * aim_ring(wp, TIME) * 0.8;
 	e += col * highlight * vec3(1.0, 0.8, 0.45);
 	if (ghost > 0.0) { ALBEDO = vec3(0.0); e = vec3(0.30, 0.46, 0.85) * (0.75 + 0.5 * dot(col, vec3(0.33))) + col * lamp * COLOR.a * vec3(0.9, 0.5, 0.2); }
+	if (plain_edge) {
+		vec2 s = strong_edge(wp);
+		ALBEDO *= 1.0 - s.y;
+		e = mix(mix(e, vec3(0.0), s.y), vec3(1.5, 1.45, 1.25), s.x);
+	}
 	EMISSION = e;
 }

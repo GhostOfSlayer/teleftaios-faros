@@ -188,8 +188,11 @@ func use(s: String) -> void:
 			get_tree().create_timer(2.0, false).timeout.connect(func() -> void: ui.say("h_sit", 5.0))
 			_the_end("home", 8.5, ["h_dawn"], 6.0)
 
+func can_walk() -> bool:
+	return choice not in ["harbour", "sea"]
+
 func go_to(p: Vector2) -> void:
-	if choice not in ["harbour", "sea"]: super(p)     # there he stays at the rope to the end
+	if can_walk(): super(p)     # there he stays at the rope to the end
 
 func blocked(to: Vector2) -> String:
 	return "stairs" if land.on_terrace(to) else "dark_wall"
@@ -360,7 +363,6 @@ func _search(dt: float) -> void:
 	stuck = 0.0
 	found += 1
 	play("answer", -2.0, FAR_NOTES[found - 1])
-	caption("cap_answer")
 	Shell.buzz(25)
 	create_tween().tween_method(_shine.bind(i), 1.4, 1.6, 0.5)
 	if found == 1: ui.say("s_one", 4.0)

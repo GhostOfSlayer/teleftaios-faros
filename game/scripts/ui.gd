@@ -60,6 +60,8 @@ var hand := 0.0                      # "drag here" hint
 var thought_key := ""
 var thought_left := 0.0
 var thought_high := false            # on a wide screen, while the light is turned, words stand above the scene
+var keys := false                    # the player uses a keyboard or a gamepad
+var heard: Array[Dictionary] = []    # captions: {text, left}
 var help_button := Button.new()     # ask for one step of help
 var help_on := false
 var help_step := 0                   # steps given, and how many there are
@@ -148,7 +150,7 @@ func _ready() -> void:
 	end1.add_theme_font_size_override("font_size", 54)
 	end2.add_theme_font_size_override("font_size", 30)
 	for b: Button in [next, again]:
-		_style_button(b, 30)
+		style_button(b, 30)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.custom_minimum_size = Vector2(360, 84)
 		end_box.add_child(b)
@@ -160,7 +162,7 @@ func _ready() -> void:
 	nights.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	nights.add_theme_constant_override("separation", 14)
 	root.add_child(nights)
-	_style_button(fresh, 26)
+	style_button(fresh, 26)
 	fresh.anchor_left = 0.5
 	fresh.anchor_right = 0.5
 	fresh.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -194,12 +196,12 @@ func _ready() -> void:
 	cols.add_theme_constant_override("separation", 20)
 	rows.add_child(cols)
 	for b: Button in [ask_no, ask_yes]:
-		_style_button(b, 29)
+		style_button(b, 29)
 		b.custom_minimum_size = Vector2(0, 84)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cols.add_child(b)
 
-	_style_button(here, 31)
+	style_button(here, 31)
 	here.anchor_left = 0.5
 	here.anchor_right = 0.5
 	here.anchor_top = 0.13
@@ -211,7 +213,7 @@ func _ready() -> void:
 	here.visible = false
 	root.add_child(here)
 
-	_style_button(help_button, 34)
+	style_button(help_button, 34)
 	help_button.text = "?"
 	help_button.position = HELP_AT - Vector2(38, 38)
 	help_button.custom_minimum_size = Vector2(76, 76)
@@ -221,6 +223,7 @@ func _ready() -> void:
 
 	root.move_child(canvas, -1)
 	add_to_group("faros_ui")
+	add_to_group("faros_choices")
 	restyle()
 
 ## The words again, after the language or their size was changed in the menu.
@@ -250,13 +253,17 @@ func _label(root: Control, l: Label, size: int, col: Color, y: float) -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(l)
 
-func _style_button(b: Button, size: int) -> void:
+static func style_button(b: Button, size: int) -> void:
 	for s: String in ["normal", "hover", "pressed", "focus"]:
 		var f := StyleBoxFlat.new()
 		f.bg_color = Color(0.03, 0.06, 0.12, 0.62 if s != "pressed" else 0.9)
 		f.set_corner_radius_all(44)
 		f.set_border_width_all(2)
 		f.border_color = Color(GOLD, 0.75 if s == "hover" else 0.4)
+		if s == "focus":                  # drawn over the others
+			f.draw_center = false
+			f.border_color = Color(1.0, 0.92, 0.72)
+			f.set_border_width_all(5)
 		b.add_theme_stylebox_override(s, f)
 	b.add_theme_font_size_override("font_size", size)
 	b.add_theme_color_override("font_color", GOLD)
@@ -289,6 +296,7 @@ func retext() -> void:
 func say(key: String, secs := 5.5) -> void:
 	if not Texts.T.has(key):
 		return
+	if keys and Texts.T.has(key + "_keys"): key += "_keys"
 	thought_key = key
 	thought.text = Texts.t(key)
 	thought_left = secs
@@ -376,7 +384,7 @@ func offer_nights(count: int, current: int, half_way := false) -> void:
 	for i in count:
 		var b := Button.new()
 		b.text = _numeral(i)
-		_style_button(b, 30)
+		style_button(b, 30)
 		b.custom_minimum_size = Vector2(88, 88)
 		for look: String in ["normal", "hover"]:      # solid, because the tower may stand right behind
 			var f: StyleBoxFlat = b.get_theme_stylebox(look)
@@ -389,8 +397,37 @@ func offer_nights(count: int, current: int, half_way := false) -> void:
 func _numeral(i: int) -> String:
 	return (["Α΄", "Β΄", "Γ΄", "Δ΄"] if Texts.lang == "el" else ["I", "II", "III", "IV"])[i]
 
-func caption(key: String) -> void:
-	pass
+## A sound in words, small, at the upper left.
+func caption(key: String, secs := 3.6) -> void:
+	if not Texts.T.has(key): return
+	for h in heard:
+		if h.key == key:
+			h.left = secs
+			return
+	heard.append({key = key, left = secs, a = 0.0})
+	if heard.size() > 3: heard.pop_front()
+
+func _choices() -> Array:
+	return [ask_no, ask_yes, next, again, fresh] + nights.get_children()
+
+func use_keys(on: bool) -> void:
+	if keys == on: return
+	keys = on
+	hold(false)
+
+## While the menu is open nothing under it can be chosen.
+func hold(on: bool) -> void:
+	for b: Button in _choices(): b.focus_mode = Control.FOCUS_ALL if keys and not on else Control.FOCUS_NONE
+
+func focus_title() -> void:
+	if get_viewport().gui_get_focus_owner() != null: return
+	if nights.visible and nights.get_child_count(): nights.get_child(0).grab_focus()
+	elif fresh.visible: fresh.grab_focus()
+
+func _keep_focus() -> void:
+	if not keys or get_viewport().gui_get_focus_owner() != null: return
+	if ask_box.visible and ask_box.modulate.a > 0.3: ask_no.grab_focus()
+	elif end_box.visible: (next if next.visible else again).grab_focus()
 
 func hush() -> void:
 	thought_left = 0.0
@@ -430,6 +467,11 @@ func _process(dt: float) -> void:
 	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
 	help_button.modulate.a = move_toward(help_button.modulate.a, 0.62 + 0.38 * help_call if help_on and not ask_box.visible and letter.modulate.a < 0.1 else 0.0, dt * 1.5)
 	help_button.visible = help_button.modulate.a > 0.05
+	_keep_focus()
+	for h in heard:
+		h.left -= dt
+		h.a = move_toward(h.a, 1.0 if h.left > 0.0 else 0.0, dt * 3.0)
+	heard = heard.filter(func(h: Dictionary) -> bool: return h.left > 0.0 or h.a > 0.0)
 	tap.self_modulate.a = 0.85 + 0.15 * sin(time * 2.2)
 	_place_title()
 	canvas.queue_redraw()
@@ -446,6 +488,12 @@ func paint(c: Control) -> void:
 		if off > 26.0:                     # it gave way to another: a thread shows what it belongs to
 			c.draw_line(p.move_toward(home, 20.0), home, Color(GOLD, 0.45 * a), 1.5, true)
 			c.draw_circle(home, 3.5, Color(GOLD, 0.8 * a), true, -1, true)
+		if m.get("on", false):             # the one that Enter goes to
+			c.draw_arc(p, 31.0, 0, TAU, 48, Color(1.0, 0.95, 0.82, 0.95), 4.0, true)
+			for i in 4:
+				var out := Vector2.from_angle(TAU * i / 4.0 + PI / 4.0)
+				c.draw_line(p + out * 34.0, p + out * (44.0 + 3.0 * sin(time * 3.0)), Color(1.0, 0.95, 0.82, 0.95), 4.0, true)
+			a = 1.0
 		var k := fmod(time * 0.7, 1.0)
 		c.draw_circle(p, 9.0, Color(GOLD, 0.95 * a), true, -1, true)
 		c.draw_arc(p, 19.0, 0, TAU, 40, Color(GOLD, 0.75 * a), 2.5, true)
@@ -454,6 +502,17 @@ func paint(c: Control) -> void:
 		c.draw_string(c.get_theme_default_font(), Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
 		for i in 5:
 			_drop(c, Vector2(40 + i * 38, 76), i < drops, drops_a)
+	if letter.modulate.a < 0.3:
+		var font := c.get_theme_default_font()
+		var px := roundi(25 * Shell.size)
+		var y := 128.0
+		for h in heard:
+			var words := Texts.t(h.key)
+			var room := minf(s.x - 52.0, 640.0)
+			var size := font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, room, px)
+			c.draw_rect(Rect2(18, y - 4, size.x + 18, size.y + 8), Color(0.012, 0.02, 0.05, 0.72 * h.a))
+			c.draw_multiline_string(font, Vector2(27, y + font.get_ascent(px)), words, HORIZONTAL_ALIGNMENT_LEFT, room, px, -1, Color(PALE, h.a))
+			y += size.y + 14.0
 	if help_button.visible:
 		var ha := help_button.modulate.a
 		if help_call > 0.01:

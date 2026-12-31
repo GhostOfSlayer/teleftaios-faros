@@ -7,6 +7,7 @@ uniform int isle_n = 0;                            // square rocks: centre and h
 uniform vec4 isles[6];
 uniform int level = 0;                             // 0 plain sea, 1 the high sea with a hole in it, 2 the low sea inside the hole
 uniform float calm = 1.0;
+uniform bool plain_edge = false;    // see strong_edge
 uniform vec3 deep_night = vec3(0.013, 0.046, 0.068);
 uniform vec3 deep_day = vec3(0.035, 0.13, 0.20);
 uniform vec3 low = vec3(0.055, 0.135, 0.250);        // the sky it mirrors, see sky.gdshader
@@ -88,4 +89,8 @@ void fragment() {
 	if (level != 2) col = mix(col, mix(haze_tint * 0.42, day_low * 0.85, dawn), clamp(bank, 0.0, 0.7));
 	vec3 hor = mix(low * vec3(1.5, 1.03, 0.92), day_low * 0.95, dawn);
 	ALBEDO = mix(col, hor, smoothstep(25.0, 105.0, dist) * 0.85);
+	if (plain_edge && level != 2) {
+		vec2 s = strong_edge(wp);
+		ALBEDO = mix(mix(ALBEDO, vec3(0.0), s.y), vec3(1.0, 0.97, 0.84), s.x);
+	}
 }

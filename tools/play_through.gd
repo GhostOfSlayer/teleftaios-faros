@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays every way through every night without a screen, by the same taps on marks and ropes a player has.
 ## Run: godot --headless --path game --script ../tools/play_through.gd [-- PATH...]
 ## With "resume" the game is closed and opened again after every move, from what it had saved by then.
+## With "keys" or "pad" no finger touches the screen: everything is done with the keyboard, or with a gamepad.
 ## With "fuzz=N" it makes N random moves on every night instead, also closing the game after each.
 ## With a screen (xvfb-run, --rendering-driver opengl3 --fixed-fps 60) and "shots=DIR" it also takes pictures.
 
@@ -20,6 +21,8 @@ var fuzz := 0
 var opened := 0
 var hints := false             # "hints" tells which help would be given on the way
 var last_hint := ""
+var by := ""                    # "keys" or "pad"
+var down := {}
 
 func _init() -> void:
 	_run.call_deferred()
@@ -33,6 +36,10 @@ func _run() -> void:
 		elif a.begins_with("text="): Shell.size = float(a.substr(5))
 		elif a == "resume": resume = true
 		elif a == "hints": hints = true
+		elif a in ["keys", "pad"]: by = a
+		elif a == "plain":
+			Shell.captions = true
+			Shell.strong = true
 		elif a.begins_with("fuzz="): fuzz = int(a.substr(5))
 		elif a in ["en", "el"]: Texts.lang = a
 		else: wanted.append(a)
@@ -50,7 +57,7 @@ func _play(p: String) -> void:
 	path = p
 	failed = false
 	shot_n = 0
-	Engine.time_scale = 4.0 if shots != "" else 12.0
+	Engine.time_scale = 4.0 if shots != "" or by != "" else 12.0
 	var n := int(p[0])
 	var way := p.substr(2)
 	Save.night = n
@@ -66,7 +73,10 @@ func _play(p: String) -> void:
 	await wait(0.5)
 	await wait(2.5)
 	await shot("title")
-	night._begin()
+	if by != "":
+		await press("ok")
+		await at("begun", func() -> bool: return night.state != Night.TITLE)
+	else: night._begin()
 	if fuzz > 0:
 		await _fuzz()
 		if failed: fails += 1
@@ -221,18 +231,93 @@ func tap(s: String) -> void:              # a spot must be on and in sight, as f
 		print("  out of sight in ", path, ": ", s, " ", p)
 	elif night._spot_at(p) != s:
 		print("  covered in ", path, ": ", s, " by ", night._spot_at(p))
-	night.go_spot(s)
+	if by != "":
+		var tries := 0
+		while night.pick != s and tries < 12:
+			await press("next")
+			tries += 1
+		if night.pick != s: print("  not chosen in ", path, ": ", s, " but ", night.pick)
+		await press("ok")
+		if night.goal != s and night.keeper.at.distance_to(night.spots[s].stand) > 0.6: print("  Enter did not go in ", path, ": ", s)
+	else: night.go_spot(s)
 	await still()
 	await close_and_open()
 
+const KEY := {ok = KEY_ENTER, next = KEY_TAB, right = KEY_RIGHT, left = KEY_LEFT, up = KEY_W, down = KEY_S, west = KEY_A, east = KEY_D, help = KEY_H}
+const PAD := {ok = JOY_BUTTON_A, next = JOY_BUTTON_RIGHT_SHOULDER, right = JOY_BUTTON_DPAD_RIGHT, left = JOY_BUTTON_DPAD_LEFT, help = JOY_BUTTON_Y}
+
+func key(what: String, on: bool) -> void:
+	if down.get(what, false) == on: return
+	down[what] = on
+	if by == "pad":
+		var e: InputEvent
+		if PAD.has(what):
+			e = InputEventJoypadButton.new()
+			e.button_index = PAD[what]
+			e.pressed = on
+		else:
+			e = InputEventJoypadMotion.new()
+			e.axis = JOY_AXIS_LEFT_X if what in ["west", "east"] else JOY_AXIS_LEFT_Y
+			e.axis_value = (-1.0 if what in ["west", "up"] else 1.0) if on else 0.0
+		Input.parse_input_event(e)
+		return
+	var k := InputEventKey.new()
+	k.keycode = KEY[what]
+	k.physical_keycode = KEY[what]
+	k.pressed = on
+	Input.parse_input_event(k)
+
+func press(what: String) -> void:
+	key(what, true)
+	for i in 3: await process_frame
+	key(what, false)
+	for i in 3: await process_frame
+
+func steer(way: Vector2) -> void:            # the four keys, or the stick pushed right over
+	var on := {east = way.x > 0.38, west = way.x < -0.38, up = way.y < -0.38, down = way.y > 0.38}
+	for k: String in on:                      # what is let go comes first, or it would undo the other half of the stick
+		if not on[k]: key(k, false)
+	for k: String in on:
+		if on[k]: key(k, true)
+
+func stroll(p: Vector2) -> void:
+	var clock := 0.0
+	while night.at_rope != "" and clock < 3.0:   # first away from the rope
+		steer(Vector2.DOWN if fmod(clock, 1.0) < 0.5 else Vector2.UP)
+		await process_frame
+		clock += root.get_process_delta_time()
+	clock = 0.0
+	while clock < 25.0 and night.keeper.at.distance_to(p) > 0.4 and night.state in [Night.FIRST_DARK, Night.PLAY]:
+		var to := p
+		for q in night.nav.path(night.keeper.at, p).slice(1):
+			if q.distance_to(night.keeper.at) > 0.3:
+				to = q
+				break
+		if not night.nav.reachable(night.keeper.at, p): to = p
+		steer((to - night.keeper.at).normalized())
+		await process_frame
+		clock += root.get_process_delta_time()
+		if night.walk_block < 0.0: break
+	steer(Vector2.ZERO)
+
 func go(p: Vector2) -> void:
-	night.go_to(p)
+	if by != "": await stroll(p)
+	else: night.go_to(p)
 	await still()
 	await close_and_open()
 
 func turn(x: float) -> void:
-	night._turn(x)
-	await until(func() -> bool: return absf(night.beam.x - x) < 0.02, "light to %.1f" % x)
+	if by != "":
+		var clock := 0.0
+		while absf(night.rope_target - x) > 0.09 and clock < 30.0:
+			key("right" if x > night.rope_target else "left", true)
+			key("left" if x > night.rope_target else "right", false)
+			await process_frame
+			clock += root.get_process_delta_time()
+		key("left", false)
+		key("right", false)
+	else: night._turn(x)
+	await until(func() -> bool: return absf(night.beam.x - x) < (0.02 if by == "" else 0.2), "light to %.1f" % x)
 	await wait(0.8)
 	await close_and_open()
 
@@ -241,7 +326,10 @@ func light(rope: String) -> void:
 	if not await until(func() -> bool: return night.state == Night.ASKING, "question at " + rope): return
 	await wait(0.6)
 	await shot("ask")
-	night._answer(true)
+	if by != "":
+		await press("right")
+		await press("ok")
+	else: night._answer(true)
 	await until(func() -> bool: return night.state == Night.PLAY and night.beam.on > 0.99, "light at " + rope)
 	await wait(1.0)
 	await shot("lit")
@@ -249,7 +337,8 @@ func light(rope: String) -> void:
 func letter(what: String) -> void:
 	if not await until(func() -> bool: return night.state == Night.READING and night.ui.letter.modulate.a > 0.95, "letter " + what): return
 	await shot(what)
-	night._tap(Vector2(100, 100))
+	if by != "": await press("ok")
+	else: night._tap(Vector2(100, 100))
 	await wait(0.2)
 	await close_and_open()
 
@@ -443,7 +532,8 @@ func _cove(way: String) -> void:
 		await wait(2.5)
 		said("log_ramp")
 		await shot("log-ramp")
-		night.go_to(Vector2(18.0, -0.4))
+		if by != "": stroll(Vector2(18.0, -0.4))
+		else: night.go_to(Vector2(18.0, -0.4))
 		await until(func() -> bool: return night.keeper.at.x > 13.8 and night.land.on_log(night.keeper.at), "on the log")
 		await shot("on-the-log")
 		await still()
@@ -539,7 +629,8 @@ func _rock() -> void:
 	await wait(7.0)
 	said("r_tree")
 	await shot("tree")
-	night.go_to(Vector2(16.4, 0.2))
+	if by != "": stroll(Vector2(16.4, 0.2))
+	else: night.go_to(Vector2(16.4, 0.2))
 	await until(func() -> bool: return night.keeper.at.x > 13.9 and night.land.in_boat(night.keeper.at), "in the tree")
 	await shot("climb")
 	await still()
@@ -563,7 +654,8 @@ func _last(way: String) -> void:
 	await wait(1.5)
 	await shot("aim")
 	said("l_" + way)
-	night._choose()
+	if by != "": await press("ok")
+	else: night._choose()
 	await until(func() -> bool: return night.state != Night.KINDLING, "lit")
 	await shot("lit")
 	match way:
@@ -583,8 +675,9 @@ func _last(way: String) -> void:
 					said("b_last")
 					await shot("ten")
 					await close_and_open()
-				if back: night._turn(night.boats[night.LAST].position.x - 0.8)
-				else: night._turn(maxf(-34.0, night.sail - 1.2))
+				var aim: float = night.boats[night.LAST].position.x - 0.8 if back else maxf(-34.0, night.sail - 1.2)
+				if by != "": await turn(aim)
+				else: night._turn(aim)
 				await wait(1.0)
 				if back and not came_back: await shot("the-last")
 				came_back = came_back or back
@@ -608,7 +701,8 @@ func _last(way: String) -> void:
 					if off < least:
 						least = off
 						best = x
-				night._turn(best)
+				if by != "": await turn(best)
+				else: night._turn(best)
 				await until(func() -> bool: return night.found > k, "far light %d" % k, 12)
 				if k == 0: said("s_one")
 				await wait(0.8)

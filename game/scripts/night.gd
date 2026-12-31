@@ -83,11 +83,18 @@ var petted := 0.0              # seconds of stroking the cat that are left
 var tail_time := 0.0
 var hinted := {}               # how many steps of help have been given, for each thing
 var traces: Array[Traces] = []  # who is still at home, see traces.gd
+var pick := ""                # with keys: the mark that Enter goes to
+var picked := false            # and it was the player who chose it
+var walk_block := 0.0          # how long he has been walking into something
+var lit_mats: Array[ShaderMaterial] = []      # what the edge of the light is drawn on
+var heard := {}                # voices one can hear now, for the captions
 var shove := 0.0               # he is pushing something
 
 
 func _ready() -> void:
 	add_to_group("faros_night")
+	add_to_group("faros_ui")
+	Keys.setup()
 	if OS.has_feature("web"):
 		test = str(JavaScriptBridge.eval("location.hash")).begins_with("#test")
 	setup()
@@ -105,6 +112,7 @@ func _ready() -> void:
 	keeper.arrived.connect(_on_arrived)
 	keeper.stepped.connect(func(hard: bool) -> void: play(("step_stone%d" if hard else "step_grass%d") % randi_range(0, 2), -9.0, randf_range(0.92, 1.08)))
 	RenderingServer.global_shader_parameter_set("lamp_pos", parts.lamp.position)
+	restyle()
 	set_wake(2.0)
 	finest = int(OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"))
 	_draw_at(finest)
@@ -133,6 +141,13 @@ func play_night(n: int) -> void:
 	leaving = true
 	Save.store_mid({})
 	if get_tree().current_scene: get_tree().reload_current_scene()
+
+func leave() -> void:                       # what is on the table is no longer what is saved
+	leaving = true
+
+## The menu has changed something.
+func restyle() -> void:
+	for m in lit_mats: m.set_shader_parameter("plain_edge", Shell.strong)
 
 func start_over() -> void:
 	get_tree().paused = false
@@ -367,6 +382,7 @@ func _material(kind: String) -> ShaderMaterial:
 	if not mats.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/world.gdshader")
+		lit_mats.append(m)
 		m.set_shader_parameter("era", {now = 1, blank = 1, now_front = 1, past = 2, front = 2, item = 2, soil = 2, afloat = 2}.get(kind, 0))
 		m.set_shader_parameter("rises", kind in ["past", "front", "item"])
 		m.set_shader_parameter("front_wall", kind in ["front", "now_front"])
@@ -528,6 +544,9 @@ func _mesh(n: String, m: Material) -> MeshInstance3D:
 func _shader(n: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/%s.gdshader" % n)
+	if n in ["world", "sea"]:
+		lit_mats.append(m)
+		m.set_shader_parameter("plain_edge", Shell.strong)
 	return m
 
 func _never_cull(g: GeometryInstance3D) -> void:
@@ -571,7 +590,13 @@ func start_music() -> void:
 	for n: String in levels:
 		sounds[n].play()
 
+const HEARD := ["ignite", "rise", "pour", "door", "chalk", "pin", "scales", "log", "roll", "answer", "bell", "purr"]
+const VOICES := ["hum", "talk", "kids", "prayer", "whistle"]
+const MUSIC := ["drone", "lullaby", "orchard", "cafe", "school", "chapel", "boat"]
+
 func play(n: String, db := 0.0, pitch := 1.0) -> void:
+	if n in HEARD and db > -14.0 or n == "locked" and db == 0.0: caption("cap_" + n)
+	db += linear_to_db(maxf(Shell.effects, 0.0005))
 	for v in voices:
 		if not v.playing:
 			v.stream = load("res://audio/%s.ogg" % n)
@@ -591,12 +616,21 @@ func _mix(dt: float) -> void:
 	for n: String in levels:
 		var to: float = want.get(n, 0.0) * (1.0 if n in ["sea", "drone"] else bloom)
 		levels[n] = lerpf(levels[n], to, 1.0 - exp(-1.6 * dt))
-		sounds[n].volume_db = linear_to_db(maxf(levels[n], 0.0005))
+		sounds[n].volume_db = linear_to_db(maxf(levels[n] * (Shell.music if n in MUSIC else Shell.effects), 0.0005))
+		if n in VOICES:
+			if levels[n] > 0.10 and not heard.get(n, false):
+				heard[n] = true
+				caption("cap_" + n)
+			elif levels[n] < 0.03: heard[n] = false
 
 # ------------------------------------------------------------------ input
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+	if e is InputEventMouseButton and e.pressed: ui.use_keys(false)
+	if (e is InputEventKey or e is InputEventJoypadButton) and e.is_pressed() and not e.is_echo() or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5:
+		Keys.pad = not e is InputEventKey
+		_key(e)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			pressed = true
 			dragged = false
@@ -614,8 +648,94 @@ func _unhandled_input(e: InputEvent) -> void:
 		if dragged and at_rope != "":
 			var w := get_viewport().get_visible_rect().size
 			_turn(press_x + (e.position.x - press_at.x) / minf(w.x, 1000.0) * reach)
-	elif e.is_action_pressed("ui_accept") and state in [TITLE, READING]:
-		_tap(Vector2(-1000, -1000))
+
+## Everything a finger can do, with keys: see keys.gd.
+func _key(e: InputEvent) -> void:
+	var use_it := e.is_action_pressed("ui_accept") or e.is_action_pressed("faros_use")
+	if not use_it and not InputMap.get_actions().any(func(a: StringName) -> bool: return (a.begins_with("faros_") or a in [&"ui_left", &"ui_right", &"ui_up", &"ui_down"]) and e.is_action(a)):
+		return
+	ui.use_keys(true)
+	match state:
+		TITLE, READING:
+			if use_it: _tap(Vector2(-1000, -1000))
+			elif state == TITLE and not e is InputEventJoypadMotion: ui.focus_title()
+		ASKING:
+			if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B: _answer(false)
+		FIRST_DARK, PLAY:
+			if not Keys.told:
+				Keys.told = true
+				ui.caption("keys_pad" if Keys.pad else "keys_how", 9.0)
+			if e.is_action_pressed("faros_help"): help()
+			elif e.is_action_pressed("faros_prev") or e.is_action_pressed("faros_next") and e is InputEventKey and e.shift_pressed: _next_mark(-1)
+			elif e.is_action_pressed("faros_next"): _next_mark(1)
+			elif use_it:
+				if ui.here.visible and not ui.here.disabled and not picked: ui.here.pressed.emit()
+				elif spots.has(pick) and spot_on(pick): go_spot(pick)
+			elif not e is InputEventJoypadMotion:
+				for way: Array in [["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN], ["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT]]:
+					if not e.is_action_pressed(way[0]): continue
+					if at_rope == "": _mark_towards(way[1])
+					elif way[1].x == 0.0: _next_mark(int(way[1].y))
+
+func _next_mark(step: int) -> void:
+	var at := _marks_at()
+	var names := at.keys()
+	if names.is_empty(): return
+	names.sort_custom(func(a: String, b: String) -> bool: return at[a].x < at[b].x)
+	var i := names.find(pick)
+	pick = names[posmod(i + step, names.size()) if i >= 0 else 0]
+	picked = true
+
+func _mark_towards(way: Vector2) -> void:
+	var at := _marks_at()
+	var from: Vector2 = at[pick] if at.has(pick) else cam.unproject_position(keeper.position + Vector3(0, 0.6, 0))
+	var best := INF
+	for s: String in at:
+		var to: Vector2 = at[s] - from
+		var along := to.normalized().dot(way)
+		if s == pick or along < 0.3: continue
+		var cost := to.length() * (2.0 - along)
+		if cost < best:
+			best = cost
+			pick = s
+			picked = true
+
+func can_walk() -> bool:
+	return true
+
+## Walking by hand. He slides along what is in the way; if he keeps on, it is as if one had tapped behind it.
+func _stroll(dt: float) -> void:
+	var way := Input.get_vector("faros_left", "faros_right", "faros_up", "faros_down", 0.25)
+	if at_rope != "" and absf(way.y) < maxf(0.6, absf(way.x)): way = Vector2.ZERO        # sideways turns the light
+	if way == Vector2.ZERO or state not in [FIRST_DARK, PLAY] or not can_walk():
+		walk_block = 0.0
+		return
+	if walk_block < 0.0: return                     # it was answered; let go first
+	way = way.normalized()
+	picked = false
+	for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]:
+		var p := keeper.at + way.rotated(turn) * 0.5
+		if nav.grid.is_point_solid(nav.cell(p)) or not nav.within(p) or not nav._clear(nav.pos(nav.nearest_free(keeper.at)), p): continue
+		walk_block = 0.0 if turn == 0.0 else walk_block + dt * absf(turn)
+		if walk_block > 0.9: break
+		if keeper.walking() and goal != "" or at_rope != "": revealed = false
+		_leave_rope()
+		revealed = false
+		goal = ""
+		after_walk = Callable()
+		before_walk(p)
+		keeper.walk(PackedVector2Array([keeper.at, p]))
+		if turn == 0.0: return
+		break
+	walk_block += dt
+	if walk_block < 0.45: return
+	for far: float in [0.8, 1.2, 1.7, 2.3]:
+		var q := keeper.at + way * far
+		if not nav.within(q) or nav.reachable(keeper.at, q) or not nav.walkable(q): continue
+		walk_block = -1.0
+		go_to(q)
+		return
+	walk_block = 0.0
 
 func _turn(x: float) -> void:
 	rope_target = clampf(x, beam.min_x, beam.max_x)
@@ -936,9 +1056,9 @@ func _process(dt: float) -> void:
 	time += dt
 	_keep_smooth(dt)
 	if at_rope != "":
-		var k := Input.get_axis("ui_left", "ui_right")
+		var k := clampf(Input.get_axis("ui_left", "ui_right") + Input.get_axis("faros_left", "faros_right"), -1.0, 1.0)
 		if k != 0.0:
-			_turn(rope_target + k * dt * 2.6)
+			_turn(rope_target + k * dt * (0.8 if Input.is_action_pressed("faros_slow") else 2.6))
 		var was := beam.x
 		beam.move_to(lerpf(beam.x, rope_target, 1.0 - exp(-7.0 * dt)))
 		for m: MeshInstance3D in wheels.values():
@@ -949,6 +1069,7 @@ func _process(dt: float) -> void:
 			Shell.buzz(8)
 	beam.apply()
 	nav.update()
+	_stroll(dt)
 	if state == PLAY:
 		stuck += dt
 	tick(dt)
@@ -1023,11 +1144,20 @@ func _lift_for_dial(s: Vector2) -> float:
 func _marks(dt: float) -> void:
 	ui.marks.clear()
 	var at := _marks_at()
+	if ui.keys and not (picked and at.has(pick)):          # the nearest one, until the player chooses
+		var near_ := INF
+		pick = ""
+		picked = false
+		for s: String in at:
+			var d: float = keeper.at.distance_to(spots[s].stand) + 3.0 * float(s == "cat")
+			if d < near_:
+				near_ = d
+				pick = s
 	for s: String in at:
 		if goal != s and ui.letter.modulate.a < 0.3:
 			var near := clampf(1.6 - keeper.at.distance_to(spots[s].stand) / 5.0, 0.35, 1.0)
 			var home := cam.unproject_position(spots[s].mark)
-			ui.marks.append({at = at[s], a = near * spots[s].get("faint", 1.0), home = home if not spots[s].has("edge") or get_viewport().get_visible_rect().has_point(home) else at[s]})
+			ui.marks.append({at = at[s], on = ui.keys and s == pick, a = near * spots[s].get("faint", 1.0), home = home if not spots[s].has("edge") or get_viewport().get_visible_rect().has_point(home) else at[s]})
 	ui.dial = move_toward(ui.dial, 1.0 if at_rope != "" else 0.0, dt * 3.5)
 	ui.hand = move_toward(ui.hand, 1.0 if at_rope != "" and not ever_dragged else 0.0, dt * 2.0)
 	ui.dial_x = beam.x

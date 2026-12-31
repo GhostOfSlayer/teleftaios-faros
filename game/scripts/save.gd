@@ -147,3 +147,33 @@ static func dark_place() -> String:
 		if not lit.has(p):
 			return p
 	return "school"
+
+# ---- the code that carries progress to another device: the same as in web_src/menu.js
+
+static func code() -> String:
+	return Marshalls.utf8_to_base64(JSON.stringify({game = "faros", save = {unlocked = unlocked, lit = lit, ever = ever, endings = endings, crank = crank, mid = mid}}))
+
+## Null if it is not a code of this game.
+static func read_code(text: String) -> Variant:
+	text = text.strip_edges()
+	if text.length() < 20 or text.length() > 12000 or not RegEx.create_from_string("^[A-Za-z0-9+/=]+$").search(text): return null
+	var d: Variant = JSON.parse_string(Marshalls.base64_to_raw(text).get_string_from_utf8())
+	if not d is Dictionary or d.get("game") != "faros" or not d.get("save") is Dictionary: return null
+	var s: Dictionary = d.save
+	if not s.get("unlocked") is float or s.unlocked != floorf(s.unlocked) or s.unlocked < 1 or s.unlocked > 4: return null
+	for k: String in ["lit", "ever", "endings"]:
+		var a: Variant = s.get(k)
+		if not a is Array or a.size() >= 50 or not a.all(func(x: Variant) -> bool: return x is String and x.length() < 30): return null
+	return s
+
+## All progress becomes what such a code says; without one, as on the first day.
+static func become(s: Dictionary) -> void:
+	unlocked = int(s.get("unlocked", 1))
+	lit.assign(s.get("lit", []))
+	ever.assign(s.get("ever", []))
+	endings.assign(s.get("endings", []))
+	crank = bool(s.get("crank", false))
+	_take_mid(s.get("mid"))
+	night = int(mid.night) if not mid.is_empty() else unlocked
+	quick = false
+	store()
