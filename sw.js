@@ -1,5 +1,5 @@
 // Keeps the whole game on the device, so it opens without internet. Filled in by tools/build_web.sh.
-const CACHE = 'faros-1.6.2-37dd1ee2';
+const CACHE = 'faros-2.0.0-f88cf0c1';
 const FILES = ["GFSDidot-Regular.ttf","OFL.txt","config.js","icon-192.png","icon-512.png","index.audio.position.worklet.js","index.audio.worklet.js","./","index.js","index.pck","index.png","index.wasm","manifest.webmanifest","menu.css","menu.js"];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
