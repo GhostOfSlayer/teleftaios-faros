@@ -80,6 +80,7 @@ func _ready() -> void:
 	rows.add_child(slider)
 	full_button = _button(full_screen)
 	check_button = _button(check)
+	for b in [full_button, check_button]: b.visible = not OS.has_feature("mobile")
 	restart_button = _button(func() -> void:
 		OS.set_restart_on_exit(true)
 		get_tree().quit())

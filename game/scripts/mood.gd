@@ -23,7 +23,7 @@ const ALL := {
 		moon_dir = Vector3(0.34, 0.12, -1.0), moon_tint = Vector3(0.80, 0.90, 0.92), moon_size = 0.040, moon_bite = Vector3(0.75, 0.15, 0.0), moon_path = 0.32,
 		stars = 0.28, clouds = 0.75, haze = 0.105, haze_tint = Vector3(0.50, 0.66, 0.70),
 		day_low = Vector3(0.78, 0.61, 0.52), day_mid = Vector3(0.56, 0.54, 0.60), day_top = Vector3(0.36, 0.46, 0.56), sun_dir = Vector3(0.40, 0.075, -1.0), sun_tint = Vector3(0.70, 0.52, 0.36), day_clouds = 0.65,
-		ambient = [Color(0.40, 0.49, 0.56), Color(0.82, 0.76, 0.72)], ambient_power = [1.6, 2.7], light = [Color(0.70, 0.84, 0.92), Color(1.0, 0.82, 0.62)], light_power = [1.25, 1.7],
+		ambient = [Color(0.40, 0.49, 0.56), Color(0.82, 0.76, 0.72)], ambient_power = [1.85, 2.7], light = [Color(0.70, 0.84, 0.92), Color(1.0, 0.82, 0.62)], light_power = [1.25, 1.7],
 	},
 	4: {        # the last one: no moon but a sliver, all the stars there are, and a sunrise that burns
 		low = Vector3(0.040, 0.095, 0.205), top = Vector3(0.006, 0.012, 0.050), glow = Vector3(0.050, 0.040, 0.090),
@@ -37,7 +37,7 @@ const ALL := {
 		moon_dir = Vector3(0.50, 0.13, -1.0), moon_tint = Vector3(0.86, 0.92, 1.0), moon_size = 0.038, moon_bite = Vector3(0.45, 0.25, 0.0), moon_path = 0.45,
 		stars = 0.30, clouds = 0.90, haze = 0.060, haze_tint = Vector3(0.42, 0.56, 0.74),
 		day_low = Vector3(1.0, 0.55, 0.30), day_mid = Vector3(0.62, 0.42, 0.50), day_top = Vector3(0.16, 0.24, 0.46), sun_dir = Vector3(0.55, 0.05, -1.0), sun_tint = Vector3(1.2, 0.75, 0.35), day_clouds = 0.6,
-		ambient = [Color(0.38, 0.46, 0.58), Color(0.86, 0.68, 0.70)], ambient_power = [1.6, 2.7], light = [Color(0.68, 0.80, 0.98), Color(1.0, 0.66, 0.38)], light_power = [1.3, 2.3],
+		ambient = [Color(0.38, 0.46, 0.58), Color(0.86, 0.68, 0.70)], ambient_power = [2.0, 2.7], light = [Color(0.68, 0.80, 0.98), Color(1.0, 0.66, 0.38)], light_power = [1.3, 2.3],
 	},
 }
 

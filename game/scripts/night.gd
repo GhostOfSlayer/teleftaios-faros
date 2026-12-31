@@ -103,7 +103,7 @@ func _ready() -> void:
 	keeper.stepped.connect(func(hard: bool) -> void: play(("step_stone%d" if hard else "step_grass%d") % randi_range(0, 2), -9.0, randf_range(0.92, 1.08)))
 	RenderingServer.global_shader_parameter_set("lamp_pos", parts.lamp.position)
 	set_wake(2.0)
-	finest = int(OS.has_feature("web_android") or OS.has_feature("web_ios"))
+	finest = int(OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"))
 	_draw_at(finest)
 	if not Save.mid.is_empty() and not Save.quick:
 		_resume(Save.mid)

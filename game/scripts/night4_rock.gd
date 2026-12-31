@@ -240,7 +240,7 @@ func tick(dt: float) -> void:
 			play("chalk", -2)
 			ui.say("answered", 6.0)
 	# on the rock there is only the moon, so let it show more
-	env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.6 if where(keeper.at) in ["ledge", "tree", "cliff"] else 1.6, 1.0 - exp(-1.2 * dt))
+	env.ambient_light_energy = lerpf(env.ambient_light_energy, 2.6 if where(keeper.at) in ["ledge", "tree", "cliff"] else 2.0, 1.0 - exp(-1.2 * dt))
 	if state == PLAY:
 		_hints(dark)
 

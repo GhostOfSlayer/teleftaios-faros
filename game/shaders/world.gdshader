@@ -78,7 +78,9 @@ void fragment() {
 	// night: colours sleep. Only the lamp wakes them.
 	float grey = dot(col, vec3(0.30, 0.55, 0.15));
 	float awake = max(1.0 - smoothstep(0.93, 1.0, d), dawn);
-	vec3 asleep = mix(vec3(grey), col, 0.58) * vec3(0.98, 1.0, 1.02);
+	float calm = mix(1.0, 0.62, awake * smoothstep(0.30, 0.75, min(col.r, min(col.g, col.b))));      // whitewash must not burn out in the lamp
+	tuned *= calm;
+	vec3 asleep = mix(vec3(grey), col, 0.58 - 0.24 * green) * vec3(0.98, 1.0, 1.02);
 	ALBEDO = mix(asleep, tuned * 0.75, awake);
 	vec3 warm = mix(tuned, vec3(dot(tuned, vec3(0.35, 0.55, 0.10))), 0.10);
 	float inside = 1.0 - smoothstep(0.93, 1.0, d);
@@ -94,9 +96,9 @@ void fragment() {
 		kindled = smoothstep(turn, turn + 0.2, wake - 1.0);
 	}
 	float source = step(0.9, COLOR.a);
-	vec3 baked = col * COLOR.a * vec3(2.4, 1.5, 0.75) * lamp * kindled;
+	vec3 baked = col * calm * COLOR.a * vec3(2.4, 1.5, 0.75) * lamp * kindled;
 	e += baked * 1.25 * (1.0 - source);
-	e = e * 1.14 / (1.0 + 0.32 * max(e.r, max(e.g, e.b)));       // white walls and tables keep their edges
+	e = e * 1.32 / (1.0 + 0.62 * max(e.r, max(e.g, e.b)));       // white walls and tables keep their edges
 	e += baked * source;
 	e += (tuned + 0.04) * vec3(1.5, 0.85, 0.30) * rising * 0.55;
 	float rim = exp(-pow((d - 1.0) * 46.0, 2.0)) * step(0.02, beam_on);

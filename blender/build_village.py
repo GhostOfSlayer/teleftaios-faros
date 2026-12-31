@@ -290,5 +290,5 @@ for _ in range(2300):                                     # grass, flowers, dead
 bake(sys.argv[1], "village", ["always", "now_ground", "now", "now_cut", "now_board", "now_tin"],
      ["always", "past_ground", "past", "past_cut", "past_cafe_door", "past_school_door", "past_sash", "past_board", "past_list"], ["always", "now_ground"],
      [((1.5, F + 1.25, -2.55), 1.1), ((3.2, F + 1.95, -3.6), 1.3), ((.95, F + .4, -3.9), .6), ((1.3, F + 1.3, KF + .45), .7), ((5.35, F + 1.3, KF + .45), .7), ((3.05, F + 1.5, KF + .5), .6),
-      ((16.0, F + 2.05, -3.6), 1.6), ((15.45, F + .4, -4.0), .4), ((16.7, F + 1.6, SF + .45), .8), ((18.5, F + 1.6, SF + .45), .7), ((12.0, 2.2, 2.6), .7), ((-1.0, 2.2, -.6), .7)],
+      ((16.0, F + 2.05, -3.6), 1.6), ((15.45, F + .4, -4.0), .4), ((16.7, F + 1.6, SF + .45), .42), ((18.5, F + 1.6, SF + .45), .38), ((12.0, 2.2, 2.6), .7), ((-1.0, 2.2, -.6), .7)],
      dict(lamp=LAMP, stations=STATIONS))
