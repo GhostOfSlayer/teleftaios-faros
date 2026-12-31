@@ -25,10 +25,11 @@ end = {'el': ('Τελευταίος Φάρος', 'Ένα ήρεμο παιχνί
 sounds = [('sea', 0, .55, 0), ('lullaby', starts[1] + 2.2, .85, 0), ('drone', 0, .5, 0), ('ignite', starts[1] + .5, .8, 0), ('rise', starts[1] + 3.2, .7, 0), ('hum', starts[3], .55, 2),
 	('answer', starts[4] + .3, .25, 0), ('rise', starts[5] + 1.0, .6, 0), ('kids', starts[5] + 2.0, .4, 3), ('school', starts[5] + 1.5, .35, 0), ('answer', starts[6] + 2.6, .5, 0)]
 long_ones = {'hum': secs[3], 'kids': 3.5, 'school': 3.6, 'drone': starts[1] + 3}
-def text(t, size, y, a, b):
+def text(t, size, y, a, b, dark=False):
 	t = t.replace("'", "’").replace(':', r'\:').replace(',', r'\,')
 	fade = f"if(lt(t\\,{a})\\,0\\,if(lt(t\\,{a + .7})\\,(t-{a})/0.7\\,if(lt(t\\,{b - .6})\\,1\\,if(lt(t\\,{b})\\,({b}-t)/0.6\\,0))))"
-	return f"drawtext=fontfile={FONT}:text='{t}':fontsize={size}:fontcolor=0xFFE8C4:shadowcolor=0x02060F@0.85:shadowx=0:shadowy=2:borderw=2:bordercolor=0x02060F@0.55:x=(w-tw)/2:y={y}:alpha='{fade}'"
+	look = 'fontcolor=0x2B1208' if dark else 'fontcolor=0xFFE8C4:box=1:boxcolor=0x02060F@0.62:boxborderw=14'      # the dawn is bright
+	return f"drawtext=fontfile={FONT}:text='{t}':fontsize={size}:{look}:x=(w-tw)/2:y={y}:alpha='{fade}'"
 for lang in words:
 	cmd = ['ffmpeg', '-y', '-v', 'error']
 	for i in range(7): cmd += ['-framerate', '30', '-i', f'{pics}/{i + 1}-%04d.jpg']
@@ -38,7 +39,7 @@ for lang in words:
 		g.append(f'[{last}][{i}:v]xfade=transition=fade:duration={X}:offset={starts[i]}[v{i}]')
 		last = f'v{i}'
 	draws = [text(t, 40, 'h-104', round(starts[i] + (1.0 if i != 1 else 3.6), 2), round(starts[i] + secs[i] - .3, 2)) for i, t in words[lang]]
-	draws += [text(end[lang][0], 92, 'h*0.15', starts[6] + 1.8, total + 9), text(end[lang][1], 36, 'h*0.15+112', starts[6] + 2.8, total + 9), text('ghostofslayer.github.io/teleftaios-faros', 26, 'h-64', starts[6] + 3.4, total + 9)]
+	draws += [text(end[lang][0], 92, 'h*0.13', starts[6] + 2.2, total + 9, True), text(end[lang][1], 38, 'h*0.13+112', starts[6] + 3.0, total + 9, True), text('ghostofslayer.github.io/teleftaios-faros', 26, 'h-64', starts[6] + 3.4, total + 9)]
 	g.append(f'[{last}]' + ','.join(draws) + f',fade=t=in:d=0.8,fade=t=out:st={total - .7}:d=0.7,format=yuv420p[v]')
 	for k, (f, at, vol, skip) in enumerate(sounds):
 		d = long_ones.get(f, total - at)
