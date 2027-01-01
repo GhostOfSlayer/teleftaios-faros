@@ -336,11 +336,11 @@ const world = (() => {
   const WHITE = [.80, .78, .72];
   for (const c of [1.425, 5.675]) { const cx = -hx + c; for (const s of [-1, 1]) { for (let b = 0; b < 3; b++) paint(cx + s * (.455 + .08 + b * .135), 1.5, hz + .085, .13, 1.12, .035, { delay: 1.0 + b * .03, seed: b * .1 + s }); paint(cx + s * .67, 1.15, hz + .11, .40, .06, .03, { delay: 1.1 }); paint(cx + s * .67, 1.85, hz + .11, .40, .06, .03, { delay: 1.1 }); paint(cx + s * .395, 1.5, hz - .13, .06, 1.1, .06, { c: BLUE }); } for (const y of [.98, 1.5, 2.02]) paint(cx, y, hz - .13, .85, .05, .06); paint(cx, 1.5, hz - .13, .04, 1.1, .05); paint(cx, .93, hz + .05, 1.0, .07, .26, { c: WHITE }); }
   // the gable window stays once it has come back
-  const stay = { out: 90, sb: 0 }; const wz = 0, wx = hx - .07;
+  const stay = { out: 90, sb: 0 }; const wz = 0, wx = hx + .012;
   const gw = (y, z, sx, sy, sz, o = {}) => paint(wx + (o.dx || 0), y, z, sx, sy, sz, { delay: .9, ...stay, pb: house(wx + (o.dx || 0), y, z), qb: HQ, ...o });
   for (const s of [-1, 1]) gw(1.575, s * .47, .07, 1.15, .07); for (const y of [1.03, 1.72, 2.12]) gw(y, 0, .07, .06, 1.0); gw(1.575, 0, .06, 1.1, .045);
   draw('WOOD', box, timber);
-  { const m = new Mesh(), P = (y, z) => m.v(house(wx - .05, y, z), house(1, 0, 0), [z / .5, (y - 1) / 1.15 * 2 - 1, 0, 0]); const a = P(1, .5), b = P(1, -.5), c = P(2.15, -.5), d = P(2.15, .5); m.quad(a, b, c, d); draw('GLOW', m, one(), { lamp: false, moon: false, sky: false }); }
+  { const m = new Mesh(), P = (y, z) => m.v(house(wx - .05, y, z), house(1, 0, 0), [z / .5, (y - 1) / 1.15 * 2 - 1, 0, 0]); const a = P(1.03, .465), b = P(1.03, -.465), c = P(2.11, -.465), d = P(2.11, .465); m.quad(a, b, c, d); draw('GLOW', m, one(), { lamp: false, moon: false, sky: false }); }
   { const m = new Mesh(); for (const c of [1.425, 5.675]) { const cx = -hx + c, P = (x, y) => m.v(house(cx + x, y, hz - .17), house(0, 0, 1), [x / .42, (y - .95) / 1.1 * 2 - 1, 1, 0]); const a = P(-.42, .95), b = P(.42, .95), d = P(.42, 2.05), e = P(-.42, 2.05); m.quad(a, b, d, e); } draw('GLOW', m, one(), { lamp: false, moon: false, sky: false }); }
   // chimney
   { const c = new Inst(); for (let r = 0; r < 9; r++) for (let k = 0; k < 2; k++) { const y = H + .55 + r * .17; c.add({ p: house(-1.9 + (r % 2 ? k * .25 - .125 : 0), y, -.9 + (r % 2 ? 0 : k * .25 - .125)), q: r % 2 ? HQ : Q.mul(HQ, Q.axis([0, 1, 0], PI / 2)), s: [.27, .18, .5], c: [1, 1, 1], seed: R(), pb: scatter(1), qb: Q.rand(R), sb: 0, delay: .9 + r * .03, out: 0, dur: .5, lift: .3, k: 2 }); } draw('STONE', stoneMeshes[2], c); }
