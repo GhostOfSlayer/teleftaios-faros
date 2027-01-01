@@ -13,7 +13,7 @@ const film = (() => {
   const dk = m => ['PLASTER', 'BOARDS', 'CLOTH', 'LEAF', 'GRASS', 'BARK'].includes(m) ? m : 'PLAIN';
   for (const m of new Set(world.map(d => dk(d.mat)))) depthP[m] = program(def(VS_COMMON, defsOf(m)), def(FS_DEPTH, [m]), 'd' + m);
   for (const m of new Set(world.filter(d => d.rsm).map(d => dk(d.mat)))) rsmP[m] = program(def(VS_COMMON, defsOf(m)), def(FS_RSM, [m]), 'r' + m);
-  const P = { sea: program(VS_SEA, FS_SEA, 'sea'), air: program(VS_FULL, FS_AIR, 'air'), comp: program(VS_FULL, FS_COMP, 'comp'), dust: program(VS_DUST, FS_DUST, 'dust'), petal: program(VS_PETAL, FS_PETAL, 'petal'), down: program(VS_FULL, FS_DOWN, 'down'), up: program(VS_FULL, FS_UP, 'up'), fin: program(VS_FULL, FS_FINAL, 'fin') };
+  const P = { sea: program(VS_SEA, FS_SEA, 'sea'), air: program(VS_FULL, FS_AIR, 'air'), comp: program(VS_FULL, FS_COMP, 'comp'), dust: program(VS_DUST, FS_DUST, 'dust'), spray: program(VS_SPRAY, FS_DUST, 'spray'), petal: program(VS_PETAL, FS_PETAL, 'petal'), down: program(VS_FULL, FS_DOWN, 'down'), up: program(VS_FULL, FS_UP, 'up'), fin: program(VS_FULL, FS_FINAL, 'fin') };
   for (const o of pending) { if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error(o.name + ': ' + gl.getShaderInfoLog(o.a) + gl.getShaderInfoLog(o.b) + gl.getProgramInfoLog(o.p)); const n = gl.getProgramParameter(o.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(o.p, i), k = u.name.replace('[0]', ''); o.u[k] = gl.getUniformLocation(o.p, u.name); } }
 
   // buffers
@@ -26,12 +26,12 @@ const film = (() => {
     [[m.bp, 3], [m.bn, 3], [m.ba, 4]].forEach(([b, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
     if (m.bi) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); else m.bi = buf(m.i, gl.ELEMENT_ARRAY_BUFFER);
     buf(new Float32Array(d.inst.d)); for (let k = 0; k < 7; k++) { gl.enableVertexAttribArray(3 + k); gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, ISTRIDE * 4, k * 16); gl.vertexAttribDivisor(3 + k, 1); }
-    d.count = m.i.length; d.n = d.inst.n; d.inst = d.mesh = null;
+    d.count = m.i.length; d.n = d.inst.n; d.from = 99; d.to = -99; for (let k = 0, D = d.inst.d; k < D.length; k += ISTRIDE) { if (D[k + 20] > 0 || D[k + 22] < 0) { d.from = -99; d.to = 99; break; } const az = bearing([D[k], 0, D[k + 2]]); d.from = Math.min(d.from, tcAt(az - W_LIFE) + D[k + 3] - .1); d.to = Math.max(d.to, tcAt(az + W_OUT) + D[k + 15] + 1.6); } d.inst = d.mesh = null;
   }
   // sea: a fan that gets coarser with distance
   const sea = (() => { const v = [], ix = [], A = 260, Rn = 200; for (let j = 0; j <= Rn; j++) { const r = 4 * Math.pow(160, j / Rn); for (let i = 0; i <= A; i++) { const a = -PI / 2 + (i / A - .5) * 2.2; v.push(Math.cos(a) * r, Math.sin(a) * r, 0); } } for (let j = 0; j < Rn; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; ix.push(a, a + 1, a + A + 2, a, a + A + 2, a + A + 1); } const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(new Float32Array(v)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); buf(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER); return { vao, n: ix.length }; })();
   const points = (n, f) => { const d = []; for (let i = 0; i < n; i++) d.push(...f(i)); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(new Float32Array(d)); for (const k of [0, 1]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, k * 16); gl.vertexAttribDivisor(k, 1); } return { vao, n }; };
-  const rr = rng(404), dust = points(5200, () => [rr(), rr(), rr(), 0, rr(), rr(), rr(), rr()]);
+  const rr = rng(404), spray = (() => { const L = []; for (const [x, z, t, n, k] of [[-13.6, -5.2, .75, 420, .8], [-3.4, -11, 3.22, 1300, 1.5], [-1.0, -11.6, 3.42, 1500, 1.7], [1.8, -11.6, 3.66, 1300, 1.5], [-13.4, -4.6, 6.9, 500, .9], [-7.4, -9.4, 10.35, 800, 1], [-12.5, -3.6, 10.9, 400, .8]]) for (let i = 0; i < n; i++) { const a = rr() * TAU, u = rr(), sp = rr.r(.3, 1.9) * k; L.push([x + rr.n() * 1.1, -2.5, z + rr.n() * .5, t + rr() * .30, Math.cos(a) * sp * .8, (2.6 + 5.2 * u * u) * k, Math.sin(a) * sp * .6, rr()]); } return points(L.length, i => L[i]); })(), dust = points(9000, () => [rr(), rr(), rr(), 0, rr(), rr(), rr(), rr()]);
   const petals = points(620, i => { const p = world_petals[Math.floor(rr() * world_petals.length)], to = tcAt(bearing(p) + W_OUT), ti = tcAt(bearing(p) - W_LIFE), late = i % 3 != 0; return [...p, late ? to + rr() * .7 : ti + .9 + rr() * 1.4, rr(), rr(), rr(), late ? 1 : 0]; });
   const empty = gl.createVertexArray();
 
@@ -67,14 +67,14 @@ const film = (() => {
     if (u.uN3) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_3D, tN3); gl.uniform1i(u.uN3, 10); }
   }
   const unbind = () => { for (const i of [2, 3, 4, 5, 6, 7, 8, 9]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } };
-  const geo = d => { gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.n); };
-  function depthPass(S, map, vp, key) { gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT); const q = { ...S, VP: vp }; let last = null; for (const d of world.filter(d => d[key]).sort((a, b) => dk(a.mat) < dk(b.mat) ? -1 : 1)) { const p = depthP[dk(d.mat)]; if (p !== last) { use(p, q); last = p; } gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.thin ? d.n >> 1 : d.n); } }
+  const geo = d => { if (d.now === false) return; gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.n); };
+  function depthPass(S, map, vp, key) { gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT); const q = { ...S, VP: vp }; let last = null; for (const d of world.filter(d => d[key]).sort((a, b) => dk(a.mat) < dk(b.mat) ? -1 : 1)) { const p = depthP[dk(d.mat)]; if (p !== last) { use(p, q); last = p; } if (d.now === false) continue; gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.thin ? d.n >> 1 : d.n); } }
 
   function render(time, N, opt = {}) {
     const shutter = opt.shutter ?? 1 / 48, vn = opt.vpl ?? 4, steps = opt.steps ?? 14, live = !!opt.live;
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.fAcc); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const s0 = 0;
     for (let i = 0; i < N; i++) {
-      const t = clamp(time + ((i + .5) / N - .5) * shutter, 0, DUR), C = camera(t), az = beamAz(t) * RAD, k = i + 1;
+      const t = clamp(time + ((i + .5) / N - .5) * shutter, 0, DUR); for (const d of world) d.now = t > d.from && t < d.to; const C = camera(t), az = beamAz(t) * RAD, k = i + 1;
       // lens: a disc of eyes around the real one, all aimed at the same sharp plane
       const la = k * 2.399963, lr = N > 1 ? Math.sqrt((i + .5) / N) * .034 : 0, FOC = 14.5, [X, Y, Z] = M.basis(C.f), th = Math.tan(C.fov / 2), asp = W / H, dx = Math.cos(la) * lr, dy = Math.sin(la) * lr;
       const ox = -dx / FOC / (th * asp) + (halton(k, 2) - .5) * 2 / W * 1.25, oy = -dy / FOC / th + (halton(k, 3) - .5) * 2 / H * 1.25, e = V.add(C.e, V.add(V.mul(X, dx), V.mul(Y, dy)));
@@ -103,6 +103,7 @@ const film = (() => {
       gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, T.fAir); gl.viewport(0, 0, W >> 1, H >> 1); full(P.air, ox, oy);
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.fAcc); gl.viewport(0, 0, W, H); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); full(P.comp, px[0], px[1]);
       mark && mark('air'); if (S.lamp > .01) { use(P.dust, { ...S, VP: VP0 }); gl.uniform1f(P.dust.u.uW, 1 / N); gl.uniform3f(P.dust.u.uLens, .034, FOC, th); gl.bindVertexArray(dust.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, dust.n); }
+      use(P.spray, { ...S, VP: VP0 }); gl.uniform1f(P.spray.u.uW, 1 / N); gl.uniform3f(P.spray.u.uLens, .034, FOC, th); gl.bindVertexArray(spray.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, spray.n);
     }
     // bloom and print
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(empty); gl.activeTexture(gl.TEXTURE0);

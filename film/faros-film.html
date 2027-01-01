@@ -268,8 +268,8 @@ const world = (() => {
       const y = (r + .5) * .27; let s = (r % 2 ? -.12 : 0) + R.r(-.08, .08);
       while (s < w.L) {
         const len = R.r(.3, .62); let a = Math.max(s, 0), b = Math.min(s + len, w.L); s += len;
-        for (const [o0, o1, y0, y1] of w.op) if (y > y0 && y < y1) { if (a >= o0 && b <= o1) b = a; else if (a < o0 && b > o0) b = o0; else if (a < o1 && b > o1) a = o1; }
-        if (b - a < .1) continue; const c = (a + b) / 2; if (y - .1 > gableH(w, c) - .1) continue;
+        for (const [o0, o1, y0, y1] of w.op) if (y > y0 - .11 && y < y1 + .06) { if (a >= o0 && b <= o1) b = a; else if (a < o0 && b > o0) b = o0; else if (a < o1 && b > o1) a = o1; }
+        if (b - a < .1) continue; const c = (a + b) / 2; if (y + .12 > gableH(w, c) + (w.gable ? 0 : .1)) continue;
         const inn = TH / 2, px = w.o[0] + w.d[0] * c - w.n[0] * inn, pz = w.o[1] + w.d[1] * c - w.n[1] * inn;
         const along = w.d[0] ? 0 : PI / 2, q = Q.mul(HQ, Q.axis([0, 1, 0], along));
         const base = { p: house(px, y, pz), q, s: [(b - a) * 1.09, .27 * 1.12, TH * R.r(.95, 1.12)], c: stoneTint(), seed: R() };
@@ -281,6 +281,7 @@ const world = (() => {
       }
     }
   }
+  for (const s of [-.27, .27]) stones[1].add({ p: house(hx - .24, .895, s), q: HQ, s: [.56, .17, .60], c: [1.05, 1.03, .98], seed: .3 + s });
   const stoneMeshes = [1, 2, 3, 4, 5].map(blockStone); stones.forEach((s, i) => draw('STONE', stoneMeshes[i], s, { rsm: false }));
   // small rubble, always there
   { const ch = [new Inst(), new Inst()]; for (let k = 0; k < 560; k++) { const w = walls[Math.floor(R() * 4)], c = R() * w.L, off = R.n() * 2.3, lx = w.o[0] + w.d[0] * c + w.n[0] * off, lz = w.o[1] + w.d[1] * c + w.n[1] * off, p = house(lx, 0, lz), s = .03 + .11 * R() ** 2.5; p[1] = ground(p[0], p[2]) + s * .2; ch[k & 1].add({ p, q: Q.rand(R), s: [s * 1.3, s, s], pb: p, sb: 1, delay: 0, dur: .5, c: stoneTint(), seed: R(), k: 1 }); } draw('STONE', boulder(41, 1), ch[0]); draw('STONE', boulder(42, 1), ch[1]); }
@@ -316,14 +317,14 @@ const world = (() => {
   const COL = 32, ROW = 9, pitch = (LX + .56) / COL;
   for (const side of [1, -1]) for (let i = 0; i < COL; i++) for (let j = 0; j < ROW; j++) for (const t of [0, 1]) {
     const x = -hx - .28 + (i + (t ? .5 : 1)) * pitch, d = j * (slopeL - .42) / (ROW - 1) + R.n() * .012, q = Q.mul(roofQ(side), Q.axis([R.n() * .3, 1, R.n() * .3], R.n() * .035)), g = R.r(.72, 1.15), hot = R.n() * .1;
-    const keep = R() < .34; (t ? pan : cover).add({ p: roofP(x, side, d, t ? .035 : .075), q, s: [1, 1, 1], c: [g * (1 + hot), g, g * (1 - hot)], seed: R(), pb: scatter(R() < .5), qb: Q.mul(Q.axis([0, 1, 0], R() * TAU), Q.axis([R.n(), 0, R.n()], R() * 1.3)), sb: keep ? 1 : 0, delay: .78 + (ROW - j) * .035 + R() * .1, out: R() * .2 + j * .012, dur: .5, lift: .5 });
+    const keep = R() < .34; (t ? pan : cover).add({ p: roofP(x, side, d, t ? .035 : .075), q, s: [1, 1, 1], c: [g * (1 + hot), g, g * (1 - hot)], seed: R(), pb: scatter(R() < .5), qb: Q.mul(Q.axis([0, 1, 0], R() * TAU), Q.axis([R.n(), 0, R.n()], R() * 1.3)), sb: keep ? 1 : 0, delay: .98 + (ROW - j) * .032 + R() * .1, out: R() * .2 + j * .012, dur: .5, lift: .5 });
   }
-  for (let i = 0; i < 19; i++) cover.add({ p: house(mix(-hx - .3, hx - .1, i / 18), H + RISE + .15, 0), q: Q.mul(HQ, Q.axis([0, 1, 0], PI / 2)), s: [1.15, 1.15, 1.08], c: [.95, .9, .86], seed: R(), pb: scatter(1), qb: Q.rand(R), sb: i % 4 ? 0 : 1, delay: 1.16 + i * .012, out: R() * .1, dur: .45, lift: .5 });
+  for (let i = 0; i < 19; i++) cover.add({ p: house(mix(-hx - .3, hx - .1, i / 18), H + RISE + .15, 0), q: Q.mul(HQ, Q.axis([0, 1, 0], PI / 2)), s: [1.15, 1.15, 1.08], c: [.95, .9, .86], seed: R(), pb: scatter(1), qb: Q.rand(R), sb: i % 4 ? 0 : 1, delay: 1.30 + i * .012, out: R() * .1, dur: .45, lift: .5 });
   draw('TILE', barrelTile(.098, .116, .43, .016, true), cover); draw('TILE', barrelTile(.112, .098, .43, .016, false), pan);
   const WOOD = [.50, .36, .24], GREY = [.34, .31, .28], BLUE = [.10, .27, .47];
   const beam = (a, b, t, o) => { const d = V.sub(b, a), L = V.len(d), z = V.mul(d, 1 / L), x = V.norm(V.cross([0, 1, .01], z)), y = V.cross(z, x); return { p: V.mix(a, b, .5), q: Q.basis(x, y, z), s: [t, t, L], ...o }; };
   const leanList = [[[-2.2, .1, .8], [-1.0, 1.35, -1.9]], [[.3, .15, .9], [1.9, 1.9, -1.8]], [[2.4, .1, -.9], [3.2, 2.6, .9]], [[-3.0, .12, 2.9], [-.9, .45, 2.3]], [[1.0, .2, 3.1], [2.6, .32, 2.4]], [[-.6, .5, -.5], [1.9, .3, .6]]];
-  let li = 0; for (let i = 0; i <= 10; i++) for (const side of [1, -1]) { const x = mix(-hx + .15, hx - .15, i / 10), a = roofP(x, side, 0, -.14), b = roofP(x, side, slopeL - .05, -.14), A = beam(a, b, .1, {}); let B = {}; if (li < leanList.length && (i * 2 + (side > 0)) % 3 == 1) { const [e, f] = leanList[li++], bb = beam(house(...e), house(...f), .1, {}); B = { pb: bb.p, qb: bb.q, sb: 1 }; } else B = { pb: scatter(1), qb: Q.rand(R), sb: 0 }; timber.add({ ...A, ...B, c: WOOD, k: 0, seed: R(), delay: .66 + i * .01, out: .05 + R() * .15, dur: .5, lift: .3 }); }
+  let li = 0; for (let i = 0; i <= 10; i++) for (const side of [1, -1]) { const x = mix(-hx + .15, hx - .15, i / 10), a = roofP(x, side, 0, -.14), b = roofP(x, side, slopeL - .05, -.14), A = beam(a, b, .1, {}); let B = {}; if (li < leanList.length && (i * 2 + (side > 0)) % 3 == 1) { const [e, f] = leanList[li++], bb = beam(house(...e), house(...f), .1, {}); B = { pb: bb.p, qb: bb.q, sb: 1 }; } else B = { pb: scatter(1), qb: Q.rand(R), sb: 0 }; timber.add({ ...A, ...B, c: WOOD, k: 0, seed: R(), delay: .70 + i * .01, out: .05 + R() * .15, dur: .5, lift: .3 }); }
   timber.add({ ...beam(house(-hx, H + RISE - .22, 0), house(hx, H + RISE - .22, 0), .15, {}), pb: house(.2, .55, -.4), qb: Q.mul(HQ, Q.mul(Q.axis([0, 1, 0], 1.9), Q.axis([1, 0, 0], .16))), sb: 1, c: WOOD, seed: .3, delay: .6, out: .1, dur: .55, lift: .2 });
   // lintels
   timber.add({ p: house(hx - .12, 2.22, 0), q: HQ, s: [.3, .14, 1.45], c: GREY, seed: .7 });
@@ -390,7 +391,7 @@ const world = (() => {
   draw('BARK', bark, one());
   {
     const r = rng(99), B = [0, 1, 2].map(() => new Inst()), G = new Inst(), P = [];
-    for (const t of twigs) for (let k = 0; k < 4; k++) { const q = V.add(t.p, [r.n() * .13, r.n() * .11 + .02, r.n() * .13]), s = r.r(.11, .22), o = { p: q, q: Q.rand(r), s: [s, s, s], seed: r(), pb: V.add(q, [.05, -.25, .03]), sb: 0, delay: .25 + (q[1] - TR[1]) * .11 + r() * .28, out: .08 + r() * .4, dur: .5, lift: 0, k: t.sw }; if (r() < .17) G.add({ ...o, c: [.30, .36, .12] }); else { const pk = r(); B[Math.floor(r() * 3)].add({ ...o, c: [.90, mix(.77, .56, pk * pk), mix(.76, .62, pk * pk)] }); } if (r() < .12) P.push(q); }
+    for (const t of twigs) for (let k = 0; k < 4; k++) { const q = V.add(t.p, [r.n() * .13, r.n() * .11 + .02, r.n() * .13]), s = r.r(.11, .22), o = { p: q, q: Q.rand(r), s: [s, s, s], seed: r(), pb: V.add(q, [.05, -.25, .03]), sb: 0, delay: .25 + (q[1] - TR[1]) * .11 + r() * .28, out: .08 + r() * .4, dur: .5, lift: 0, k: t.sw }; if (bearing(q) < 41 * RAD && q[1] < 3.15) continue; if (r() < .17) G.add({ ...o, c: [.30, .36, .12] }); else { const pk = r(); B[Math.floor(r() * 3)].add({ ...o, c: [.90, mix(.77, .56, pk * pk), mix(.76, .62, pk * pk)] }); } if (r() < .12) P.push(q); }
     B.forEach((b, i) => draw('LEAF', flowerCluster(10 + i, 5, false), shuffled(b), { thin: 1 })); draw('LEAF', flowerCluster(20, 4, true), G, { thin: 1 }); world_petals = P;
   }
 
@@ -519,10 +520,10 @@ void main(){
 
 const LIFE_FS = `
 // how far the whitewash, boards and ground have come back at a point
-float plasterLife(vec3 P, float h){ float az=bearing(P); float a=(uT-tcAt(az-WL)-.62-h*.16)/.55, b=(uT-tcAt(az+WO)+.02-(4.5-h)*.05)/.42; return clamp(a,0.,1.)*(1.-clamp(b,0.,1.)); }
-float boardLife(vec3 P){ float az=bearing(P); return clamp((uT-tcAt(az-WL)-.74)/.3,0.,1.)*(1.-clamp((uT-tcAt(az+WO))/.3,0.,1.)); }
-float plasterMask(vec3 P){ vec4 a=n3(P*.23+.13), b=n3(P*.9); return a.r*.62+b.g*.28+b.b*.10; }
-bool plasterCut(vec3 P, vec4 A, out float edge, out float life){ float h=P.y; life=plasterLife(P,h); float m=plasterMask(P); float keep=mix(h>A.z?1.1:.585,.10,smoothstep(0.,1.,life)); if(A.w>.5) keep=mix(.9,.1,life); edge=m-keep; return edge<0.; }
+float plasterLife(vec3 P, float h){ float az=bearing(P); float a=(uT-tcAt(az-WL)-.60-h*.21)/.42, b=(uT-tcAt(az+WO)+.02-(4.5-h)*.05)/.42; return clamp(a,0.,1.)*(1.-clamp(b,0.,1.)); }
+float boardLife(vec3 P){ float az=bearing(P); return clamp((uT-tcAt(az-WL)-.92)/.28,0.,1.)*(1.-clamp((uT-tcAt(az+WO))/.3,0.,1.)); }
+float plasterMask(vec3 P){ vec4 a=n3(P*.23+.13), b=n3(P*.9); return a.r*.50+b.g*.34+n3(P*3.1).g*.16; }
+bool plasterCut(vec3 P, vec4 A, out float edge, out float life){ float h=P.y; life=plasterLife(P,h); float m=plasterMask(P); float keep=mix(h>A.z?1.1:.56,.10,smoothstep(0.,1.,life)); if(A.w>.5) keep=mix(.9,.1,life); edge=m-keep; return edge<0.; }
 `;
 const FS_DEPTH = GL_HEAD + `in vec3 vP,vN,vO; in vec4 vA,vC; in vec2 vL;` + LIFE_FS + `
 void main(){
@@ -567,7 +568,7 @@ vec3 shade(vec3 P, vec3 Ng, vec3 N, vec3 V, vec3 alb, float rough, float f0, flo
   // moon
   { float s=shMoon(P2+uMoonD*.03); float nl=max(dot(N,uMoonD),0.)*smoothstep(-.05,.08,dot(Ng,uMoonD)); c+=uMoonC*s*(alb/PI*(nl+trans*.6*max(-dot(N,uMoonD),0.))+ggx(N,V,uMoonD,rough,f0)); }
   // one piece of the sky per pass, many passes make the whole
-  { float s=shSky(P2+uSkyD*.05); float w=max(dot(N,uSkyD),0.); vec3 sk=skyBase(uSkyD); c+=alb*sk*w*2.*s*1.25; c+=alb*vec3(.0042,.0060,.0078)*(.6+.4*N.y); c+=sk*f0*s*pow(1.-max(dot(N,V),0.),4.)*.8*(1.-rough); }
+  { float s=shSky(P2+uSkyD*.05); float w=max(dot(N,uSkyD),0.); vec3 sk=skyBase(uSkyD); c+=alb*sk*w*2.*s*1.25; c+=alb*vec3(.0042,.0060,.0078)*(.6+.4*N.y)*(1.+trans)+alb*sk*trans*s*.55; c+=sk*f0*s*pow(1.-max(dot(N,V),0.),4.)*.8*(1.-rough); }
   // light thrown back by what the beam hits
   if(uLampI>0.) for(int i=0;i<uVN;i++){ vec4 a=texelFetch(uR0,uV[i],0); if(a.w<=0.) continue; vec4 b=texelFetch(uR1,uV[i],0); vec3 d=a.xyz-P; float r2=dot(d,d); vec3 l=d/sqrt(r2+1e-4); vec3 vn=b.xyz*2.-1.; float w=max(dot(N,l)*.85+.15*trans+.0,0.)*max(dot(vn,-l),0.)/(r2+1.1); c+=alb/PI*mix(GOLD,GOLD*vec3(1.,.93,.80),.5)*(a.w*b.w*w*uVW*uLampI*LE); }
   // the window
@@ -590,7 +591,7 @@ void main(){
 #ifdef GROUND
   vec4 a=n3(vP*.12+.2), b=n3(vP*.62), d=n3(vP*2.4); float az=bearing(vP); float nz=(a.g+b.r-1.)*.55; float life=smoothstep(0.,1.,(uT-tcAt(az-WL)-.05+nz*.5)/.45)*(1.-smoothstep(0.,1.,(uT-tcAt(az+WO)+nz*.3)/.5));
   float slope=smoothstep(.93,.80,Ng.y+(b.g-.5)*.12); vec3 dirt=mix(vec3(.17,.145,.115),vec3(.30,.26,.20),b.r)*(.75+.5*d.g); vec3 green=mix(vec3(.10,.125,.035),vec3(.215,.215,.070),b.g); vec3 rock=mix(vec3(.24,.23,.215),vec3(.40,.38,.34),a.r)*(.7+.6*b.g);
-  float gm=smoothstep(.40,.58,a.r*.5+b.r*.35+d.g*.15+.05); alb=mix(dirt,green*(.55+.9*d.g),gm*life*.85); alb*=.62+.75*n3(vP*5.3).g; alb=mix(alb,rock,slope); float shore=smoothstep(.7,-.1,vP.y-(${SEA.toFixed(2)})); alb=mix(alb,alb*.3,shore); rough=mix(.95,.35,shore);
+  float gm=smoothstep(.34,.52,a.r*.5+b.r*.35+d.g*.15+.05); alb=mix(dirt,green*(.55+.9*d.g),gm*life*.85); alb*=.62+.75*n3(vP*5.3).g; alb=mix(alb,rock,slope); float shore=smoothstep(.7,-.1,vP.y-(${SEA.toFixed(2)})); alb=mix(alb,alb*.3,shore); rough=mix(.95,.35,shore);
   N=bumpN(N,vP,.45,.10+.12*slope,vec4(.6,.5,0.,0.)); N=bumpN(N,vP,1.9,.022,vec4(.4,.6,.2,0.));
   // the yard: flat stones with whitewashed joints
   vec2 l=vec2(dot(vP.xz,vec2(${HU[0].toFixed(5)},${HU[2].toFixed(5)})),dot(vP.xz,vec2(${HN[0].toFixed(5)},${HN[2].toFixed(5)}))); vec2 q=abs(l-vec2(.25,4.15))-vec2(3.95,1.95); float ed=max(q.x,q.y)+(b.r-.5)*.9; float pth=abs(vP.x-(-3.5+.75*sin((vP.z-4.5)*.42)))-.46+(b.r-.5)*.5; ed=min(ed,max(pth,5.-vP.z)); float yard=smoothstep(.06,-.06,ed);
@@ -602,7 +603,7 @@ void main(){
   float e,l; if(plasterCut(vP,vA,e,l)) discard; vec4 a=n3(vP*.21), b=n3(vP*1.3); float old=1.-smoothstep(.5,1.,l);
   alb=mix(vec3(.84,.79,.70),vec3(.80,.745,.645),a.g); alb*=.90+.16*b.r; float low=smoothstep(.55,.0,vP.y-.15*b.r); alb=mix(alb,vec3(.56,.47,.37),low*.45); alb=mix(alb,alb*vec3(.50,.50,.48)*(.6+.7*b.g),old*.8); float cr=smoothstep(.022,.0,abs(n3(vP*.37+.7).g-.5))*smoothstep(.5,.7,a.r); alb*=1.-.35*cr;
   N=bumpN(N,vP,.34,.050,vec4(.7,.5,0.,0.)); N=bumpN(N,vP*vec3(1.,1.6,1.),1.15,.014,vec4(.5,.6,0.,0.)); N=bumpN(N,vP,4.,.0035,vec4(.3,.7,.3,0.)); rough=.93; f0=.03;
-  float hot=smoothstep(.045,.0,e)*smoothstep(.0,.15,l)*(1.-smoothstep(.9,1.,l)); em=GOLD*hot*.9*beamP(vP); alb*=1.-.5*smoothstep(.03,0.,e);
+  float hot=smoothstep(.045,.0,e)*smoothstep(.0,.15,l)*(1.-smoothstep(.9,1.,l)); em=GOLD*hot*.10*beamP(vP); alb*=1.-.5*smoothstep(.03,0.,e);
 #endif
 #ifdef BOARDS
   if(n3(vP*.5).g*.7+.15>boardLife(vP)) discard; alb=vec3(.34,.20,.13)*(.7+.5*n3(vP*vec3(3.,1.,1.)).g);
@@ -635,7 +636,7 @@ void main(){
 #endif
 #ifdef GLOW
   { float main=1.-vA.z, I=main>.5?uWinI:uWin2; vec2 w=vA.xy; if(I<.01&&main<.5) discard; if(I<.01){ oC=vec4(skyBase(vec3(0.,.1,-1.))*.25,1.); return; }
-    float lampg=exp(-dot(w-vec2(.28,-.55),w-vec2(.28,-.55))*2.4); float cur=.72+.28*sin(w.x*19.+sin(w.y*2.+1.)*1.2); float open=smoothstep(.16,.5,abs(w.x+.08+.05*w.y)); vec3 warm=mix(vec3(1.,.50,.16),vec3(1.,.78,.42),lampg); vec3 col=warm*(.42+1.35*lampg)*mix(.9,.72*cur,open); float sill=smoothstep(-.60,-.64,w.y-.10*smoothstep(.16,.12,abs(w.x+.45))*step(w.y,-.3)); float vase=smoothstep(.13,.11,abs(w.x+.42)+.5*max(w.y+.55,0.)*max(w.y+.55,0.))*step(w.y,-.42); col*=1.-.9*vase; oC=vec4(col*I*1.55,1.); return; }
+    vec2 lq=(w-vec2(.22,-.42))*vec2(1.,1.15); float lampg=.62*exp(-dot(lq,lq)*2.2)+1.1*exp(-dot(lq,lq)*26.); float cur=.72+.28*sin(w.x*19.+sin(w.y*2.+1.)*1.2); float open=smoothstep(.16,.5,abs(w.x+.08+.05*w.y)); vec3 warm=mix(vec3(1.,.50,.16),vec3(1.,.78,.42),lampg); vec3 col=warm*(.40+1.25*lampg)*mix(.9,.72*cur,open); float sill=smoothstep(-.60,-.64,w.y-.10*smoothstep(.16,.12,abs(w.x+.45))*step(w.y,-.3)); float vase=smoothstep(.13,.11,abs(w.x+.42)+.5*max(w.y+.55,0.)*max(w.y+.55,0.))*step(w.y,-.42); col*=1.-.9*vase; oC=vec4(col*I*1.55,1.); return; }
 #endif
 #ifdef LENS
   { float g=.75+.25*sin(vA.y*80.); float f=pow(max(dot(V,normalize(uBF)),0.),24.); oC=vec4(vec3(1.,.80,.50)*(uLampI*(9.*g+70.*f))+vec3(.02),1.); return; }
@@ -673,7 +674,7 @@ void main(){
   { float dens=0.; float far=min(dist,90.); vec3 S=vec3(0.); for(int i=0;i<5;i++){ float t=far*pow((float(i)+j)/5.,1.6); float dt=far*1.6*pow((float(i)+j)/5.,.6)/5.; vec3 P=ro+rd*t; dens+=mist(P)*dt*.022*smoothstep(5.,16.,t); } float k=1.-exp(-dens-dist*.0022); if(z>=1.) k=1.-exp(-dens); float m=max(dot(rd,uMoonD),0.); vec3 mc=skyBase(vec3(rd.x,.03,rd.z))*1.05+uMoonC*.022*pow(m,4.); c=mc*k; T=1.-k; }
   // the beam, sampled densely near the lamp
   if(uLampI>0.){ float tm=min(dist,75.); float dl=dot(uLamp-ro,rd); float D=max(length(uLamp-ro-rd*dl),.02); float a0=atan(-dl/D), a1=atan((tm-dl)/D); vec3 S=vec3(0.); 
-    for(int i=0;i<uSteps;i++){ float u=(float(i)+jj)/float(uSteps); float th=mix(a0,a1,u); float t=dl+D*tan(th); if(t<.05) continue; vec3 P=ro+rd*t; float b=beamAir(P); if(b<=0.) continue; vec3 d=P-uLamp; float r2=dot(d,d), r=sqrt(r2); vec3 l=d/r; if(r<.5) continue;
+    for(int i=0;i<uSteps;i++){ float u=(float(i)+jj)/float(uSteps); float th=mix(a0,a1,u); float t=dl+D*tan(th); if(t<.05) continue; vec3 P=ro+rd*t; float b=beamAir(P)*(.35+.65*smoothstep(1.,9.,t)); if(b<=0.) continue; vec3 d=P-uLamp; float r2=dot(d,d), r=sqrt(r2); vec3 l=d/r; if(r<.5) continue;
       float s=shLamp(P); if(s<=0.) continue; vec3 w=vec3(uT*.05,-uT*.012,uT*.02); float n=n3(P*.05+w*.25).r*.55+n3(P*.17+w).g*.45; float dn=.14+2.9*smoothstep(.40,.72,n)*n+.9*mist(P); float az=atan(l.z,l.x); float rib=.72+.56*n3(vec3(az*3.1,l.y*1.3,.37)).g; dn+=uDust*exp(-dot((P-vec3(0.,1.2,1.))*vec3(.22,.34,.22),(P-vec3(0.,1.2,1.))*vec3(.22,.34,.22)))*(.3+1.4*n);
       float ct=dot(l,-rd); float ph=.42+ .58*(1.-.45)/pow(1.+.3-1.1*ct,1.5)*.55; float pdf=D/((a1-a0)*(r2)); pdf=D/((a1-a0)*(D*D+(t-dl)*(t-dl))); S+=GOLD*vec3(1.,.97,.9)*(b*rib*s*dn*ph*pow(441./max(r2,2.),.8)/pdf*exp(-t*.006)); }
     c+=S/float(uSteps)*.0125*uLampI*LE*.34;
@@ -691,11 +692,14 @@ void main(){ float z=texture(uDep,vU).r; vec3 c; if(z>=1.){ vec2 uv=vU*2.-1.+uJi
 const VS_DUST = GL_HEAD + `layout(location=0) in vec4 aS; layout(location=1) in vec4 aR; uniform mat4 uVP,uML; uniform sampler2DShadow uShL; uniform vec2 uRes; uniform vec3 uLens; out vec2 vU; out vec3 vCol; out float vZ;
 void main(){ int k=gl_VertexID; vec2 q=vec2((k==1||k==2||k==4)?1.:-1.,(k==2||k==4||k==5)?1.:-1.); vec3 B=vec3(22.,8.,22.); vec3 p=aS.xyz*B; float t=uT; p+=vec3(.22,.0,.10)*t*(.5+aR.x)+vec3(sin(t*.5+aR.y*30.),.55*sin(t*.37+aR.z*30.)-t*.05*(aR.x-.3),cos(t*.43+aR.x*30.))*.28; p=mod(p,B)+vec3(-14.,-.6,-6.);
   float sz=mix(.0025,.0085,aR.w*aR.w*aR.w); vec4 c=uVP*vec4(p,1.); float d=c.w; vec4 m=uML*vec4(p,1.); vec3 s=m.xyz/m.w*.5+.5; float sh=texture(uShL,vec3(s.xy,s.z-.0002)); vec3 l=normalize(p-uLamp), v=normalize(uCam-p); float ph=.35+1.9*pow(max(dot(l,v),0.),6.); float tw=.55+.45*sin(t*(2.+5.*aR.y)+aR.z*40.);
-  float coc=uLens.x*abs(1./max(d,.3)-1./uLens.y), ang=sz/max(d,.3); float px=2./(uRes.y*uLens.z); float r=sqrt(ang*ang+coc*coc+px*px*.5); vCol=GOLD*vec3(1.,1.05,1.1)*(beamP(p)*sh*uLampI*lampAtt(p)*ph*tw*ang*ang/(r*r)*13.); vZ=d; vU=q; if(d<.6||dot(vCol,vec3(1.))<.002){ gl_Position=vec4(2.,2.,2.,1.); return; } c.xy+=q*r*d*vec2(uRes.y/uRes.x,1.)*uLens.z; gl_Position=c; }`;
+  float coc=uLens.x*abs(1./max(d,.3)-1./uLens.y), ang=sz/max(d,.3); float px=2./(uRes.y*uLens.z); float r=sqrt(ang*ang+coc*coc+px*px*.5); vCol=GOLD*vec3(1.,1.05,1.1)*(beamP(p)*sh*uLampI*lampAtt(p)*ph*tw*ang*ang/(r*r)*24.); vZ=d; vU=q; if(d<.6||dot(vCol,vec3(1.))<.002){ gl_Position=vec4(2.,2.,2.,1.); return; } c.xy+=q*r*d*vec2(uRes.y/uRes.x,1.)*uLens.z; gl_Position=c; }`;
 const FS_DUST = GL_HEAD + `in vec2 vU; in vec3 vCol; in float vZ; uniform sampler2D uDep; uniform vec2 uNF,uRes; uniform float uW; layout(location=0) out vec4 oC; void main(){ float r=length(vU); if(r>1.) discard; float z=texture(uDep,gl_FragCoord.xy/uRes).r; float lin=2.*uNF.x*uNF.y/(uNF.y+uNF.x-(z*2.-1.)*(uNF.y-uNF.x)); oC=vec4(vCol*uW*smoothstep(1.,.75,r)*smoothstep(0.,.15,lin-vZ),0.); }`;
 const VS_PETAL = GL_HEAD + `layout(location=0) in vec4 aS; layout(location=1) in vec4 aR; uniform mat4 uVP; out vec3 vP,vN; out vec2 vU; out float vK;
 void main(){ int k=gl_VertexID; vec2 q=vec2((k==1||k==2||k==4)?1.:-1.,(k==2||k==4||k==5)?1.:-1.); float t=uT-aS.w; if(t<0.||t>4.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float rl=aR.w>.5?1.:0.; vec3 p=aS.xyz+vec3(.35+.9*aR.x*(1.+rl*.6),-.42-.30*aR.y,.35*aR.z+.15)*t*vec3(1.,min(1.,t*1.2),1.)+vec3(sin(t*3.+aR.x*20.),.35*sin(t*5.+aR.y*20.),cos(t*2.6+aR.z*20.))*.13*min(t,1.); vec3 a=normalize(vec3(sin(t*4.+aR.x*9.),cos(t*3.1+aR.y*9.),sin(t*2.3+aR.z*9.))), b=normalize(cross(a,vec3(.3,.8,.2))); float s=.017*smoothstep(0.,.15,t)*smoothstep(4.5,3.,t); vP=p+(a*q.x+b*q.y*.75)*s; vN=cross(a,b); vU=q; vK=aR.y; gl_Position=uVP*vec4(vP,1.); }`;
+const VS_SPRAY = GL_HEAD + `layout(location=0) in vec4 aS; layout(location=1) in vec4 aR; uniform mat4 uVP; uniform vec2 uRes; uniform vec3 uLens; out vec2 vU; out vec3 vCol; out float vZ;
+void main(){ int k=gl_VertexID; vec2 q=vec2((k==1||k==2||k==4)?1.:-1.,(k==2||k==4||k==5)?1.:-1.); float t=uT-aS.w; gl_Position=vec4(2.,2.,2.,1.); if(t<0.||t>2.4) return; float fine=step(.55,aR.w); float dr=mix(.25,1.6,fine); vec3 v=aR.xyz; float e=(1.-exp(-dr*t))/dr; vec3 p=aS.xyz+v*e+vec3(.5,-9.8*mix(.8,.10,fine),.2)*t*t*.5*mix(1.,.5,fine); if(p.y<(${SEA.toFixed(2)})) return;
+  float sz=mix(.011,.05,fine)*(1.+fine*t*1.6), al=mix(.95,.10,fine)*smoothstep(0.,.08,t)*smoothstep(2.4,.9,t); vec4 c=uVP*vec4(p,1.); float d=c.w, ang=sz/d, px=1.4/(uRes.y*uLens.z), rr=sqrt(ang*ang+px*px); vec3 l=normalize(p-uLamp), w=normalize(uCam-p); float ph=.5+1.6*pow(max(dot(l,w),0.),3.); vCol=(GOLD*(beamP(p)*uLampI*lampAtt(p)*ph*3.4)+uMoonC*.30+vec3(.02,.028,.034))*al*ang*ang/(rr*rr); vZ=d; vU=q; c.xy+=q*rr*d*vec2(uRes.y/uRes.x,1.)*uLens.z; gl_Position=c; }`;
 const FS_PETAL = GL_HEAD + `in vec3 vP,vN; in vec2 vU; in float vK; layout(location=0) out vec4 oC;` + LIGHT_FS + `void main(){ if(dot(vU,vU)>1.) discard; vec3 V=normalize(uCam-vP), N=normalize(vN); if(dot(N,V)<0.) N=-N; oC=vec4(shade(vP,N,N,V,mix(vec3(.90,.72,.70),vec3(.92,.82,.78),vK),.6,.03,.8),1.); }`;
 const FS_DOWN = `#version 300 es
 precision highp float; in vec2 vU; uniform sampler2D uS; uniform vec2 uPx; uniform float uFirst; out vec4 o; void main(){ vec3 a=texture(uS,vU).rgb*4.; a+=texture(uS,vU+uPx*vec2(-1.,-1.)).rgb*1.+texture(uS,vU+uPx*vec2(1.,-1.)).rgb+texture(uS,vU+uPx*vec2(-1.,1.)).rgb+texture(uS,vU+uPx*vec2(1.,1.)).rgb; a+=(texture(uS,vU+uPx*vec2(2.,0.)).rgb+texture(uS,vU+uPx*vec2(-2.,0.)).rgb+texture(uS,vU+uPx*vec2(0.,2.)).rgb+texture(uS,vU+uPx*vec2(0.,-2.)).rgb)*.5; a/=10.; if(uFirst>0.){ float l=max(a.r,max(a.g,a.b)); a*=smoothstep(.0,1.3,l); a=min(a,vec3(40.)); } o=vec4(a,1.); }`;
@@ -706,7 +710,7 @@ precision highp float; in vec2 vU; uniform sampler2D uS,uB; uniform float uExp,u
 float h(vec2 p){ vec3 a=fract(vec3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
 vec3 aces(vec3 v){ v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; vec3 a=v*(v+.0245786)-.000090537, b=v*(.983729*v+.4329510)+.238081; return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*(a/b),0.,1.); }
 void main(){ vec3 c=texture(uS,vU).rgb; vec3 b=texture(uB,vU).rgb; c=c*.90+b*.085; vec2 p=(vU-.5)*vec2(1.,.72); c*=1.-.95*dot(p,p)*1.35; c*=uExp;
-  c=aces(c*1.5); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,c*vec3(.90,1.0,1.10)+vec3(.0,.0015,.004),smoothstep(.22,.0,l)); c=mix(vec3(l),c,1.04);
+  c=aces(c*1.5); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,c*vec3(.90,1.0,1.10)+vec3(.0,.0015,.004),smoothstep(.22,.0,l)); c=mix(vec3(l),c,mix(.84,1.04,smoothstep(.02,.25,l)));
   c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); float g=h(gl_FragCoord.xy+fract(uT*24.)*311.)+h(gl_FragCoord.yx+fract(uT*24.+.37)*173.)-1.; c+=g*.016*(1.-.5*l); o=vec4(c*uFade,1.); }`;
 
 // ---- renderer ------------------------------------------------------------
@@ -724,7 +728,7 @@ const film = (() => {
   const dk = m => ['PLASTER', 'BOARDS', 'CLOTH', 'LEAF', 'GRASS', 'BARK'].includes(m) ? m : 'PLAIN';
   for (const m of new Set(world.map(d => dk(d.mat)))) depthP[m] = program(def(VS_COMMON, defsOf(m)), def(FS_DEPTH, [m]), 'd' + m);
   for (const m of new Set(world.filter(d => d.rsm).map(d => dk(d.mat)))) rsmP[m] = program(def(VS_COMMON, defsOf(m)), def(FS_RSM, [m]), 'r' + m);
-  const P = { sea: program(VS_SEA, FS_SEA, 'sea'), air: program(VS_FULL, FS_AIR, 'air'), comp: program(VS_FULL, FS_COMP, 'comp'), dust: program(VS_DUST, FS_DUST, 'dust'), petal: program(VS_PETAL, FS_PETAL, 'petal'), down: program(VS_FULL, FS_DOWN, 'down'), up: program(VS_FULL, FS_UP, 'up'), fin: program(VS_FULL, FS_FINAL, 'fin') };
+  const P = { sea: program(VS_SEA, FS_SEA, 'sea'), air: program(VS_FULL, FS_AIR, 'air'), comp: program(VS_FULL, FS_COMP, 'comp'), dust: program(VS_DUST, FS_DUST, 'dust'), spray: program(VS_SPRAY, FS_DUST, 'spray'), petal: program(VS_PETAL, FS_PETAL, 'petal'), down: program(VS_FULL, FS_DOWN, 'down'), up: program(VS_FULL, FS_UP, 'up'), fin: program(VS_FULL, FS_FINAL, 'fin') };
   for (const o of pending) { if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error(o.name + ': ' + gl.getShaderInfoLog(o.a) + gl.getShaderInfoLog(o.b) + gl.getProgramInfoLog(o.p)); const n = gl.getProgramParameter(o.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(o.p, i), k = u.name.replace('[0]', ''); o.u[k] = gl.getUniformLocation(o.p, u.name); } }
 
   // buffers
@@ -737,12 +741,12 @@ const film = (() => {
     [[m.bp, 3], [m.bn, 3], [m.ba, 4]].forEach(([b, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
     if (m.bi) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); else m.bi = buf(m.i, gl.ELEMENT_ARRAY_BUFFER);
     buf(new Float32Array(d.inst.d)); for (let k = 0; k < 7; k++) { gl.enableVertexAttribArray(3 + k); gl.vertexAttribPointer(3 + k, 4, gl.FLOAT, false, ISTRIDE * 4, k * 16); gl.vertexAttribDivisor(3 + k, 1); }
-    d.count = m.i.length; d.n = d.inst.n; d.inst = d.mesh = null;
+    d.count = m.i.length; d.n = d.inst.n; d.from = 99; d.to = -99; for (let k = 0, D = d.inst.d; k < D.length; k += ISTRIDE) { if (D[k + 20] > 0 || D[k + 22] < 0) { d.from = -99; d.to = 99; break; } const az = bearing([D[k], 0, D[k + 2]]); d.from = Math.min(d.from, tcAt(az - W_LIFE) + D[k + 3] - .1); d.to = Math.max(d.to, tcAt(az + W_OUT) + D[k + 15] + 1.6); } d.inst = d.mesh = null;
   }
   // sea: a fan that gets coarser with distance
   const sea = (() => { const v = [], ix = [], A = 260, Rn = 200; for (let j = 0; j <= Rn; j++) { const r = 4 * Math.pow(160, j / Rn); for (let i = 0; i <= A; i++) { const a = -PI / 2 + (i / A - .5) * 2.2; v.push(Math.cos(a) * r, Math.sin(a) * r, 0); } } for (let j = 0; j < Rn; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; ix.push(a, a + 1, a + A + 2, a, a + A + 2, a + A + 1); } const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(new Float32Array(v)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); buf(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER); return { vao, n: ix.length }; })();
   const points = (n, f) => { const d = []; for (let i = 0; i < n; i++) d.push(...f(i)); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(new Float32Array(d)); for (const k of [0, 1]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, k * 16); gl.vertexAttribDivisor(k, 1); } return { vao, n }; };
-  const rr = rng(404), dust = points(5200, () => [rr(), rr(), rr(), 0, rr(), rr(), rr(), rr()]);
+  const rr = rng(404), spray = (() => { const L = []; for (const [x, z, t, n, k] of [[-13.6, -5.2, .75, 420, .8], [-3.4, -11, 3.22, 1300, 1.5], [-1.0, -11.6, 3.42, 1500, 1.7], [1.8, -11.6, 3.66, 1300, 1.5], [-13.4, -4.6, 6.9, 500, .9], [-7.4, -9.4, 10.35, 800, 1], [-12.5, -3.6, 10.9, 400, .8]]) for (let i = 0; i < n; i++) { const a = rr() * TAU, u = rr(), sp = rr.r(.3, 1.9) * k; L.push([x + rr.n() * 1.1, -2.5, z + rr.n() * .5, t + rr() * .30, Math.cos(a) * sp * .8, (2.6 + 5.2 * u * u) * k, Math.sin(a) * sp * .6, rr()]); } return points(L.length, i => L[i]); })(), dust = points(9000, () => [rr(), rr(), rr(), 0, rr(), rr(), rr(), rr()]);
   const petals = points(620, i => { const p = world_petals[Math.floor(rr() * world_petals.length)], to = tcAt(bearing(p) + W_OUT), ti = tcAt(bearing(p) - W_LIFE), late = i % 3 != 0; return [...p, late ? to + rr() * .7 : ti + .9 + rr() * 1.4, rr(), rr(), rr(), late ? 1 : 0]; });
   const empty = gl.createVertexArray();
 
@@ -778,14 +782,14 @@ const film = (() => {
     if (u.uN3) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_3D, tN3); gl.uniform1i(u.uN3, 10); }
   }
   const unbind = () => { for (const i of [2, 3, 4, 5, 6, 7, 8, 9]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } };
-  const geo = d => { gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.n); };
-  function depthPass(S, map, vp, key) { gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT); const q = { ...S, VP: vp }; let last = null; for (const d of world.filter(d => d[key]).sort((a, b) => dk(a.mat) < dk(b.mat) ? -1 : 1)) { const p = depthP[dk(d.mat)]; if (p !== last) { use(p, q); last = p; } gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.thin ? d.n >> 1 : d.n); } }
+  const geo = d => { if (d.now === false) return; gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.n); };
+  function depthPass(S, map, vp, key) { gl.bindFramebuffer(gl.FRAMEBUFFER, map.f); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT); const q = { ...S, VP: vp }; let last = null; for (const d of world.filter(d => d[key]).sort((a, b) => dk(a.mat) < dk(b.mat) ? -1 : 1)) { const p = depthP[dk(d.mat)]; if (p !== last) { use(p, q); last = p; } if (d.now === false) continue; gl.bindVertexArray(d.vao); gl.drawElementsInstanced(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, 0, d.thin ? d.n >> 1 : d.n); } }
 
   function render(time, N, opt = {}) {
     const shutter = opt.shutter ?? 1 / 48, vn = opt.vpl ?? 4, steps = opt.steps ?? 14, live = !!opt.live;
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.fAcc); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); const s0 = 0;
     for (let i = 0; i < N; i++) {
-      const t = clamp(time + ((i + .5) / N - .5) * shutter, 0, DUR), C = camera(t), az = beamAz(t) * RAD, k = i + 1;
+      const t = clamp(time + ((i + .5) / N - .5) * shutter, 0, DUR); for (const d of world) d.now = t > d.from && t < d.to; const C = camera(t), az = beamAz(t) * RAD, k = i + 1;
       // lens: a disc of eyes around the real one, all aimed at the same sharp plane
       const la = k * 2.399963, lr = N > 1 ? Math.sqrt((i + .5) / N) * .034 : 0, FOC = 14.5, [X, Y, Z] = M.basis(C.f), th = Math.tan(C.fov / 2), asp = W / H, dx = Math.cos(la) * lr, dy = Math.sin(la) * lr;
       const ox = -dx / FOC / (th * asp) + (halton(k, 2) - .5) * 2 / W * 1.25, oy = -dy / FOC / th + (halton(k, 3) - .5) * 2 / H * 1.25, e = V.add(C.e, V.add(V.mul(X, dx), V.mul(Y, dy)));
@@ -814,6 +818,7 @@ const film = (() => {
       gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, T.fAir); gl.viewport(0, 0, W >> 1, H >> 1); full(P.air, ox, oy);
       gl.bindFramebuffer(gl.FRAMEBUFFER, T.fAcc); gl.viewport(0, 0, W, H); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); full(P.comp, px[0], px[1]);
       mark && mark('air'); if (S.lamp > .01) { use(P.dust, { ...S, VP: VP0 }); gl.uniform1f(P.dust.u.uW, 1 / N); gl.uniform3f(P.dust.u.uLens, .034, FOC, th); gl.bindVertexArray(dust.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, dust.n); }
+      use(P.spray, { ...S, VP: VP0 }); gl.uniform1f(P.spray.u.uW, 1 / N); gl.uniform3f(P.spray.u.uLens, .034, FOC, th); gl.bindVertexArray(spray.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, spray.n);
     }
     // bloom and print
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(empty); gl.activeTexture(gl.TEXTURE0);

@@ -83,8 +83,8 @@ const world = (() => {
       const y = (r + .5) * .27; let s = (r % 2 ? -.12 : 0) + R.r(-.08, .08);
       while (s < w.L) {
         const len = R.r(.3, .62); let a = Math.max(s, 0), b = Math.min(s + len, w.L); s += len;
-        for (const [o0, o1, y0, y1] of w.op) if (y > y0 && y < y1) { if (a >= o0 && b <= o1) b = a; else if (a < o0 && b > o0) b = o0; else if (a < o1 && b > o1) a = o1; }
-        if (b - a < .1) continue; const c = (a + b) / 2; if (y - .1 > gableH(w, c) - .1) continue;
+        for (const [o0, o1, y0, y1] of w.op) if (y > y0 - .11 && y < y1 + .06) { if (a >= o0 && b <= o1) b = a; else if (a < o0 && b > o0) b = o0; else if (a < o1 && b > o1) a = o1; }
+        if (b - a < .1) continue; const c = (a + b) / 2; if (y + .12 > gableH(w, c) + (w.gable ? 0 : .1)) continue;
         const inn = TH / 2, px = w.o[0] + w.d[0] * c - w.n[0] * inn, pz = w.o[1] + w.d[1] * c - w.n[1] * inn;
         const along = w.d[0] ? 0 : PI / 2, q = Q.mul(HQ, Q.axis([0, 1, 0], along));
         const base = { p: house(px, y, pz), q, s: [(b - a) * 1.09, .27 * 1.12, TH * R.r(.95, 1.12)], c: stoneTint(), seed: R() };
@@ -96,6 +96,7 @@ const world = (() => {
       }
     }
   }
+  for (const s of [-.27, .27]) stones[1].add({ p: house(hx - .24, .895, s), q: HQ, s: [.56, .17, .60], c: [1.05, 1.03, .98], seed: .3 + s });
   const stoneMeshes = [1, 2, 3, 4, 5].map(blockStone); stones.forEach((s, i) => draw('STONE', stoneMeshes[i], s, { rsm: false }));
   // small rubble, always there
   { const ch = [new Inst(), new Inst()]; for (let k = 0; k < 560; k++) { const w = walls[Math.floor(R() * 4)], c = R() * w.L, off = R.n() * 2.3, lx = w.o[0] + w.d[0] * c + w.n[0] * off, lz = w.o[1] + w.d[1] * c + w.n[1] * off, p = house(lx, 0, lz), s = .03 + .11 * R() ** 2.5; p[1] = ground(p[0], p[2]) + s * .2; ch[k & 1].add({ p, q: Q.rand(R), s: [s * 1.3, s, s], pb: p, sb: 1, delay: 0, dur: .5, c: stoneTint(), seed: R(), k: 1 }); } draw('STONE', boulder(41, 1), ch[0]); draw('STONE', boulder(42, 1), ch[1]); }
@@ -131,14 +132,14 @@ const world = (() => {
   const COL = 32, ROW = 9, pitch = (LX + .56) / COL;
   for (const side of [1, -1]) for (let i = 0; i < COL; i++) for (let j = 0; j < ROW; j++) for (const t of [0, 1]) {
     const x = -hx - .28 + (i + (t ? .5 : 1)) * pitch, d = j * (slopeL - .42) / (ROW - 1) + R.n() * .012, q = Q.mul(roofQ(side), Q.axis([R.n() * .3, 1, R.n() * .3], R.n() * .035)), g = R.r(.72, 1.15), hot = R.n() * .1;
-    const keep = R() < .34; (t ? pan : cover).add({ p: roofP(x, side, d, t ? .035 : .075), q, s: [1, 1, 1], c: [g * (1 + hot), g, g * (1 - hot)], seed: R(), pb: scatter(R() < .5), qb: Q.mul(Q.axis([0, 1, 0], R() * TAU), Q.axis([R.n(), 0, R.n()], R() * 1.3)), sb: keep ? 1 : 0, delay: .78 + (ROW - j) * .035 + R() * .1, out: R() * .2 + j * .012, dur: .5, lift: .5 });
+    const keep = R() < .34; (t ? pan : cover).add({ p: roofP(x, side, d, t ? .035 : .075), q, s: [1, 1, 1], c: [g * (1 + hot), g, g * (1 - hot)], seed: R(), pb: scatter(R() < .5), qb: Q.mul(Q.axis([0, 1, 0], R() * TAU), Q.axis([R.n(), 0, R.n()], R() * 1.3)), sb: keep ? 1 : 0, delay: .98 + (ROW - j) * .032 + R() * .1, out: R() * .2 + j * .012, dur: .5, lift: .5 });
   }
-  for (let i = 0; i < 19; i++) cover.add({ p: house(mix(-hx - .3, hx - .1, i / 18), H + RISE + .15, 0), q: Q.mul(HQ, Q.axis([0, 1, 0], PI / 2)), s: [1.15, 1.15, 1.08], c: [.95, .9, .86], seed: R(), pb: scatter(1), qb: Q.rand(R), sb: i % 4 ? 0 : 1, delay: 1.16 + i * .012, out: R() * .1, dur: .45, lift: .5 });
+  for (let i = 0; i < 19; i++) cover.add({ p: house(mix(-hx - .3, hx - .1, i / 18), H + RISE + .15, 0), q: Q.mul(HQ, Q.axis([0, 1, 0], PI / 2)), s: [1.15, 1.15, 1.08], c: [.95, .9, .86], seed: R(), pb: scatter(1), qb: Q.rand(R), sb: i % 4 ? 0 : 1, delay: 1.30 + i * .012, out: R() * .1, dur: .45, lift: .5 });
   draw('TILE', barrelTile(.098, .116, .43, .016, true), cover); draw('TILE', barrelTile(.112, .098, .43, .016, false), pan);
   const WOOD = [.50, .36, .24], GREY = [.34, .31, .28], BLUE = [.10, .27, .47];
   const beam = (a, b, t, o) => { const d = V.sub(b, a), L = V.len(d), z = V.mul(d, 1 / L), x = V.norm(V.cross([0, 1, .01], z)), y = V.cross(z, x); return { p: V.mix(a, b, .5), q: Q.basis(x, y, z), s: [t, t, L], ...o }; };
   const leanList = [[[-2.2, .1, .8], [-1.0, 1.35, -1.9]], [[.3, .15, .9], [1.9, 1.9, -1.8]], [[2.4, .1, -.9], [3.2, 2.6, .9]], [[-3.0, .12, 2.9], [-.9, .45, 2.3]], [[1.0, .2, 3.1], [2.6, .32, 2.4]], [[-.6, .5, -.5], [1.9, .3, .6]]];
-  let li = 0; for (let i = 0; i <= 10; i++) for (const side of [1, -1]) { const x = mix(-hx + .15, hx - .15, i / 10), a = roofP(x, side, 0, -.14), b = roofP(x, side, slopeL - .05, -.14), A = beam(a, b, .1, {}); let B = {}; if (li < leanList.length && (i * 2 + (side > 0)) % 3 == 1) { const [e, f] = leanList[li++], bb = beam(house(...e), house(...f), .1, {}); B = { pb: bb.p, qb: bb.q, sb: 1 }; } else B = { pb: scatter(1), qb: Q.rand(R), sb: 0 }; timber.add({ ...A, ...B, c: WOOD, k: 0, seed: R(), delay: .66 + i * .01, out: .05 + R() * .15, dur: .5, lift: .3 }); }
+  let li = 0; for (let i = 0; i <= 10; i++) for (const side of [1, -1]) { const x = mix(-hx + .15, hx - .15, i / 10), a = roofP(x, side, 0, -.14), b = roofP(x, side, slopeL - .05, -.14), A = beam(a, b, .1, {}); let B = {}; if (li < leanList.length && (i * 2 + (side > 0)) % 3 == 1) { const [e, f] = leanList[li++], bb = beam(house(...e), house(...f), .1, {}); B = { pb: bb.p, qb: bb.q, sb: 1 }; } else B = { pb: scatter(1), qb: Q.rand(R), sb: 0 }; timber.add({ ...A, ...B, c: WOOD, k: 0, seed: R(), delay: .70 + i * .01, out: .05 + R() * .15, dur: .5, lift: .3 }); }
   timber.add({ ...beam(house(-hx, H + RISE - .22, 0), house(hx, H + RISE - .22, 0), .15, {}), pb: house(.2, .55, -.4), qb: Q.mul(HQ, Q.mul(Q.axis([0, 1, 0], 1.9), Q.axis([1, 0, 0], .16))), sb: 1, c: WOOD, seed: .3, delay: .6, out: .1, dur: .55, lift: .2 });
   // lintels
   timber.add({ p: house(hx - .12, 2.22, 0), q: HQ, s: [.3, .14, 1.45], c: GREY, seed: .7 });
@@ -205,7 +206,7 @@ const world = (() => {
   draw('BARK', bark, one());
   {
     const r = rng(99), B = [0, 1, 2].map(() => new Inst()), G = new Inst(), P = [];
-    for (const t of twigs) for (let k = 0; k < 4; k++) { const q = V.add(t.p, [r.n() * .13, r.n() * .11 + .02, r.n() * .13]), s = r.r(.11, .22), o = { p: q, q: Q.rand(r), s: [s, s, s], seed: r(), pb: V.add(q, [.05, -.25, .03]), sb: 0, delay: .25 + (q[1] - TR[1]) * .11 + r() * .28, out: .08 + r() * .4, dur: .5, lift: 0, k: t.sw }; if (r() < .17) G.add({ ...o, c: [.30, .36, .12] }); else { const pk = r(); B[Math.floor(r() * 3)].add({ ...o, c: [.90, mix(.77, .56, pk * pk), mix(.76, .62, pk * pk)] }); } if (r() < .12) P.push(q); }
+    for (const t of twigs) for (let k = 0; k < 4; k++) { const q = V.add(t.p, [r.n() * .13, r.n() * .11 + .02, r.n() * .13]), s = r.r(.11, .22), o = { p: q, q: Q.rand(r), s: [s, s, s], seed: r(), pb: V.add(q, [.05, -.25, .03]), sb: 0, delay: .25 + (q[1] - TR[1]) * .11 + r() * .28, out: .08 + r() * .4, dur: .5, lift: 0, k: t.sw }; if (bearing(q) < 41 * RAD && q[1] < 3.15) continue; if (r() < .17) G.add({ ...o, c: [.30, .36, .12] }); else { const pk = r(); B[Math.floor(r() * 3)].add({ ...o, c: [.90, mix(.77, .56, pk * pk), mix(.76, .62, pk * pk)] }); } if (r() < .12) P.push(q); }
     B.forEach((b, i) => draw('LEAF', flowerCluster(10 + i, 5, false), shuffled(b), { thin: 1 })); draw('LEAF', flowerCluster(20, 4, true), G, { thin: 1 }); world_petals = P;
   }
 
