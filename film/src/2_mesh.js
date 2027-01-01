@@ -69,10 +69,16 @@ function flowerCluster(seed, flowers, leaf) {
   }
   return m;
 }
-function grassTuft(seed, blades, h, spread, bend) {
+function cushion(seed) { // a dome of short stiff twigs
+  const m = new Mesh(), r = rng(seed * 53 + 1);
+  for (let b = 0; b < 210; b++) { const z = Math.sqrt(r()), a = r() * TAU, s = Math.sqrt(1 - z * z), d = [Math.cos(a) * s, z * .8 + .08, Math.sin(a) * s], R = .42 * r.r(.8, 1.12) * (1 + .12 * Math.sin(a * 3 + seed)), side = V.norm(V.cross(d, [r.n(), r.n(), r.n()])), base = V.mul(d, R * .55), w = r.r(.008, .02), tint = r() * .84, tip = V.mad(V.mul(d, R), [r.n(), r.n() + .3, r.n()], .05), n = V.norm(V.add(d, [0, .2, 0]));
+    const A = m.v(V.mad(base, side, -w), n, [.25, tint, 0, 0]), B = m.v(V.mad(base, side, w), n, [.25, tint, 1, 0]), C = m.v(V.mad(V.mix(base, tip, .6), side, w * 1.3), n, [.75, tint, 1, .3]), D = m.v(V.mad(V.mix(base, tip, .6), side, -w * 1.3), n, [.75, tint, 0, .3]), E = m.v(tip, n, [1, tint, 0, .5]); m.quad(A, B, C, D); m.tri(D, C, E); }
+  return m;
+}
+function grassTuft(seed, blades, h, spread, bend, fat = 1) {
   const m = new Mesh(), r = rng(seed * 17 + 11);
   for (let b = 0; b < blades; b++) {
-    const a = r() * TAU, d = Math.sqrt(r()) * spread, c = [Math.cos(a) * d, 0, Math.sin(a) * d], az = a + r.n() * 1.2, dir = [Math.cos(az), 0, Math.sin(az)], side = [-dir[2], 0, dir[0]], H = h * r.r(.5, 1.15), w = r.r(.0035, .0075) * (.6 + h), be = bend * r.r(.3, 1.3), tint = r(); let pr = -1;
+    const a = r() * TAU, d = Math.sqrt(r()) * spread, c = [Math.cos(a) * d, 0, Math.sin(a) * d], az = a + r.n() * 1.2, dir = [Math.cos(az), 0, Math.sin(az)], side = [-dir[2], 0, dir[0]], H = h * r.r(.5, 1.15), w = r.r(.0035, .0075) * (.6 + h) * fat, be = bend * r.r(.3, 1.3), tint = r(); let pr = -1;
     for (let s = 0; s < 4; s++) { const t = s / 3, y = H * (t - .18 * be * t * t), o = H * be * t * t, W = w * (1 - t * .92), q = V.add(c, V.add(V.mul(dir, o), [0, y, 0])), n = V.norm(V.add(V.mul(dir, -.6), [0, .8, 0])); const i = m.v(V.mad(q, side, -W), n, [t, tint, 0, t * t]); m.v(V.mad(q, side, W), n, [t, tint, 1, t * t]); if (pr >= 0) m.quad(pr, pr + 1, i + 1, i); pr = i; }
   }
   return m;

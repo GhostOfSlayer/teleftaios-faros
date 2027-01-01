@@ -1,14 +1,15 @@
 // ---- timeline ------------------------------------------------------------
-const DUR = 12, SEA = -2.6;
+const TREE_SEED = 4243, DUR = 12, SEA = -2.6;
 const LAMP = [-19, 9.25, -9.5], TOWER = [-19, 1.05, -9.5];
-const W_LIFE = 12.5 * RAD, BEAM_W = 15 * RAD, BEAM_H = 13.5 * RAD, BEAM_PITCH = -20 * RAD;
+const W_LIFE = 17 * RAD, W_OUT = 14.5 * RAD, BEAM_W = 24 * RAD, BEAM_H = 12 * RAD, BEAM_PITCH = -20 * RAD;
 function pchip(keys) { // monotone curve through the keys
   const n = keys.length, x = keys.map(k => k[0]), y = keys.map(k => k[1]), h = [], d = [], m = [];
   for (let i = 0; i < n - 1; i++) { h[i] = x[i + 1] - x[i]; d[i] = (y[i + 1] - y[i]) / h[i]; }
   for (let i = 0; i < n; i++) { if (i == 0 || i == n - 1) m[i] = 0; else if (d[i - 1] * d[i] <= 0) m[i] = 0; else { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / d[i - 1] + b / d[i]); } }
   return t => { if (t <= x[0]) return y[0]; if (t >= x[n - 1]) return y[n - 1]; let i = 0; while (t > x[i + 1]) i++; const s = (t - x[i]) / h[i], s2 = s * s, s3 = s2 * s; return y[i] * (2 * s3 - 3 * s2 + 1) + h[i] * m[i] * (s3 - 2 * s2 + s) + y[i + 1] * (3 * s2 - 2 * s3) + h[i] * m[i + 1] * (s3 - s2); };
 }
-const beamAz = pchip([[0, -64], [2.0, -64], [2.7, -52], [3.4, -26], [4.1, 2], [4.8, 14.5], [5.6, 21], [6.6, 27], [7.6, 31.5], [8.25, 36], [8.85, 49], [9.5, 72], [10.3, 100], [12, 118]]);
+const beamAz = pchip([[0, -64], [2.0, -64], [2.7, -52], [3.4, -26], [4.1, 0], [4.7, 11.5], [5.3, 20], [6.0, 28.3], [6.6, 33], [7.85, 35.2], [8.45, 41], [9.05, 55], [9.7, 80], [10.4, 102], [12, 118]]);
+const beamWide = pchip([[0, 17.5], [4, 19], [7.6, 19], [8.5, 24], [12, 24]]); // opens a little as it leaves, so the fall is still seen in its light
 const lampPower = pchip([[0, 0], [1.28, 0], [1.36, .10], [1.47, .015], [1.56, .05], [1.64, .012], [1.95, .02], [2.2, .32], [2.55, 1.08], [2.9, 1], [9.7, 1], [10.15, .45], [10.75, 0], [12, 0]]);
 const windowPower = pchip([[0, 0], [6.15, 0], [6.5, .6], [6.9, 1], [8.3, 1], [9.1, 1], [10.6, 1], [11.25, .93], [11.5, 1.02], [12, .97]]);
 const otherWindows = pchip([[0, 0], [6.0, 0], [6.6, 1], [7.9, 1], [8.25, 0], [12, 0]]);
@@ -23,22 +24,26 @@ const HT = -55 * RAD, HU = [Math.cos(HT), 0, -Math.sin(HT)], HN = [Math.sin(HT),
 const house = (x, y, z) => [HU[0] * x + HN[0] * z, y, HU[2] * x + HN[2] * z];
 const toHouse = p => [p[0] * HU[0] + p[2] * HU[2], p[1], p[0] * HN[0] + p[2] * HN[2]];
 const smax = (a, b, k) => { const h = clamp(.5 + .5 * (a - b) / k); return mix(b, a, h) + k * h * (1 - h); };
+const pathX = z => -3.5 + .75 * Math.sin((z - 4.5) * .42);
 function terrain(x, z) {
   const blob = (cx, cz, rx, rz, top, slope, drop) => { const a = Math.atan2(z - cz, x - cx), w = 1 + .16 * noise(Math.cos(a) * 1.7 + cx, Math.sin(a) * 1.7 + cz, 3.3) + .06 * noise(Math.cos(a) * 5 + cx, Math.sin(a) * 5, 1.3); const d = Math.hypot((x - cx) / rx, (z - cz) / rz) / w, e = (1 - d) * Math.min(rx, rz); return top - drop * (1 - sstep(-slope, slope * .35, e)); };
   let h = blob(3, 3, 13.5, 11.5, 0, 5.5, 7);
   h = smax(h, blob(-1, 17, 22, 13, .1, 5, 7), 1.2);
   h = smax(h, blob(-19.5, -10, 6.2, 5.6, 1.15, 4.5, 8.5), .8);
-  h = smax(h, blob(17, -3, 6, 8, 1.3, 5, 8), 1.4);
   const L = toHouse([x, 0, z]), flat = sstep(0, 2.5, Math.max(Math.abs(L[0] - .2) - 4.4, Math.abs(L[2] - 2) - 4.8));
   const fl2 = sstep(1.5, 3.5, Math.hypot(x - TOWER[0], z - TOWER[2]));
   const k = Math.min(flat, fl2), steep = clamp(-h * .6, 0, 1);
   h += k * (.20 * noise(x * .28, 1, z * .28) + .09 * noise(x * .8, 4, z * .8)) + k * (.25 + steep) * (.16 * noise(x * 1.7, 7, z * 1.7) + .10 * (1 - Math.abs(noise(x * 1.1, 9, z * 1.1)) * 2));
+  const cliff = clamp(sstep(-9.5, -12, x) * 1.2 * fl2 + steep * .9); // limestone ledges
+  if (cliff > 0) { const q = h * 1.9 + .8 * noise(x * .33, 3, z * .33) + .25 * noise(x * 1.3, 5, z * 1.3), f = Math.floor(q), led = (f + sstep(.52, .95, q - f) - .8 * noise(x * .33, 3, z * .33)) / 1.9; h = mix(h, led + .16 * noise(x * .9, 2, z * .9), cliff * .8); }
+  const pd = Math.abs(x - pathX(z)); if (z > 5 && flat > 0) h -= .05 * (1 - sstep(.3, .8, pd)) * flat;
   return h;
 }
 const normalAt = (x, z) => { const e = .15; return V.norm([terrain(x - e, z) - terrain(x + e, z), 2 * e, terrain(x, z - e) - terrain(x, z + e)]); };
 
 // ---- instance lists ------------------------------------------------------
 const ISTRIDE = 28;
+const shuffled = i => { const r = rng(3), n = i.n, d = i.d; for (let a = n - 1; a > 0; a--) { const b = Math.floor(r() * (a + 1)); for (let k = 0; k < ISTRIDE; k++) [d[a * ISTRIDE + k], d[b * ISTRIDE + k]] = [d[b * ISTRIDE + k], d[a * ISTRIDE + k]]; } return i; };
 class Inst {
   constructor() { this.d = []; this.n = 0; }
   // a: pose in the light, b: pose in the dark
@@ -105,7 +110,7 @@ const world = (() => {
       for (const o of w.op) for (const e of [o[0], o[1]]) { let b = 0; us.forEach((u, i) => { if (Math.abs(u - e) < Math.abs(us[b] - e)) b = i; }); us[b] = e; }
       for (const o of w.op) for (const e of [o[2], o[3]]) { let b = 0; vs.forEach((u, i) => { if (Math.abs(u - e) < Math.abs(vs[b] - e)) b = i; }); vs[b] = e; }
       const bulge = (s, y) => off + .028 * noise(s * 1.1 + w.L, y * 1.1, 2) + .010 * noise(s * 3.5, y * 3.5, 5) - .05 * Math.exp(-Math.min(s + off, w.L + off - s) * 22);
-      const grid = (vv, hgt) => { const o = m.p.length / 3, n = vv.length; for (let j = 0; j < n; j++) for (let i = 0; i <= nU; i++) { const y = hgt ? hgt(us[i], vv[j]) : vv[j]; m.v(P(us[i], y, bulge(us[i], y)), nn, [us[i], y, 0, 0]); }
+      const grid = (vv, hgt) => { const o = m.p.length / 3, n = vv.length; for (let j = 0; j < n; j++) for (let i = 0; i <= nU; i++) { const y = hgt ? hgt(us[i], vv[j]) : vv[j]; m.v(P(us[i], y, bulge(us[i], y)), nn, [us[i], y, w.st(us[i]) - .28, 0]); }
         for (let j = 0; j < n - 1; j++) for (let i = 0; i < nU; i++) { const su = (us[i] + us[i + 1]) / 2, sv = (vv[j] + vv[j + 1]) / 2; if (!hgt && w.op.some(q => su > q[0] && su < q[1] && sv > q[2] && sv < q[3])) continue; const a = o + j * (nU + 1) + i; m.quad(a, a + 1, a + nU + 2, a + nU + 1); } };
       grid(vs); if (w.gable) grid([0, .2, .4, .6, .8, 1], (s, t) => H + t * Math.max(0, RISE * (1 - Math.abs(s - w.L / 2) / (w.L / 2))));
       for (const [a, b, c, d] of w.op) { const q = (p0, p1, p2, p3) => { const o = m.v(p0, nn, [0, c, 0, 1]); m.v(p1, nn, [0, c, 0, 1]); m.v(p2, nn, [0, c, 0, 1]); m.v(p3, nn, [0, c, 0, 1]); m.quad(o, o + 1, o + 2, o + 3); }, i = -.34; q(P(a, c, off), P(a, d, off), P(a, d, i), P(a, c, i)); q(P(b, c, i), P(b, d, i), P(b, d, off), P(b, c, off)); q(P(a, d, off), P(b, d, off), P(b, d, i), P(a, d, i)); if (c > 0) q(P(a, c, i), P(b, c, i), P(b, c, off), P(a, c, off)); }
@@ -145,7 +150,7 @@ const world = (() => {
   const WHITE = [.80, .78, .72];
   for (const c of [1.425, 5.675]) { const cx = -hx + c; for (const s of [-1, 1]) { for (let b = 0; b < 3; b++) paint(cx + s * (.455 + .08 + b * .135), 1.5, hz + .085, .13, 1.12, .035, { delay: 1.0 + b * .03, seed: b * .1 + s }); paint(cx + s * .67, 1.15, hz + .11, .40, .06, .03, { delay: 1.1 }); paint(cx + s * .67, 1.85, hz + .11, .40, .06, .03, { delay: 1.1 }); paint(cx + s * .395, 1.5, hz - .13, .06, 1.1, .06, { c: BLUE }); } for (const y of [.98, 1.5, 2.02]) paint(cx, y, hz - .13, .85, .05, .06); paint(cx, 1.5, hz - .13, .04, 1.1, .05); paint(cx, .93, hz + .05, 1.0, .07, .26, { c: WHITE }); }
   // the gable window stays once it has come back
-  const stay = { out: 90, sb: 0 }; const wz = 0, wx = hx - .13;
+  const stay = { out: 90, sb: 0 }; const wz = 0, wx = hx - .07;
   const gw = (y, z, sx, sy, sz, o = {}) => paint(wx + (o.dx || 0), y, z, sx, sy, sz, { delay: .9, ...stay, pb: house(wx + (o.dx || 0), y, z), qb: HQ, ...o });
   for (const s of [-1, 1]) gw(1.575, s * .47, .07, 1.15, .07); for (const y of [1.03, 1.72, 2.12]) gw(y, 0, .07, .06, 1.0); gw(1.575, 0, .06, 1.1, .045);
   draw('WOOD', box, timber);
@@ -155,7 +160,7 @@ const world = (() => {
   { const c = new Inst(); for (let r = 0; r < 9; r++) for (let k = 0; k < 2; k++) { const y = H + .55 + r * .17; c.add({ p: house(-1.9 + (r % 2 ? k * .25 - .125 : 0), y, -.9 + (r % 2 ? 0 : k * .25 - .125)), q: r % 2 ? HQ : Q.mul(HQ, Q.axis([0, 1, 0], PI / 2)), s: [.27, .18, .5], c: [1, 1, 1], seed: R(), pb: scatter(1), qb: Q.rand(R), sb: 0, delay: .9 + r * .03, out: 0, dur: .5, lift: .3, k: 2 }); } draw('STONE', stoneMeshes[2], c); }
 
   // ---- table under the tree ----
-  const T0 = [1.55, 3.95], TY = .74, tq = Q.mul(HQ, Q.axis([0, 1, 0], .22)), tp = house(T0[0], 0, T0[1]); tp[1] = ground(tp[0], tp[2]);
+  const T0 = [1.15, 3.75], TY = .74, tq = Q.mul(HQ, Q.axis([0, 1, 0], .22)), tp = house(T0[0], 0, T0[1]); tp[1] = ground(tp[0], tp[2]);
   const group = (inst, parts, a, qa, b, qb, o) => { for (const g of parts) inst.add({ p: V.add(a, Q.rot(qa, g.p)), q: Q.mul(qa, g.q || Q.id), s: g.s, pb: g.pb || V.add(b, Q.rot(qb, g.p)), qb: g.qb || Q.mul(qb, g.q || Q.id), c: g.c || WOOD, f: g.f || 0, seed: R(), dur: .75, lift: .12, ...o }); };
   const fur = new Inst();
   const tparts = [{ p: [0, TY - .02, 0], s: [1.5, .04, .9] }, { p: [0, TY - .09, .36], s: [1.3, .1, .04] }, { p: [0, TY - .09, -.36], s: [1.3, .1, .04] }]; for (const sx of [-1, 1]) for (const sz of [-1, 1]) tparts.push({ p: [sx * .64, TY / 2 - .04, sz * .36], s: [.07, TY - .06, .07] });
@@ -185,9 +190,9 @@ const world = (() => {
   { const pot = lathe(hardProfile([[.001, 0], [.13, 0], [.19, .28], [.21, .29], [.215, .34], [.185, .345], [.17, .29], [.001, .27]], .01), 26), L = [], F = new Inst(), G = new Inst(); for (const [x, z, s, yaw] of [[.68, 2.72, 1, 1.5], [-.9, 2.7, .8, .3], [3.95, 1.15, 1.25, 0], [3.9, -1.25, .9, 2]]) { const p = house(x, 0, z); p[1] = ground(p[0], p[2]); L.push({ p, q: HQ, s: [s, s, s], c: [.58, .29, .17], f: 0, seed: R(), pb: V.add(p, [.1, .16 * s, .05]), qb: Q.mul(Q.axis([0, 1, 0], yaw), Q.axis([1, 0, 0], 1.45)), sb: x > 3 || x < 0 ? 1 : 0, delay: .5, out: .2, dur: .5 }); for (let k = 0; k < 26; k++) { const a = R() * TAU, r = Math.sqrt(R()) * .2 * s, h = R(), q = V.add(p, [Math.cos(a) * r, (.36 + h * .26) * s, Math.sin(a) * r]), o = { p: q, q: Q.rand(R), seed: R(), pb: V.add(q, [0, -.3, 0]), sb: 0, delay: .9 + h * .2, out: R() * .1, dur: .4, lift: 0 }; (k % 3 ? G : F).add({ ...o, s: k % 3 ? [.15, .15, .15] : [.11, .11, .11], c: k % 3 ? [.22, .30, .10] : [.72, .06, .05] }); } } put(pot, L); draw('LEAF', flowerCluster(5, 4, true), G); draw('LEAF', flowerCluster(6, 4, false), F); }
 
   // ---- the almond tree ----
-  const TR = house(-2.1, 0, 5.35); TR[1] = ground(TR[0], TR[2]) - .05; const twigs = [], bark = new Mesh();
+  const TR = [-7.15, 0, 2.0]; TR[1] = ground(TR[0], TR[2]) - .05; const twigs = [], bark = new Mesh();
   {
-    const r = rng(4242);
+    const r = rng(TREE_SEED);
     const grow = (p, d, rad, len, lvl, sway) => {
       const n = lvl == 0 ? 6 : 5, path = [p], rr = [rad], sw = [sway]; let q = p, dir = d; const r1 = rad * (lvl == 0 ? .68 : .55);
       for (let k = 1; k <= n; k++) { dir = V.norm(V.add(dir, [r.n() * .26, r.n() * .18 + (lvl ? .05 : .03), r.n() * .26])); q = V.mad(q, dir, len / n); path.push(q); rr.push(mix(rad, r1, k / n) * (1 + .1 * r.n())); sw.push(sway + k / n * .16 * (lvl + .3)); if (lvl >= 3) twigs.push({ p: q, d: dir, sw: sw[k] }); }
@@ -195,13 +200,13 @@ const world = (() => {
       const kids = lvl == 0 ? 4 : lvl < 3 ? 3 : 2 + (r() < .5 ? 1 : 0), ph = r() * TAU, [x, , z] = M.basis(dir), y = V.cross(z, x);
       for (let c = 0; c < kids; c++) { const a = ph + c / kids * TAU + r.n() * .5, sp = (lvl == 0 ? .75 : .6) * r.r(.7, 1.25), nd = V.norm(V.add(V.mul(dir, Math.cos(sp)), V.mul(V.add(V.mul(x, Math.cos(a)), V.mul(y, Math.sin(a))), Math.sin(sp)))); const at = c == 0 ? n : Math.max(2, n - Math.floor(r() * 3)); grow(path[at], nd, rr[at] * (lvl < 3 ? .74 : .62), len * (lvl == 0 ? .72 : .76) * r.r(.8, 1.12), lvl + 1, sw[at]); }
     };
-    grow(TR, V.norm([.10, 1, .06]), .17, 1.35, 0, 0);
+    grow(TR, V.norm([.14, 1, .04]), .165, 1.42, 0, 0);
   }
   draw('BARK', bark, one());
   {
     const r = rng(99), B = [0, 1, 2].map(() => new Inst()), G = new Inst(), P = [];
-    for (const t of twigs) for (let k = 0; k < 5; k++) { const q = V.add(t.p, [r.n() * .15, r.n() * .13 + .02, r.n() * .15]), s = r.r(.13, .24), o = { p: q, q: Q.rand(r), s: [s, s, s], seed: r(), pb: V.add(q, [.05, -.25, .03]), sb: 0, delay: .25 + (q[1] - TR[1]) * .11 + r() * .28, out: .08 + r() * .4, dur: .5, lift: 0, k: t.sw }; if (r() < .17) G.add({ ...o, c: [.30, .36, .12] }); else { const pk = r(); B[Math.floor(r() * 3)].add({ ...o, c: [.90, mix(.74, .60, pk * pk), mix(.72, .62, pk * pk)] }); } if (r() < .12) P.push(q); }
-    B.forEach((b, i) => draw('LEAF', flowerCluster(10 + i, 5, false), b)); draw('LEAF', flowerCluster(20, 4, true), G); world_petals = P;
+    for (const t of twigs) for (let k = 0; k < 4; k++) { const q = V.add(t.p, [r.n() * .13, r.n() * .11 + .02, r.n() * .13]), s = r.r(.11, .22), o = { p: q, q: Q.rand(r), s: [s, s, s], seed: r(), pb: V.add(q, [.05, -.25, .03]), sb: 0, delay: .25 + (q[1] - TR[1]) * .11 + r() * .28, out: .08 + r() * .4, dur: .5, lift: 0, k: t.sw }; if (r() < .17) G.add({ ...o, c: [.30, .36, .12] }); else { const pk = r(); B[Math.floor(r() * 3)].add({ ...o, c: [.90, mix(.77, .56, pk * pk), mix(.76, .62, pk * pk)] }); } if (r() < .12) P.push(q); }
+    B.forEach((b, i) => draw('LEAF', flowerCluster(10 + i, 5, false), shuffled(b), { thin: 1 })); draw('LEAF', flowerCluster(20, 4, true), G, { thin: 1 }); world_petals = P;
   }
 
   // ---- lighthouse ----
@@ -218,8 +223,10 @@ const world = (() => {
   {
     const r = rng(8), B = [0, 1, 2, 3].map(() => new Inst()); const lay = (x, z, s, sink = .28) => { const y = ground(x, z), g = r.r(.75, 1.1); B[Math.floor(r() * 4)].add({ p: [x, y - s * sink + s * .25, z], q: Q.mul(Q.axis([0, 1, 0], r() * TAU), Q.axis([r.n(), 0, r.n()], .5)), s: [s * r.r(.9, 1.5), s * r.r(.6, .95), s * r.r(.8, 1.2)], c: [g, g * .99, g * .95], seed: r() }); };
     let n = 0; for (let k = 0; k < 14000 && n < 250; k++) { const x = r.r(-27, 20), z = r.r(-18, 22), h = ground(x, z); if (h > -.5 || h < -3.1) continue; const d = Math.hypot(x + 4, z - 16); if (r() > (x < 2 ? 1 : .6)) continue; lay(x, z, r.r(.45, 1.9) * (d < 12 ? .7 : 1)); n++; }
-    for (let k = 0; k < 30; k++) { const a = r() * TAU, d = r.r(1.9, 5.2); lay(TOWER[0] + Math.cos(a) * d, TOWER[2] + Math.sin(a) * d, r.r(.5, 1.5)); }
-    for (let k = 0; k < 46; k++) { const x = r.r(-14, 12), z = r.r(-8, 13), L = toHouse([x, 0, z]); if (Math.abs(L[0]) < 5 && L[2] > -3.4 && L[2] < 7.2) continue; if (ground(x, z) < -.4) continue; lay(x, z, r.r(.12, .6), .4); }
+    for (let k = 0; k < 70; k++) { const a = r() * TAU, d = r.r(1.9, 6.4); lay(TOWER[0] + Math.cos(a) * d, TOWER[2] + Math.sin(a) * d, r.r(.5, 1.5)); }
+    for (let k = 0; k < 46; k++) { const x = r.r(-14, 12), z = r.r(-8, 13), L = toHouse([x, 0, z]); if (Math.abs(L[0]) < 5 && L[2] > -3.4 && L[2] < 7.2) continue; if (ground(x, z) < -.4 || Math.abs(x - pathX(z)) < .7) continue; lay(x, z, r.r(.12, .6), .4); }
+    for (const [x, z, q] of [[-.5, 10.9, .7], [.15, 10.5, .45], [-6.2, 9.2, .5], [-1.5, 11.6, .3], [-7.1, 10.1, .8]]) lay(x, z, q, .3);
+    for (let z = 6.2; z < 14.5; z += r.r(.25, .6)) for (const sd of [-1, 1]) if (r() < .75) lay(pathX(z) + sd * r.r(.5, .72), z, r.r(.10, .26), .3);
     B.forEach((b, i) => draw('ROCK', boulder(i + 1, 3), b));
   }
   // the old field wall in front of the camera
@@ -231,15 +238,20 @@ const world = (() => {
   }
   {
     const r = rng(55), G = [0, 1, 2].map(() => new Inst()), F = [0, 1].map(() => new Inst()); const cam = [-4.2, 15.6]; let n = 0;
-    for (let k = 0; k < 90000 && n < 15000; k++) {
+    for (let k = 0; k < 90000 && n < 17000; k++) {
       const x = r.r(-15, 14), z = r.r(-9, 15.2), h = ground(x, z); if (h < -.9) continue; const L = toHouse([x, 0, z]); const inH = Math.abs(L[0]) < hx + .1 && Math.abs(L[2]) < hz + .1, terr = L[0] > -3.9 && L[0] < 4.3 && L[2] > hz && L[2] < 6.1;
-      const d = Math.hypot(x - cam[0], z - cam[1]); let den = clamp(.5 + 1.5 * noise(x * .35, 2, z * .35) + .4 * noise(x * 1.3, 2, z * 1.3)); den = Math.max(den, .12) * clamp(9 / d, .25, 1) * (1 - sstep(0, -.9, h) * .9); if (inH) den *= .25; if (terr) den *= .05; if (r() > den) continue;
+      const d = Math.hypot(x - cam[0], z - cam[1]); if (z > 5 && Math.abs(x - pathX(z)) < .42 + .15 * r() && r() < .93) continue; let den = clamp(.42 + 2.1 * noise(x * .38, 2, z * .38) + .8 * noise(x * 1.4, 2, z * 1.4)); den = Math.max(den, .24) * clamp(9 / d, .25, 1) * (1 - sstep(0, -.9, h) * .9); if (inH) den *= .25; if (terr) den *= .05; if (r() > den) continue;
       const s = r.r(.7, 1.3) * (inH ? .8 : 1); G[Math.floor(r() * 3)].add({ p: [x, h - .01, z], q: Q.axis([0, 1, 0], r() * TAU), s: [s, s * r.r(.7, 1.3), s], seed: r(), pb: [x, h - .01, z], sb: 1, dur: .8, delay: r() * .2, out: r() * .25, c: [1, 1, 1] }); n++;
-      if (r() < .11 && !inH) F[r() < .45 ? 0 : 1].add({ p: [x + r.n() * .1, h + r.r(.16, .34), z + r.n() * .1], q: Q.axis([r.n(), 0, r.n()], .5), s: [.085, .085, .085], seed: r(), pb: [x, h, z], sb: 0, delay: .35 + r() * .3, out: r() * .2, dur: .5, lift: 0, c: r() < .5 ? [.74, .08, .04] : [.86, .80, .62] });
+      if (r() < .11 && !inH) F[r() < .45 ? 0 : 1].add({ p: [x + r.n() * .1, h + r.r(.16, .34), z + r.n() * .1], q: Q.axis([r.n(), 0, r.n()], .5), s: [.062, .062, .062], seed: r(), pb: [x, h, z], sb: 0, delay: .35 + r() * .3, out: r() * .2, dur: .5, lift: 0, c: r() < .5 ? [.74, .08, .04] : [.86, .80, .62] });
     }
-    G.forEach((g, i) => draw('GRASS', grassTuft(i + 1, 9, .24, .11, .55), g)); F.forEach((f, i) => draw('LEAF', flowerCluster(30 + i, 1, false), f));
+    G.forEach((g, i) => draw('GRASS', grassTuft(i + 1, 9, .27, .12, .55), g, { moon: false, sky: false, thin: 1 })); F.forEach((f, i) => draw('LEAF', flowerCluster(30 + i, 1, false), f));
+    // thorny cushions, the plant of every dry island
+    { const Sh = [new Inst(), new Inst()]; let c = 0; const add = (x, z, s) => { const h = ground(x, z); Sh[c++ & 1].add({ p: [x, h - .03, z], q: Q.axis([0, 1, 0], r() * TAU), s: [s, s * r.r(.7, 1), s], seed: r(), pb: [x, h - .03, z], sb: 1, dur: .8, delay: r() * .2, out: r() * .25, c: [1, 1, 1], k: .2 }); };
+      for (let k = 0; k < 4000 && c < 150; k++) { const x = r.r(-15, 13), z = r.r(-8, 14), L = toHouse([x, 0, z]), h = ground(x, z); if (h < -1.2 || (Math.abs(L[0]) < 4.9 && L[2] > -3 && L[2] < 6.6) || Math.abs(x - pathX(z)) < .9 || noise(x * .5, 6, z * .5) < .05 || Math.hypot(x + 4.5, z - 15.5) < 2.5) continue; add(x, z, r.r(.5, 1.25)); }
+      for (const [x, z, s] of [[-.1, 11.1, 1.25], [.8, 10.4, 1.0], [-1.1, 11.2, .7], [-6.6, 9.6, 1.0], [-5.9, 8.8, .6]]) add(x, z, s);
+      Sh.forEach((g, i) => draw('GRASS', cushion(i + 1), g)); }
     // tall dry stalks close to the lens
-    const S = new Inst(); for (let k = 0; k < 120; k++) { const right = k > 84, x = right ? r.r(.2, 2.2) : r.r(-9.6, -5.2), z = right ? r.r(11.6, 12.9) : r.r(11.2, 13.1), h = ground(x, z); S.add({ p: [x, h, z], q: Q.axis([0, 1, 0], r() * TAU), s: [1, r.r(.75, 1.25) * (right ? .7 : 1), 1], seed: r(), pb: [x, h, z], sb: 1, dur: .8, c: [1, 1, 1], k: 1 }); } draw('GRASS', grassTuft(9, 5, 1.0, .12, .28), S);
+    const S = new Inst(); for (let k = 0; k < 120; k++) { const right = k > 84, x = right ? r.r(.2, 2.2) : r.r(-9.6, -5.2), z = right ? r.r(11.6, 12.9) : r.r(11.2, 13.1), h = ground(x, z); S.add({ p: [x, h, z], q: Q.axis([0, 1, 0], r() * TAU), s: [1, r.r(.75, 1.25) * (right ? .7 : 1), 1], seed: r(), pb: [x, h, z], sb: 1, dur: .8, c: [1, 1, 1], k: 1 }); } draw('GRASS', grassTuft(9, 5, 1.0, .12, .28, 1.9), S);
   }
   return D;
 })();
