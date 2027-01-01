@@ -72,7 +72,7 @@ for era, g in ((0, now), (1, past)):                         # flat stones of th
 for k in range(150):                                         # shore rocks
     a = R.uniform(0, TAU); t = coast(a) * R.uniform(.87, 1.03); x, z = IC[0] + math.cos(a) * IR[0] * t, IC[1] - math.sin(a) * IR[1] * t
     if -5.2 < x < -2.2 and z > 3.3: continue
-    s = R.uniform(.5, 1.55) * (1.25 if k % 9 == 0 else 1); boulder(always, (x, R.uniform(-1.0, -.45), z), (s * R.uniform(1, 1.5), s * R.uniform(.6, .85), s * R.uniform(.9, 1.3)), "rock", 3 if s > .9 else 2, rotm(0, R.uniform(0, TAU), 0) @ rotm(R.uniform(-.25, .25), 0, R.uniform(-.25, .25)))
+    s = R.uniform(.5, 1.55) * (1.25 if k % 9 == 0 else 1); boulder(always, (x, R.uniform(-1.0, -.45), z), (s * R.uniform(1, 1.5), s * R.uniform(.6, .85), s * R.uniform(.9, 1.3)), "rock", 3, rotm(0, R.uniform(0, TAU), 0) @ rotm(R.uniform(-.25, .25), 0, R.uniform(-.25, .25)))
 for k in range(34):                                          # what the lighthouse stands on
     a = R.uniform(0, TAU); d = R.uniform(1.25, 2.3); x, z = LX + d * math.cos(a), LZ + d * math.sin(a) * .9
     if z > LZ + .7 and x > LX - .9: continue
@@ -128,6 +128,7 @@ for s in (-1, 1):                                            # low white parapet
     grid(past, 26, 5, lambda u, v: (mix(-.05, 2.62, u), mix(-.05, TERR * u + .30 + .018 * n3(u * 7, s * 3.0), v), s * .78 - .10), ("plaster", (1, 1, 1)), flip=True)
     grid(past, 26, 4, lambda u, v: (mix(-.05, 2.62, u), TERR * u + .30 + .018 * n3(u * 7, s * 3.0) + .035 * math.sin(math.pi * v), s * .78 + mix(.10, -.10, v)), ("plaster", (1.02, 1.02, 1.02)))
     grid(past, 3, 3, lambda u, v: (-.05 , mix(-.05, .30, v), s * .78 + mix(-.10, .10, u)), ("plaster", (1, 1, 1)))
+    grid(past, 3, 3, lambda u, v: (2.62, TERR + mix(-.05, .32, v), s * .78 + mix(-.10, .10, u)), ("plaster", (1, 1, 1)), flip=True)
 for i, (w, h) in enumerate(((.40, .17), (.34, .30))): stone(now, (.17 + i * .33, h / 2 - .05, -.05 + i * .2), (w, h, 1.05 - i * .45), "stone", rotm(0, .06, .05 * i), 6)
 for _ in range(64):
     t = R.random(); s = R.uniform(.14, .46); f = stone if R.random() < .6 else boulder; x, z = .25 + 2.15 * t, R.gauss(0, .44)
@@ -149,20 +150,20 @@ def front_wall():
         grid(cut, us, vs, f, PL, lambda x, y: any(a < x < b and c < y < d for a, b, c, d in hol), flip=flip)
     for a, b, c, d in hol:
         c = max(c, 0)
-        for x, fl in ((a, True), (b, False)): grid(cut, 2, 8, lambda u, v: (x, Y + mix(c, d, v), mix(HF, HF - .2, u)), PL, flip=fl)
+        for x, fl in ((a, False), (b, True)): grid(cut, 2, 8, lambda u, v: (x, Y + mix(c, d, v), mix(HF, HF - .2, u)), PL, flip=fl)
         grid(cut, 6, 2, lambda u, v: (mix(a, b, u), Y + d, mix(HF, HF - .2, v)), PL, flip=True)
         if c > 0: grid(cut, 6, 2, lambda u, v: (mix(a, b, u), Y + c, mix(HF, HF - .2, v)), PL)
     for a, b in ((HX0, D0), (D1, HX1)):                      # what one sees of it when it is cut open, and the blue foot of the wall
         grid(past, 20, 1, lambda u, v: (mix(a, b, u), 1.815, mix(HF - .005, HF - .195, v)), ("stone", (.9, .86, .8)))
-        grid(cut, 40, 3, lambda u, v: (mix(a, b, u), Y + mix(0, .21 + .006 * n3(u * 30, 3), v), HF + .012 + .012 * n3(mix(a, b, u) * 1.1, v * .25, 2) + .004), ("paint", (.11, .27, .44)))
+        grid(cut, 40, 3, lambda u, v: (mix(a, b, u), Y + mix(0, .21 + .006 * n3(u * 30, 3), v), HF + .012 + .012 * n3(mix(a, b, u) * 1.1, v * .25, 2) + .004), ("paint", (.17, .31, .68)))
 def gable(z): return HH + 1.15 * (1 - abs(z - ZM) / ((HF - HB) / 2))
 def side_wall(x, s):                                         # s: which way is out
     for xx, out in ((x, True), (x - s * .2, False)):
         f = lambda u, v: (xx + (s * .01 * n3(u * 5, v * 4, x) if out else 0), Y + v * gable(mix(HB, HF - .0, u)), mix(HB, HF, u))
         grid(past, snapped(30, 0, 1, [.5]), 24, f, PL, flip=(s > 0) == out)
-    grid(past, 2, 20, lambda u, v: (x - s * .2 * u, Y + v * HH * 1.02, HF - .004), PL, flip=s < 0)
+    grid(past, 2, 20, lambda u, v: (x - s * .2 * u, Y + v * HH * 1.02, HF - .004), "section", flip=s > 0)
 def back_wall():
-    grid(past, 50, 22, lambda u, v: (mix(HX0, HX1, u), Y + v * HH, HB + .2 + .008 * n3(u * 6, v * 3, 7)), PL)
+    grid(past, 50, 22, lambda u, v: (mix(HX0, HX1, u), Y + v * (HH + .16), HB + .2 + .008 * n3(u * 6, v * 3, 7)), PL)
     grid(past, 8, 4, lambda u, v: (mix(HX0, HX1, u), Y + v * HH, HB), PL, flip=True)
 front_wall(); side_wall(HX0, -1); side_wall(HX1, 1); back_wall()
 
@@ -173,14 +174,14 @@ COL, ROW = 30, 8; pit = (HX1 - HX0 + .56) / COL
 for i in range(COL):
     for j in range(ROW):
         x = HX0 - .28 + (i + .5) * pit; d = j * (SL - .30) / (ROW - 1)
-        a = AX @ rotm(R.gauss(0, .012), R.gauss(0, .025), R.gauss(0, .012)); barrel(cut, roof_p(x - pit / 2, d, .050 + R.uniform(-.004, .006)), a, .083, .098, .37, col("tile", .24), True)
-        barrel(cut, roof_p(x, d, .020), AX, .095, .082, .37, col("tile", .24), False, 5)
+        a = AX @ rotm(R.gauss(0, .012), R.gauss(0, .025), R.gauss(0, .012)); barrel(cut, roof_p(x - pit / 2, d, .050 + R.uniform(-.004, .006)), a, .083, .098, .37, col("tile", .38), True)
+        barrel(cut, roof_p(x, d, .020), AX, .095, .082, .37, col("tile", .38), False, 5)
 for i in range(18): barrel(cut, (HX0 - .30 + i * (HX1 - HX0 + .5) / 18, Y + RY + .085, ZM), np.array([(0, 0, -1), (0, 1, 0), (1, 0, 0)]).T, .105, .12, .36, col("tile", .2), True)
 grid(past, 8, 6, lambda u, v: roof_p(mix(HX0 - .28, HX1 + .28, u), v * SL, .03, -1), ("terracotta", (1, 1, 1)), flip=True)      # the far side: only its shadow is ever seen
-grid(cut, 2, 2, lambda u, v: roof_p(mix(HX0 - .28, HX1 + .28, u), v * (SL - .02), -.012), ("wood", (.3, .2, .13)), flip=False)
+grid(cut, 2, 2, lambda u, v: roof_p(mix(HX0 - .28, HX1 + .28, u), v * (SL - .02), -.012), ("wood", (.3, .2, .13)), flip=True)
 for g, s in ((cut, 1), (past, -1)):                          # boards and rafters under the tiles
     for k in range(13):
-        d0, d1 = k * SL / 13, (k + 1) * SL / 13; A = [roof_p(x, d, -.03, s) for x in (HX0 + .02, HX1 - .02) for d in (d0 + .004, d1 - .004)]; c = ("wood", tuple(q * R.uniform(.75, 1.15) for q in (.34, .225, .14)))
+        d0, d1 = k * SL / 13, (k + 1) * SL / 13; A = [roof_p(x, d, -.03, s) for x in (HX0 + .02, HX1 - .02) for d in (d0 + .0008, d1 - .0008)]; c = ("wood", tuple(q * R.uniform(.75, 1.15) for q in (.34, .225, .14)))
         g.add([A[0], A[2], A[3], A[1]], [(0, 1, 2, 3), (3, 2, 1, 0)], c)
     for k in range(8): x = mix(HX0 + .35, HX1 - .35, k / 7); beam(g, roof_p(x, .05, -.085, s), roof_p(x, SL - .06, -.085, s), .085, ("wood", (.26, .17, .10)), .095, .006)
 beam(past, (HX0 + .1, Y + RY - .13, ZM), (HX1 - .1, Y + RY - .13, ZM), .13, ("wood", (.24, .155, .095)), .15, .008)
@@ -190,7 +191,7 @@ rbox(past, (9.2, Y + 3.78, -3.45), (.52, .95, .50), PL, None, .03, .02); rbox(pa
 for s in (-1, 1): barrel(past, (9.2 + .09 * s, Y + 4.315, -3.20), np.array([(0, -s * .8, 0), (0, 0, 0), (0, 0, 0)]).T * 0 + rotm(0, math.pi, s * .35), .12, .13, .5, col("tile", .1), True)
 
 def plank(g, x0, x1, y0, y1, z0, z1, c, e=.006, warp=.0): rbox(g, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), c, None, e, warp)
-BL, BL2 = ("paint", (.10, .27, .47)), ("paint", (.12, .30, .50))
+BL, BL2 = ("paint", (.17, .31, .70)), ("paint", (.19, .34, .74))
 with detail(1.5):
     for a, b in WIN:
         grid(cut, 6, 6, lambda u, v: (mix(a, b, u), Y + mix(WY0, WY1, v), HF - .14), ("window", (a, b, 0)))
@@ -224,8 +225,8 @@ POT = crisp([(.001, 0), (.115, 0), (.165, .235), (.185, .24), (.19, .285), (.165
 def pot(g, x, z, s, flower, y=Y):
     lathe(g, (x, y, z), [(r * s, h * s) for r, h in POT], ("terracotta", (.95, .88, .84)), 26, wob=.02)
     with wind(y + .25 * s, .5 * s, .25):
-        for k in range(16): a = R.uniform(0, TAU); d = .15 * s * math.sqrt(R.random()); leaves(g, (x + d * math.cos(a), y + (.34 + .24 * R.random()) * s, z + d * math.sin(a)), .09 * s, "leaf" if k % 3 else "leaf2", 11, .085 * s)
-        for k in range(9): a = R.uniform(0, TAU); d = .19 * s * math.sqrt(R.random()); leaves(g, (x + d * math.cos(a), y + (.48 + .20 * R.random()) * s, z + d * math.sin(a) + .02), .045 * s, flower, 9, .05 * s, "petal")
+        for k in range(16): a = R.uniform(0, TAU); d = .15 * s * math.sqrt(R.random()); leaves(g, (x + d * math.cos(a), y + (.34 + .24 * R.random()) * s, z + d * math.sin(a)), .09 * s, "leaf" if k % 3 else "leaf2", 26, .050 * s)
+        for k in range(9): a = R.uniform(0, TAU); d = .19 * s * math.sqrt(R.random()); leaves(g, (x + d * math.cos(a), y + (.48 + .20 * R.random()) * s, z + d * math.sin(a) + .02), .050 * s, flower, 17, .034 * s, "petal")
 for x, z, s, f in ((4.75, -.62, 1, "pink"), (6.18, -.8, 1.15, "scarf"), (3.0, .85, .95, "pink"), (10.3, -.75, 1.25, ("leaf", (.80, .74, .66)))): pot(past, x, z, s, f)
 with piece():                                                # bench
     for k in range(3): plank(past, 7.5, 8.8, Y + .375, Y + .415, -.99 + k * .125, -.875 + k * .125, BL2, .008)
@@ -359,7 +360,7 @@ def tree(x, y, z, s, seed, bloom):
             if x > HX1 and p[0] < HX1 + .45: continue
             if bloom and k % 6: pk = r.random() ** 2; leaves(past, p, .15 * s, ("leaf", (.90, mix(.76, .55, pk), mix(.74, .60, pk))), 13, .062, "petal", .12)
             elif bloom: leaves(past, p, .13 * s, "leaf2", 7, .075)
-            else: leaves(past, p, .18 * s, ("leaf", (.17, .22, .065)) if k % 3 else "leaf2", 10, .105, "leaf", .2)
+            else: leaves(past, p, .18 * s, ("leaf", (.17, .22, .065)) if k % 3 else "leaf2", 20, .074, "leaf", .2)
 for x, y, z, s, seed in TREES: tree(x, y, z, s, seed, x < HX1)
 FX, FZ = TREES[2][0], TREES[2][2]
 swing = Group("past_swing", (10.95, Y + 2.2, FZ + .25))
@@ -404,7 +405,7 @@ for _ in range(60):
 for _ in range(46):                                          # tiles that came down with the roof
     x, z = R.uniform(4.9, 10.4), R.uniform(HB + .4, .1)
     if D0 - .1 < x < D1 + .2 and z > -2: continue
-    barrel(now, (x, Y + .05 + heap(x, z) * .5, z), rotm(R.gauss(0, .25), R.uniform(0, TAU), R.gauss(0, .3)), .083, .098, R.choice((.37, .2, .16)), ("terracotta_old", tuple(R.uniform(.7, 1.1) for _ in range(1)) * 3), R.random() < .75)
+    barrel(now, (x, Y + .05 + heap(x, z) * .5, z), rotm(R.gauss(0, .25), R.uniform(0, TAU), R.gauss(0, .3)), .083, .098, R.choice((.37, .2, .16)), ("terracotta_old", tuple(R.uniform(.7, 1.1) for _ in range(1)) * 3), R.random() < .75, both=True)
 with piece(): rbox(now, (TX + .02, Y + .52, TZ), (1.5, .05, .85), "rot", rotm(0, 0, .3), .012, .012)
 beam(now, (TX - .62, Y, TZ), (TX - .6, Y + .32, TZ), .07, "rot"); [beam(now, (TX + .62, Y, TZ + s), (TX + .62, Y + .7, TZ + s), .07, "rot") for s in (-.3, .3)]
 stone(now, (TX + 1.05, Y + .2, TZ + .05), (.52, .42, .50), "stone", rotm(.04, .3, .05), 6)
@@ -453,10 +454,10 @@ def hull(g, c, ry, color, broken):
         for k in range(5):
             if broken and (s, k) in ((1, 2), (1, 3), (-1, 4)): continue
             grid(g, 18, 2, side(s, k / 5, (k + 1.12) / 5, .012 * (k % 2) + .006 * k), (color[0], tuple(q * R.uniform(.9, 1.08) for q in color[1])), flip=s < 0)
-            grid(g, 18, 2, side(s, k / 5, (k + 1.12) / 5, .012 * (k % 2) + .006 * k - .02), ("wood", (.38, .28, .19)) if not broken else ("oldwood", (.3, .27, .25)), flip=s > 0)
+            [grid(g, 18, 2, side(s, k / 5, (k + 1.12) / 5, .012 * (k % 2) + .006 * k - .02 + e), ("wood", (.38, .28, .19)) if not broken else ("oldwood", (.3, .27, .25)), flip=(s > 0) != (e > 0)) for e in (0, .004)]
         if not broken: tube(g, [side(s, .99, 1.0, .03)(u / 18, 1) for u in range(19)], .022, ("paint", (.72, .68, .60)), 6)
     for x in (-.38, .36): rbox(g, tuple(M @ np.array((x, .31, 0)) + np.array(c)), (.17, .03, .66), ("wood", (.45, .33, .22)) if not broken else "rot", M, .008)
-hull(past, (-3.8, -.30, 4.0), .35, ("paint", (.13, .32, .50)), False); hull(now, (-3.8, -.36, 4.0), .35, ("oldwood", (.36, .33, .30)), True)
+hull(past, (-3.8, -.30, 4.0), .35, ("paint", (.18, .34, .72)), False); hull(now, (-3.8, -.36, 4.0), .35, ("oldwood", (.36, .33, .30)), True)
 rod(past, (-3.3, -.1, 3.5), (-4.5, .3, 4.5), .018, ("wood", (.45, .33, .22)), seg=8); rod(always, (-2.6, -.6, 3.4), (-2.58, .32, 3.4), .06, ("wood_out", (.32, .26, .2)), .052, 12)
 rope(past, (-2.6, .2, 3.4), (-3.0, .12, 3.72), .1, "rope", .010, 8)
 boulder(always, (-3.35, .05, 1.95), (.85, .46, .75), "rock", 4, rotm(0, .4, 0))

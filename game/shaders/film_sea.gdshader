@@ -51,7 +51,7 @@ void fragment() {
 	float d = beam_d(wp, TIME);
 	float in_ = (1.0 - smoothstep(0.94, 1.0, d)) * step(0.02, beam_on) * (1.0 - dawn);
 	vec3 body = mix(vec3(0.055, 0.115, 0.105), vec3(0.07, 0.17, 0.15), smoothstep(1.6, 0.0, deep));
-	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.008, 0.012, 0.014) + MOONLIGHT * 0.03);
+	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.020, 0.030, 0.036) + MOONLIGHT * 0.07);
 	col += MOONLIGHT * ggx(n, v, normalize(vec3(-0.20, 0.33, -0.90)), rough * 0.95, 0.02) * 0.55;
 	col *= 1.85;
 	vec3 tolamp = normalize(lamp_pos - wp);
@@ -63,14 +63,17 @@ void fragment() {
 		vec3 day = sky_day(r) * (fr * 0.9 + 0.10) + vec3(0.035, 0.085, 0.10) * 0.8 + vec3(1.0, 0.56, 0.24) * ggx(n, v, s, 0.26, 0.02) * 2.2;
 		col = mix(col, day, dawn);
 	}
-	// foam
+	// foam: lace that the swell pulls apart
 	float e = deep + (wp.y + 0.85) * 1.4;
-	float w1 = texture(noise3, vec3(wp.xz * 0.55, TIME * 0.05)).g * 0.6 + texture(noise3, vec3(wp.xz * 1.9, TIME * 0.09)).b * 0.6;
+	vec2 drift = vec2(sin(TIME * 0.31), cos(TIME * 0.27)) * 0.05;
+	float w1 = texture(noise3, vec3(wp.xz * 0.55 + drift, TIME * 0.05)).g, w2 = texture(noise3, vec3(wp.xz * 0.95 - drift, TIME * 0.09)).b, w3 = texture(noise3, vec3(wp.xz * 2.7, TIME * 0.10)).g;
+	float q = w1 * 0.55 + w2 * 0.45, lace = smoothstep(0.040, 0.0, abs(q - 0.5)) * 0.8 + smoothstep(0.050, 0.0, abs(w2 * 0.6 + w3 * 0.4 - 0.47)) * 0.55;
 	float swell = 0.5 + 0.5 * sin(TIME * 1.25 - e * 3.1 + a.r * 9.0);
-	float foam = smoothstep(0.62, 0.28, e * 0.62 + w1 * 0.62 - 0.17 * swell);
-	foam = max(foam, smoothstep(0.30, 0.0, abs(e - 1.05 - 0.5 * swell)) * smoothstep(0.42, 0.25, w1) * 0.55) * step(-0.8, e);
-	vec3 white = vec3(0.70, 0.74, 0.74) * mix((MOONLIGHT * 0.16 + vec3(0.05, 0.07, 0.085)) * 1.85, vec3(1.15, 0.78, 0.55), dawn) + vec3(0.70, 0.66, 0.55) * GOLD * 1.9 * in_;
-	col = mix(col, white, clamp(foam, 0.0, 1.0) * 0.85);
+	float near = smoothstep(0.85, -0.05, e - 0.20 * swell + (w1 - 0.5) * 1.6);
+	float foam = near * (0.16 + 0.75 * lace + 0.55 * smoothstep(0.55, 0.0, e - 0.12 * swell + (w2 - 0.5) * 1.4) * smoothstep(0.38, 0.62, w3 * 0.5 + w2 * 0.5));
+	foam = max(foam, smoothstep(0.34, 0.0, abs(e - 1.0 - 0.5 * swell + (w1 - 0.5) * 0.8)) * lace * 0.45) * smoothstep(-0.95, -0.6, e);
+	vec3 white = vec3(0.70, 0.74, 0.74) * mix((MOONLIGHT * 0.10 + vec3(0.030, 0.043, 0.052)) * 1.85, vec3(1.15, 0.78, 0.55), dawn) + vec3(0.70, 0.66, 0.55) * GOLD * 1.9 * in_;
+	col = mix(col, white, clamp(foam, 0.0, 1.0) * 0.80);
 	// distance, and banks of mist on the water
 	float m = max(dot(-v, normalize(vec3(-0.66, 0.50, -0.60))), 0.0);
 	vec3 far = mix((sky_night(vec3(-v.x, 0.03, -v.z)) * 1.05 + MOONLIGHT * 0.022 * pow(m, 4.0)) * 1.85, sky_day(vec3(-v.x, 0.02, -v.z)), dawn);

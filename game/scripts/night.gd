@@ -764,6 +764,10 @@ func _tap(p: Vector2) -> void:
 				if after_letter.is_valid():
 					after_letter.call()
 		FIRST_DARK, PLAY:
+			var side := ui.on_dial(p, get_viewport().get_visible_rect().size) if at_rope != "" else 0
+			if side != 0:
+				_turn(rope_target + side * 1.0)
+				return
 			var s := _spot_at(p)
 			if s != "":
 				go_spot(s)
@@ -1173,6 +1177,7 @@ func _marks(dt: float) -> void:
 	ui.dial = move_toward(ui.dial, 1.0 if at_rope != "" else 0.0, dt * 3.5)
 	ui.hand = move_toward(ui.hand, 1.0 if at_rope != "" and not ever_dragged else 0.0, dt * 2.0)
 	ui.dial_x = beam.x
+	ui.lamp_at = cam.unproject_position(lamp_halo.position) if beam.on > 0.05 and not cam.is_position_behind(lamp_halo.position) else Vector2.INF
 
 func _animate(dt: float) -> void:
 	_live(dt)

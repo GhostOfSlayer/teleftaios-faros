@@ -5,11 +5,12 @@ Atlases:  out (what the lamp brings back), room (the same, indoors), now (what i
 """
 import sys, os, importlib, json, time, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np, scene
+from scipy import ndimage
 from scene import Z
 night, OUT = sys.argv[1:3]; SC = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0; SP = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
 os.makedirs(OUT, exist_ok=True); S = scene.start(); N = importlib.import_module(night); from kit import groups
 T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:6.0f}]", *a, flush=True)
-SIZE = dict(out=4096, room=2048, now=4096, always=3072)
+SIZE = dict(out=4096, room=3072, now=4096, always=3072)
 MOVING = ("past_door", "past_rocker", "past_swing", "past_letter", "past_jar", "now_letter", "lamp")
 era = lambda n: "past" if n.startswith("past") else "now" if n.startswith("now") else "always"
 
@@ -60,11 +61,19 @@ def select(l):
     for o in l: o.hide_set(False); o.select_set(True)
     bpy.context.view_layer.objects.active = l[0]
 sets = {z: [o for (n, q, th), o in obs.items() if q == z and not th] for z in SIZE}
+LAYOUT = f"{OUT}/layout.npz"; kept = np.load(LAYOUT) if os.path.exists(LAYOUT) else None
 for z, l in sets.items():
     for o in l: o.data.uv_layers.new(name="UV")
+    if kept is not None:
+        for o in l: o.data.uv_layers[0].data.foreach_set("uv", kept[o.name])
+        continue
     small = [o for o in l if "ground" not in o.name]; select(small); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0., scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT'); say(z, "unwrapped")
     for o in l:
-        if "ground" in o.name: u = np.zeros(len(o.data.loops) * 2, 'f4'); vi = np.zeros(len(o.data.loops), 'i4'); o.data.loops.foreach_get("vertex_index", vi); co = np.zeros(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get("co", co); o.data.uv_layers[0].data.foreach_set("uv", (co.reshape(-1, 3)[vi][:, :2] * .03 + .5).ravel())
+        if "ground" in o.name:                              # laid out along the slope, so that the cliffs are not stretched
+            vi = np.zeros(len(o.data.loops), 'i4'); o.data.loops.foreach_get("vertex_index", vi); co = np.zeros(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3); st = np.sort(np.unique(np.round(co[:, 0], 3))); st = np.median(np.diff(st)); ij = np.round((co[:, :2] - co[:, :2].min(0)) / st).astype(int); H = np.full(ij.max(0) + 1, np.nan); H[ij[:, 0], ij[:, 1]] = co[:, 2]; uv2 = []
+            for ax in (0, 1):
+                d = np.diff(H, axis=ax); L = np.sqrt(np.where(np.isnan(d), 0, d) ** 2 + st * st); L = ndimage.gaussian_filter(L, 1.5); C = np.concatenate([np.zeros_like(np.take(L, [0], ax)), np.cumsum(L, ax)], ax); C = C - np.take(C, [C.shape[ax] // 2], ax); uv2.append(C[ij[:, 0], ij[:, 1]])
+            o.data.uv_layers[0].data.foreach_set("uv", (np.stack(uv2, 1)[vi] * .025 + .5).astype('f4').ravel())
     select(l); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     for o in l:
         k = np.zeros(len(o.data.polygons), 'f4'); o.data.attributes["wgt"].data.foreach_get("value", k); ls = np.zeros(len(k), 'i4'); o.data.polygons.foreach_get("loop_total", ls); u = np.zeros(len(o.data.loops) * 2, 'f4'); o.data.uv_layers[0].data.foreach_get("uv", u); u = u.reshape(-1, 2) * np.repeat(k * (.85 if "ground" in o.name else 1), ls)[:, None]; o.data.uv_layers[0].data.foreach_set("uv", u.ravel())
@@ -73,6 +82,8 @@ for z, l in sets.items():
     for o in l:
         o.data.calc_loop_triangles(); lt = np.zeros(len(o.data.loop_triangles) * 3, 'i4'); o.data.loop_triangles.foreach_get("loops", lt); u = np.zeros(len(o.data.loops) * 2, 'f4'); o.data.uv_layers[0].data.foreach_get("uv", u); q = u.reshape(-1, 2)[lt].reshape(-1, 3, 2); d1, d2 = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; ar += np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum() / 2; t = np.zeros(len(o.data.loop_triangles), 'f4'); o.data.loop_triangles.foreach_get("area", t); a3 += t.sum()
     say(z, "packed, used", round(float(ar), 3), "surface m2", round(float(a3), 1), "pixels a metre", round(math.sqrt(ar / a3) * SIZE[z]))
+
+if kept is None: np.savez_compressed(LAYOUT, **{o.name: (lambda b: (o.data.uv_layers[0].data.foreach_get("uv", b), b)[1])(np.zeros(len(o.data.loops) * 2, 'f4')) for l in sets.values() for o in l})
 
 # ---------------------------------------------------------------- light
 lights = {k: [] for k in ("moon", "key", "warm", "sun")}
@@ -89,18 +100,23 @@ slots = {}
 for k, m in scene.made.items(): n = m.node_tree.nodes.new('ShaderNodeTexImage'); slots[k] = n; m.node_tree.nodes.active = n
 S.render.bake.use_clear = True; S.render.bake.margin_type = 'EXTEND'
 def bake(z, what, size, spp, kind='DIFFUSE', flt={'DIRECT', 'INDIRECT'}):
-    """The same light on the atlas and on the corners of the thin things."""
+    """The same light on the atlas and on the corners of the thin things. What an earlier run has finished is not baked again."""
+    done = f"{OUT}/{z}_{what}_thin.npz"; thin = [o for (n, q, th), o in obs.items() if q == z and th and not o.hide_render]
+    if os.path.exists(done):
+        d = np.load(done)
+        for o in thin: o.data.color_attributes.new(what, 'FLOAT_COLOR', 'CORNER').data.foreach_set("color", d[o.name].astype('f4'))
+        return say(z, what, "was there")
     size = int(size * SC); im = bpy.data.images.new("b", size, size, alpha=False, float_buffer=True)
     for n in slots.values(): n.image = im
     S.cycles.samples = max(1, int(spp * SP)); S.render.bake.target = 'IMAGE_TEXTURES'; S.render.bake.margin = max(2, size // 512)
     kw = dict(type=kind) if kind != 'DIFFUSE' else dict(type=kind, pass_filter=flt)
-    select(sets[z]); bpy.ops.object.bake(**kw); a = np.empty(size * size * 4, 'f4'); im.pixels.foreach_get(a); np.save(f"{OUT}/{z}_{what}.npy", a.reshape(size, size, 4)[:, :, :3].astype('f2')); bpy.data.images.remove(im)
-    thin = [o for (n, q, th), o in obs.items() if q == z and th]
+    select([o for o in sets[z] if not o.hide_render]); bpy.ops.object.bake(**kw); a = np.empty(size * size * 4, 'f4'); im.pixels.foreach_get(a); np.save(f"{OUT}/{z}_{what}.npy", a.reshape(size, size, 4)[:, :, :3].astype('f2')); bpy.data.images.remove(im)
     if thin:
         S.render.bake.target = 'VERTEX_COLORS'; S.cycles.samples = max(1, int(spp * SP * 1.5))
         for o in thin:
             at = o.data.color_attributes.get(what) or o.data.color_attributes.new(what, 'FLOAT_COLOR', 'CORNER'); o.data.color_attributes.active_color = at
         select(thin); bpy.ops.object.bake(**kw)
+    np.savez(done, **{o.name: (lambda b: (o.data.color_attributes[what].data.foreach_get("color", b), b.astype('f2'))[1])(np.zeros(len(o.data.loops) * 4, 'f4')) for o in thin})
     say(z, what, size)
 COLOR, DIRECT, BOUNCE, ALL = {'COLOR'}, {'DIRECT'}, {'INDIRECT'}, {'DIRECT', 'INDIRECT'}
 def night_side(z):
@@ -108,7 +124,9 @@ def night_side(z):
     lit("moon"); bake(z, "moon", s, 10, flt=DIRECT); lit(sky=1.); bake(z, "sky", s // 2, 56, flt=ALL)
 def lamp_side(z):
     era_on("always", "past"); s = SIZE[z]
-    lit("key"); bake(z, "key", s, 12, flt=DIRECT); bake(z, "bounce", s // 2, 56, flt=BOUNCE); lit(sky=1.); bake(z, "dim", s // 4, 48, flt=ALL); lit("warm"); bake(z, "warm", s if z == "room" else s // 2, 64 if z == "room" else 40, flt=ALL); lit("sun", sky=-1); bake(z, "day", s // 2, 48, flt=ALL)
+    lit("key"); bake(z, "key", s, 12, flt=DIRECT); bake(z, "bounce", s // 2, 56, flt=BOUNCE); lit(sky=1.); bake(z, "dim", s // 4, 48, flt=ALL); lit("warm"); bake(z, "warm", s if z == "room" else s // 2, 220 if z == "room" else 40, flt=ALL); lit("sun", sky=-1)
+    for o in shade["past"]: o.hide_render = z == "room" and o.name.startswith("past_cut")          # the room is only ever seen cut open
+    bake(z, "day", s // 2, 48, flt=ALL)
 for z in SIZE:
     era_on("always", "now" if z in ("now", "always") else "past"); lit("key"); bake(z, "albedo", SIZE[z], 6, flt=COLOR)
     if z in ("out", "room"): bake(z, "emit", SIZE[z] if z == "room" else SIZE[z] // 2, 4, kind='EMIT')

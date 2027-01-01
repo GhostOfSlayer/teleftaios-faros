@@ -7,12 +7,17 @@ const code = src('1_math.js') + src('3_world.js').split('const smax')[0] + src('
 const page = `<canvas id=c></canvas><script>${code}
 const W=4096,H=1640,c=document.getElementById('c');c.width=W;c.height=H;const gl=c.getContext('webgl2',{preserveDrawingBuffer:true});
 const body=FS_COMP.slice(FS_COMP.indexOf('vec3 sky(vec3 d){'),FS_COMP.indexOf('void main(){'));
+const HILLS=\`{ float a=atan(d.x,-d.z), hy=d.y+.006; vec3 is=skyBase(vec3(d.x,.0,d.z));
+  for(int k=0;k<4;k++){ float f=float(k), h=0., am=1., w=k==3?7.:2.2+f*1.1; for(int o=0;o<6;o++){ h+=am*(1.-abs(2.*n3(vec3((a+f*1.7+.31)*w*.11,f*.37+.13,.21)).r-1.)*1.0-.62); am*=.47; w*=2.07; }
+    float big=k==3?smoothstep(.05,.11,a)*smoothstep(.37,.25,a)*.9+smoothstep(-.56,-.52,a)*smoothstep(-.40,-.45,a)*.4:mix(smoothstep(.10,-.75,a),smoothstep(.45,1.0,a),f*.5)*(1.-f*.12)+.10;
+    float e=max(0.,(h*.055+.040)*big*(k==3?.52:1.)); float cov=smoothstep(.0011,-.0011,hy-e);
+    float haze=(k==3?.50:.80-f*.10)+.34*exp(-hy*(k==3?190.:70.)); c=mix(c,is*min(haze,1.05),cov); if(cov>.99&&false) return c; } if(hy<.0) return c; }\`;
 const cloudAt=body.indexOf('  vec2 u=d.xz'), starAt=body.indexOf('  vec3 p=d*210.');
-const still=body.slice(0,cloudAt)+body.slice(starAt).replace('return mix(c,cc,cv*.85);','return c;');
+const still=body.slice(0,body.indexOf('{ float a=atan(d.x'))+HILLS+body.slice(starAt).replace('return mix(c,cc,cv*.85);','return c;');
 const FS=GL_HEAD+\`in vec2 vU; layout(location=0) out vec4 oC; uniform int uMode;
 \${still}
 float fb(vec3 p){ float s=0.,a=.5; for(int i=0;i<6;i++){ s+=a*n3(p).r; a*=.5; p=p*2.03+.37; } return s; }
-float clouds(vec3 d){ vec2 u=d.xz/(d.y+.16); vec3 w=vec3(u*.07,.3); vec2 q=vec2(fb(vec3(u*.11,.7)),fb(vec3(u*.11,.1)))-.5; float cl=fb(vec3(u*.055+q*.16,.3))*.62+fb(vec3(u*.17+q*.30,.6))*.38; return smoothstep(.478,.60,cl)*smoothstep(.0,.085,d.y); }
+float clouds(vec3 d){ vec2 u=d.xz/(d.y+.16); vec3 w=vec3(u*.07,.3); vec2 q=vec2(fb(vec3(u*.11,.7)),fb(vec3(u*.11,.1)))-.5; float cl=fb(vec3(u*.055+q*.16,.3))*.62+fb(vec3(u*.17+q*.30,.6))*.38; return smoothstep(.45,.61,cl)*smoothstep(.0,.075,d.y); }
 void main(){ float az=mix(-75.,75.,vU.x)*PI/180., el=mix(-3.,57.,vU.y)*PI/180.; vec3 d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el)); if(uMode==0) oC=vec4(sqrt(sky(d)/.9),1.); else oC=vec4(vec3(clouds(d)),1.); }\`;
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o};
 const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS_FULL));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);

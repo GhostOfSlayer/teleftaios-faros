@@ -210,14 +210,15 @@ func _grass(f: PackedFloat32Array) -> void:
 func actor(glass := false) -> ShaderMaterial:
 	var m := shader("film_actor")
 	m.set_shader_parameter("glass", glass)
+	m.set_shader_parameter("lamp", 0.0)
 	actors.append(m)
 	return m
 
 func add_sky() -> void:
 	sky = MeshInstance3D.new()
 	var ball := SphereMesh.new()
-	ball.radius = 240.0
-	ball.height = 480.0
+	ball.radius = 2000.0
+	ball.height = 4000.0
 	ball.radial_segments = 48
 	ball.rings = 24
 	sky.mesh = ball
@@ -234,13 +235,13 @@ func add_sea() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var ticks := func(from: float, mid0: float, mid1: float, to: float, step: float, far: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
-		for i in far: o.append(lerpf(mid0, from, pow(float(far - i) / far, 2.2)))
+		for i in far: o.append(lerpf(mid0, from, pow(float(far - i) / far, 3.4)))
 		for i in int((mid1 - mid0) / step) + 1: o.append(mid0 + i * step)
-		for i in far: o.append(lerpf(o[-1] if i == 0 else mid1, to, pow(float(i + 1) / far, 2.2)))
+		for i in far: o.append(lerpf(o[-1] if i == 0 else mid1, to, pow(float(i + 1) / far, 3.4)))
 		return o
 	var step := 0.75 if small else 0.45
-	var xs: PackedFloat32Array = ticks.call(-210.0, -17.0, 22.0, 215.0, step, 34)
-	var zs: PackedFloat32Array = ticks.call(-225.0, -14.0, 13.0, 30.0, step, 34)
+	var xs: PackedFloat32Array = ticks.call(-1900.0, -17.0, 22.0, 1900.0, step, 44)
+	var zs: PackedFloat32Array = ticks.call(-1500.0, -14.0, 13.0, 30.0, step, 44)
 	var v := PackedVector3Array()
 	var ix := PackedInt32Array()
 	for z in zs:
@@ -276,13 +277,30 @@ func _shore() -> Texture2D:
 	return store[key]
 
 func add_beam() -> void:
-	var cone := night.tube(1, 48, "film_beam")
-	beam = cone.material_override
+	var cone := MeshInstance3D.new()
+	cone.mesh = SphereMesh.new()
+	cone.mesh.radial_segments = 32
+	cone.mesh.rings = 16
+	cone.extra_cull_margin = 16000.0
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam = shader("film_beam")
+	cone.material_override = beam
 	beam.set_shader_parameter("noise3", noise3())
 	beam.render_priority = 20
 	night.add_child(cone)
+	var halo := MeshInstance3D.new()
+	halo.mesh = QuadMesh.new()
+	halo.mesh.size = Vector2(14, 14)
+	halo.material_override = shader("film_halo")
+	halo.material_override.render_priority = 21
+	halo.extra_cull_margin = 16000.0
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	night.add_child(halo)
 
 func dress(env: Environment) -> void:
+	night.lamp_halo.visible = false
+	night.cam.near = 0.4
+	night.cam.far = 2200.0
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.03, 0.035)
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
@@ -304,7 +322,7 @@ func set_cut(y: float) -> void:
 
 func draw_at(q: int) -> void:
 	grass.multimesh.visible_instance_count = int(grass.multimesh.instance_count * ([1.0, 0.45, 0.35, 0.2, 0.12] if small else [1.0, 0.85, 0.7, 0.4, 0.2])[q])
-	if beam: beam.set_shader_parameter("steps", [16, 9, 7, 5, 4][q])
+	if beam: beam.set_shader_parameter("steps", [22, 10, 7, 5, 4][q])
 
 func tick() -> void:
 	var k := night.keeper

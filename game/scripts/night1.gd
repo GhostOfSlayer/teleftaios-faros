@@ -210,6 +210,7 @@ func tick(dt: float) -> void:
 			tw.tween_method(func(v: float) -> void: m.set_shader_parameter("power", v), 1.5, 0.0, 1.1)
 
 func view(tall: float) -> Array:
+	if film: pitch_want = 0.33 if see_inside() else lerpf(0.25, 0.29, tall)          # lower, as in the film: more sky
 	if sea_look > 0.0:
 		return [Vector3(11.0, 3.4, -1.0), lerpf(15.0, 19.0, tall)]
 	match state:

@@ -40,11 +40,11 @@ void fragment() {
 	float d = beam_d(wp, TIME);
 	float in_ = (1.0 - smoothstep(0.97, 1.0, d)) * step(0.02, beam_on);
 	float through = 0.75 + 0.55 * t;
-	vec3 night = alb * vec3(0.72, 0.95, 1.18) * me.r * 1.85 * through;
+	vec3 night = alb * vec3(0.72, 0.95, 1.18) * me.r * 2.1 * through;
 	night += night * vec3(5.4, 3.0, 1.1) * exp(-max(d - 1.0, 0.0) * 3.4) * smoothstep(0.0, 0.6, beam_on) * (1.0 - dawn);
 	vec3 l = lantern.xyz - wp;
 	float r2 = dot(l, l);
-	night += alb * vec3(1.0, 0.52, 0.20) * lantern.w * 0.9 / (r2 + 0.35) * smoothstep(20.0, 4.0, r2);
+	night += alb * vec3(1.0, 0.72, 0.42) * lantern.w * 0.9 / (r2 + 0.35) * smoothstep(20.0, 4.0, r2);
 	vec3 lit = alb * vec3(1.15, 0.78, 0.37) * me.g * beam_ring(d) * through * 1.1;
 	vec3 e = mix(night, lit, in_);
 	e = mix(e, alb * (vec3(0.50, 0.46, 0.46) + vec3(1.1, 0.62, 0.28) * t), smoothstep(0.35, 1.0, dawn));

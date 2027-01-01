@@ -6,7 +6,7 @@ from kit import groups, R
 import mats
 
 Z = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)     # the game's y is Blender's z
-MOON = Vector((-.62, .56, -.42)).normalized(); LAMPDIR = Vector((-.70, .47, .54)).normalized(); SUNRISE = Vector((.60, .26, -.42)).normalized()      # where the light comes from, in the game's axes
+MOON = Vector((-.62, .56, -.42)).normalized(); LAMPDIR = Vector((-.80, .45, .40)).normalized(); SUNRISE = Vector((.60, .26, -.42)).normalized()      # where the light comes from, in the game's axes
 made = {}
 def material(k):
     if k not in made: made[k] = mats.build(k)

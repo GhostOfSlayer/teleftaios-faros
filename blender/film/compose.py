@@ -43,10 +43,10 @@ def piece_table(pos, pid, group):
     for p in np.unique(pid):
         q = pos[pid == p]; lo, hi = q.min(0), q.max(0); c = (lo + hi) / 2; size = (hi - lo).max(); thing = group not in ("past_ground", "past_letter")
         up_ = N.TERR if c[0] > N.T0 and N.TZ0 - .1 < c[2] < N.TZ1 + .1 and c[1] > N.TERR - .05 else 0.0; h = max(0, c[1] - up_); flat = hi[1] < up_ + .10
-        kind = 0 if not thing or flat else 2 if size > 2.0 else 1; d = np.array((R.gauss(0, 1.0), 0, R.gauss(0, .8) + .5)); x, z = c[0] + d[0] * (.4 + .35 * h), c[2] + d[2] * (.4 + .3 * h)
+        kind = 0 if not thing or flat or size > 2.0 and c[1] < N.TERR + .02 else 2 if size > 2.0 else 1; d = np.array((R.gauss(0, 1.0), 0, R.gauss(0, .8) + .5)); x, z = c[0] + d[0] * (.4 + .35 * h), c[2] + d[2] * (.4 + .3 * h)
         if kind == 1 and N.HX0 < c[0] < N.HX1 and N.HB < c[2] < N.HF + 1: x = min(max(x, N.HX0 - 1.2), N.HX1 + 1.2); z = min(max(z, N.HB + .4), N.HF + 1.6)
         when = min(1, .62 * min(h / 3.9, 1) + .30 * R.random() * (.5 + .5 * min(1, h)) + .06 * abs(c[0] - 7) / 5); rest = (x - c[0], up_ + .06 + .22 * R.random() - c[1], z - c[2]); a = np.array((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))); a /= np.linalg.norm(a)
-        ids[group, p] = len(pieces); pieces.append([*c, when, *rest, R.uniform(1.2, 3.6) * R.choice((-1, 1)), *a, kind])
+        ids[group, p] = len(pieces); pieces.append([*c, when, *rest, R.uniform(1.2, 3.6) * min(1, .45 / size) * R.choice((-1, 1)), *a, kind])
 blob = bytearray(); meta = []
 def put(a, t): a = np.ascontiguousarray(a.astype(t)); o = len(blob); blob.extend(a.tobytes()); return o
 enc8 = lambda c, k: np.concatenate([(enc(c, k) * 255 + .5).astype('u1'), np.full((len(c), 1), 255, 'u1')], 1)

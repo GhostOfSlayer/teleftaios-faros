@@ -9,10 +9,19 @@ const PALE := Color(0.90, 0.92, 0.98)
 const INK := Color(0.16, 0.11, 0.08)
 
 const HELP_AT := Vector2(268, 62)
+var lamp_at := Vector2.INF           # where the burning lamp is on the screen: the oil and the ? keep off it
+var corner := Vector2.ZERO           # how far they have moved
 const DIAL_WIDE := 92.0              # how much of the bottom the dial takes on a wide screen
 
 static func wide(s: Vector2) -> bool:
 	return s.x > s.y * 1.25
+
+## What a tap on the dial means: -1 or 1 on one of its halves, 0 when it is not on the dial at all.
+func on_dial(p: Vector2, s: Vector2) -> int:
+	if dial < 0.5: return 0
+	var half := s.x / 2.0
+	var on := Rect2(half - 284.0, s.y - 72.0, 568.0, 72.0).has_point(p) if wide(s) else p.distance_to(Vector2(half, s.y + 502.0)) < 704.0
+	return 0 if not on else 1 if p.x > half else -1
 
 class Canvas extends Control:
 	var ui: Ui
@@ -467,6 +476,7 @@ func _process(dt: float) -> void:
 	lines.custom_minimum_size.x = 440.0 if aside else clampf(canvas.size.x - 120.0, 560.0, 860.0)
 	help_button.modulate.a = move_toward(help_button.modulate.a, 0.62 + 0.38 * help_call if help_on and not ask_box.visible and letter.modulate.a < 0.1 else 0.0, dt * 1.5)
 	help_button.visible = help_button.modulate.a > 0.05
+	_keep_off_the_lamp(dt)
 	_keep_focus()
 	for h in heard:
 		h.left -= dt
@@ -499,13 +509,13 @@ func paint(c: Control) -> void:
 		c.draw_arc(p, 19.0, 0, TAU, 40, Color(GOLD, 0.75 * a), 2.5, true)
 		c.draw_arc(p, 19.0 + 20.0 * k, 0, TAU, 40, Color(GOLD, 0.55 * a * (1.0 - k)), 2.0, true)
 	if drops_a > 0.01:
-		c.draw_string(c.get_theme_default_font(), Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
+		c.draw_string(c.get_theme_default_font(), corner + Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
 		for i in 5:
-			_drop(c, Vector2(40 + i * 38, 76), i < drops, drops_a)
+			_drop(c, corner + Vector2(40 + i * 38, 76), i < drops, drops_a)
 	if letter.modulate.a < 0.3:
 		var font := c.get_theme_default_font()
 		var px := roundi(25 * Shell.size)
-		var y := 128.0
+		var y := 128.0 + corner.y
 		for h in heard:
 			var words := Texts.t(h.key)
 			var room := minf(s.x - 52.0, 640.0)
@@ -517,9 +527,9 @@ func paint(c: Control) -> void:
 		var ha := help_button.modulate.a
 		if help_call > 0.01:
 			var hk := fmod(time * 0.5, 1.0)
-			c.draw_arc(HELP_AT, 38.0 + 16.0 * hk, 0, TAU, 48, Color(GOLD, 0.7 * help_call * (1.0 - hk)), 2.5, true)
+			c.draw_arc(corner + HELP_AT, 38.0 + 16.0 * hk, 0, TAU, 48, Color(GOLD, 0.7 * help_call * (1.0 - hk)), 2.5, true)
 		for i in help_of:                  # one light for every step already given
-			c.draw_circle(HELP_AT + Vector2((i - (help_of - 1) / 2.0) * 15.0, 52.0), 4.0, Color(GOLD, ha if i < help_step else 0.28 * ha), true, -1, true)
+			c.draw_circle(corner + HELP_AT + Vector2((i - (help_of - 1) / 2.0) * 15.0, 52.0), 4.0, Color(GOLD, ha if i < help_step else 0.28 * ha), true, -1, true)
 	if dial > 0.01:
 		_dial(c, s)
 
@@ -535,6 +545,18 @@ func _drop(c: Control, p: Vector2, full: bool, a: float) -> void:
 	if full:
 		c.draw_colored_polygon(pts.slice(0, 24), Color(1.0, 0.70, 0.24, a))
 	c.draw_polyline(pts, Color(GOLD if full else PALE, (0.9 if full else 0.4) * a), 1.8, true)
+
+func _keep_off_the_lamp(dt: float) -> void:
+	var s := get_viewport().get_visible_rect().size
+	var places := [Vector2.ZERO, Vector2(s.x - 560.0, 0.0), Vector2(0.0, maxf(lamp_at.y + 105.0, 0.0) if lamp_at.is_finite() else 0.0)]
+	var to: Vector2 = places[0]
+	for p: Vector2 in places:
+		var r := Rect2(p + Vector2(10, 10), Vector2(310, 120))
+		if not lamp_at.is_finite() or lamp_at.distance_to(lamp_at.clamp(r.position, r.end)) > (70.0 if p.distance_to(corner) < 2.0 else 85.0):
+			to = p
+			break
+	corner = corner.lerp(to, 1.0 - exp(-7.0 * dt)) if corner.distance_to(to) > 1.0 else to
+	help_button.position = corner + HELP_AT - Vector2(38, 38)
 
 func _dial(c: Control, s: Vector2) -> void:
 	if wide(s):

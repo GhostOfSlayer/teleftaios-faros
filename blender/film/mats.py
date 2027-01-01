@@ -82,10 +82,10 @@ def build(kind):
         st = t.step(.55, .72, t.noise(3.2, 3, stretch=(1, 1, .10))); col = t.mulc(col, t.sub(1., t.mul(.10, st))); col = t.mulc(col, tint); rough = .93; nor = t.bump(a, .11, .5); nor = t.bump(b, .035, .75, nor); nor = t.bump(c, .007, .8, nor)
     elif kind == "tower":
         a, b = t.noise(.75, 4), t.noise(5., 5); col = t.mulc((.80, .765, .69), t.add(.72, t.mul(.5, b))); h = t.mul(t.sub(z, .42 + .22), 1 / 1.005); band = t.m('MODULO', h, 2.); red = t.mul(t.m('GREATER_THAN', band, 1.), t.m('GREATER_THAN', h, 0.)); red = t.mul(red, t.m('LESS_THAN', h, 6.02))
-        chip = t.step(.575, .625, t.add(t.mul(a, .5), t.mul(t.noise(9., 5, .65), .5))); col = t.mix(col, t.mulc((.42, .075, .055), t.add(.55, t.mul(.9, b))), t.mul(red, t.sub(1., t.mul(chip, .8)))); st = t.step(.50, .68, t.noise(5.2, 4, stretch=(1, 1, .07))); col = t.mulc(col, t.mix((1, 1, 1), (.66, .58, .48), t.mul(st, .75)))
+        chip = t.step(.575, .625, t.add(t.mul(a, .5), t.mul(t.noise(9., 5, .65), .5))); col = t.mix(col, t.mulc((.50, .135, .105), t.add(.55, t.mul(.9, b))), t.mul(red, t.sub(1., t.mul(chip, .8)))); st = t.step(.50, .68, t.noise(5.2, 4, stretch=(1, 1, .07))); col = t.mulc(col, t.mix((1, 1, 1), (.66, .58, .48), t.mul(st, .75)))
         nor = t.bump(a, .10, .6); nor = t.bump(b, .03, .8, nor); nor = t.bump(chip, .008, .8, nor)
     elif kind in ("terracotta", "terracotta_old"):
-        a, b, c = t.noise(3., 3), t.noise(9., 4), t.noise(1.9, 4, off=4.); col = t.mix((.46, .185, .105), (.60, .30, .18), a); col = t.mulc(t.mulc(col, tint), t.add(.60, t.mul(.8, b))); col = t.mix(col, (.42, .38, .27), t.mul(t.step(.56, .68, c), .45))
+        a, b, c = t.noise(3., 3), t.noise(9., 4), t.noise(1.9, 4, off=4.); col = t.mix((.36, .145, .085), (.47, .235, .145), a); col = t.mulc(t.mulc(col, tint), t.add(.45, t.mul(.95, b))); col = t.mix(col, (.30, .275, .19), t.mul(t.step(.50, .66, c), .62))
         if kind == "terracotta_old": col = t.mix(t.mulc(col, .55), (.20, .17, .13), .35)
         nor = t.bump(b, .02, .8); rough = .8
     elif kind in ("wood", "oldwood", "wood_out", "paint", "paint_old", "bark", "bark_now"):
@@ -122,6 +122,8 @@ def build(kind):
         if kind == "picture":                                 # a painted sea with one sail
             u = t.mul(t.sub(x, 5.55), 6.); w = t.mul(t.sub(z, 3.05), 4.3); b = t.noise(22., 4); col = t.mix((.62, .58, .45), (.25, .38, .46), t.step(-.15, .9, t.add(w, t.mul(t.sub(b, .5), .5)))); col = t.mix(col, t.mix((.06, .17, .25), (.13, .30, .36), b), t.step(-.10, -.13, w))
             sail = t.mul(t.step(.0, .05, t.sub(.34, t.add(t.mul(t.m('ABSOLUTE', t.sub(u, .15)), 2.0), w))), t.mul(t.step(-.16, -.12, w), t.step(.17, .13, t.m('ABSOLUTE', t.sub(u, .22))))); col = t.mix(col, (.86, .80, .68), sail)
+    elif kind == "section":                                  # a wall cut open: never lit, so it carries a little light of its own
+        a = t.noise(9., 4); col = t.mulc((.5, .43, .34), t.add(.6, t.mul(.8, a))); emit = t.mulc((.120, .085, .050), t.add(.45, t.mul(1.1, a)))
     elif kind in ("glow", "window"):
         emit = t.mulc(tint, 6.); col = (.02, .02, .02)
         if kind == "window":                                  # a lamp behind thin curtains

@@ -4,7 +4,7 @@ global uniform vec3 film_lens;        // x exposure, y how dark the corners are,
 const vec3 GOLD = vec3(1.0, 0.66, 0.30);
 const vec3 MOONLIGHT = vec3(0.34, 0.45, 0.60);
 const vec3 MOON = vec3(-0.663, 0.599, -0.449);       // where the baked moon stands, see blender/film/scene.py
-const vec3 LAMPDIR = vec3(-0.699, 0.470, 0.540);
+const vec3 LAMPDIR = vec3(-0.799, 0.449, 0.400);
 
 float h12(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
 
@@ -24,6 +24,13 @@ vec3 grade(vec3 c, vec2 uv, vec2 frag, float t) {
 	float g = h12(frag + fract(t * 7.0) * 311.0) + h12(frag.yx + fract(t * 7.0 + 0.37) * 173.0) - 1.0;
 	c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.00001)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));       // this renderer shows colours as they are written
 	return max(c + g * film_lens.z * (1.0 - 0.5 * l), vec3(0.0));
+}
+
+// light in the air, laid over the picture: the same curve, no tint of the night
+vec3 grade_air(vec3 c, vec2 frag, float t) {
+	c = aces(c * 1.4 * film_lens.x);
+	c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.00001)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+	return max(c + (h12(frag + fract(t * 7.0) * 311.0) - 0.5) * film_lens.z * step(0.004, c.r), vec3(0.0));
 }
 
 // how strong the lamp is at d (1 is the edge of the light): brightest just inside the rim, as in the film

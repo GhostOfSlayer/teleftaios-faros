@@ -13,8 +13,8 @@ _state = dict(pid=0, depth=0, wind=None, thin=False, detail=1.0, mat=None)
 
 # what the old colour names are made of: material, tint (the material has its own colour, the tint bends it)
 PAL = dict(
-    white=("plaster", (1, 1, 1)), lime=("plaster", (.95, .95, .95)), red=("paint", (.42, .075, .055)), tile=("terracotta", (1, 1, 1)), tile2=("terracotta", (.8, .78, .76)),
-    blue=("paint", (.10, .27, .47)), blue2=("paint", (.12, .30, .50)), wood=("wood", (.36, .25, .16)), wood2=("wood", (.50, .36, .24)), rot=("oldwood", (.34, .31, .28)),
+    section=("section", (1, 1, 1)), white=("plaster", (1, 1, 1)), lime=("plaster", (.95, .95, .95)), red=("paint", (.42, .075, .055)), tile=("terracotta", (1, 1, 1)), tile2=("terracotta", (.8, .78, .76)),
+    blue=("paint", (.17, .31, .70)), blue2=("paint", (.19, .34, .74)), wood=("wood", (.36, .25, .16)), wood2=("wood", (.50, .36, .24)), rot=("oldwood", (.34, .31, .28)),
     stone=("stone", (.9, .9, .92)), stone2=("stone", (.74, .75, .8)), warmstone=("stone", (1.12, 1.06, .98)), warmstone2=("stone", (1.0, .95, .88)),
     rock=("rock", (1, 1, 1)), rock2=("rock", (.85, .86, .9)), dark=("plain", (.02, .02, .022)), iron=("iron", (.05, .055, .06)), cloth=("cloth", (.84, .80, .72)),
     clothr=("cloth", (.50, .13, .10)), clothb=("cloth", (.16, .29, .44)), brass=("metal", (.62, .40, .13)), oil=("glow", (1., .62, .2)), paper=("paper", (.86, .80, .66)),
@@ -140,9 +140,9 @@ def ico(sub):
 def boulder(g, c, s, color, sub=3, rot=None, weight=1.0, cuts=15):
     """Limestone with flat worn sides. s: full size."""
     v, f = ico(sub); pl = []
-    for _ in range(cuts): z = R.uniform(-1, 1); a = R.uniform(0, TAU); q = math.sqrt(1 - z * z); pl.append((math.cos(a) * q, z, math.sin(a) * q, R.uniform(.62, .95)))
-    pl = np.array(pl); inv = (np.clip(v @ pl[:, :3].T / pl[:, 3], 0, None) ** 18).sum(1) ** (1 / 18); r = 1 / np.maximum(inv, .9); o = R.uniform(0, 200)
-    r = r + np.array([.06 * n3(x[0] * 3 + o, x[1] * 3, x[2] * 3) + .03 * n3(x[0] * 8 + o, x[1] * 8, x[2] * 8) for x in v])
+    for _ in range(cuts): z = R.uniform(-1, 1); a = R.uniform(0, TAU); q = math.sqrt(1 - z * z); pl.append((math.cos(a) * q, z, math.sin(a) * q, R.uniform(.72, .97)))
+    pl = np.array(pl); inv = (np.clip(v @ pl[:, :3].T / pl[:, 3], 0, None) ** 11).sum(1) ** (1 / 11); r = 1 / np.maximum(inv, .9); o = R.uniform(0, 200)
+    r = r + np.array([.09 * n3(x[0] * 2.3 + o, x[1] * 2.3, x[2] * 2.3) + .035 * n3(x[0] * 7 + o, x[1] * 8, x[2] * 8) for x in v])
     p = v * r[:, None] * np.array(s) * .5
     p = p @ (randrot() if rot is None else np.asarray(rot)).T if rot is not False else p
     g.add(p + np.array(c), f, color, None, weight)
@@ -207,15 +207,14 @@ def grid(g, nu, nv, f, color, hole=None, weight=1.0, flip=False):
             q = (j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i); Q.append(q[::-1] if flip else q)
     g.add(V, Q, color, None, weight)
 
-def barrel(g, at, axes, r0, r1, L, color, up=True, S=7):
+def barrel(g, at, axes, r0, r1, L, color, up=True, S=7, both=False):
     """Half a clay pipe, L long along the third axis."""
     V, Q = [], []; th = .016
     for r, z in ((r0, 0), (r1, L)):
         for i in range(S + 1): a = math.pi * (.05 + .90 * i / S); V.append((math.cos(a) * r, (math.sin(a) - .25) * r * (1 if up else -1), z))
-    for i in range(S + 1): a = math.pi * (.05 + .90 * i / S); V.append((math.cos(a) * (r0 - th), (math.sin(a) - .25) * (r0 - th) * (1 if up else -1), 0.0))
+    for i in range(S + 1): a = math.pi * (.05 + .90 * i / S); V.append((math.cos(a) * (r1 - th), (math.sin(a) - .25) * (r1 - th) * (1 if up else -1), L))
     w = S + 1
-    for i in range(S):
-        q = (i, i + 1, w + i + 1, w + i); Q.append(q if not up else q[::-1]); q = (i, 2 * w + i, 2 * w + i + 1, i + 1); Q.append(q if not up else q[::-1])
+    for i in range(S): q = (w + i, w + i + 1, 2 * w + i + 1, 2 * w + i); Q += [(i, i + 1, w + i + 1, w + i), q if up else q[::-1]] + ([(w + i, w + i + 1, i + 1, i)] if both else [])
     g.add(np.array(V) @ np.asarray(axes).T + np.array(at), Q, color)
 
 

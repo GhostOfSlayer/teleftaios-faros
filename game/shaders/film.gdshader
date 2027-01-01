@@ -118,21 +118,25 @@ void fragment() {
 		float turn_ = 0.72 * h12(floor(wp.xz * 0.8));
 		kindled = smoothstep(turn_, turn_ + 0.2, wake - 1.0);
 	}
-	vec3 dark_side = night * 1.85;
+	vec3 dark_side = night * 2.1;
 	// what the lit ground gives back to the stones around it
 	float spill = exp(-max(d - 1.0, 0.0) * 3.4) * smoothstep(0.0, 0.6, beam_on) * (1.0 - dawn);
 	dark_side += night * vec3(5.4, 3.0, 1.1) * spill;
 	if (lantern.w > 0.0) {
 		vec3 l = lantern.xyz - wp;
 		float r2 = dot(l, l);
-		dark_side += (night * 3.0 + 0.004) * vec3(1.0, 0.52, 0.20) * lantern.w * max(dot(normalize(wn), l / sqrt(r2)) * 0.7 + 0.3, 0.0) * 5.0 / (r2 + 0.35) * smoothstep(20.0, 4.0, r2);
+		dark_side += (night * 3.0 + 0.004) * vec3(1.0, 0.60, 0.29) * lantern.w * max(dot(normalize(wn), l / sqrt(r2)) * 0.7 + 0.3, 0.0) * 5.0 / (r2 + 0.35) * smoothstep(20.0, 4.0, r2);
+	}
+	if (era == 0) {          // the lantern room spills on the head of the tower
+		float h2 = dot(wp - lamp_pos, wp - lamp_pos);
+		dark_side += night * vec3(7.0, 3.6, 1.2) * smoothstep(0.0, 0.6, beam_on) * (1.0 - dawn) * 4.0 / (h2 + 3.0);
 	}
 	dark_side *= 1.0 - 0.55 * foot;
 	vec3 bright = lit * fall * (1.0 - 0.72 * cast) * (1.0 - 0.35 * foot) * moved;
-	bright = mix(bright, day * 1.25, smoothstep(0.5, 1.0, dawn));
+	bright = mix(bright, day * vec3(1.72, 1.36, 1.02), smoothstep(0.5, 1.0, dawn));
 	bright += warm * lamp * kindled * (1.0 - 0.75 * dawn) * (1.0 - 0.45 * foot);
 	e = mix(dark_side, bright, in_);
-	if (dawn > 0.0 && dawn < 1.0 && era != 2) e = mix(e, max(e, day * 0.5), smoothstep(0.0, 0.5, dawn));
+	if (dawn > 0.0 && dawn < 1.0 && era != 2) e = mix(e, max(e, day * vec3(0.66, 0.54, 0.44)), smoothstep(0.0, 0.5, dawn));
 	e += GOLD * hot * 1.6;
 	// the rim: a thin ember line where the two times meet
 	float rim = (exp(-pow((d - 1.0) * 95.0, 2.0)) + 0.28 * exp(-pow((d - 1.0) * 24.0, 2.0))) * step(0.02, beam_on) * (1.0 - smoothstep(0.3, 0.6, dawn));

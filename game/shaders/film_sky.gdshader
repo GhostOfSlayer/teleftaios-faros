@@ -14,7 +14,7 @@ void fragment() {
 	c *= c * 0.9;
 	vec3 base = sky_night(d);
 	vec3 star = max(c - base * 1.25, vec3(0.0));
-	c += star * 1.6 * sin(TIME * (1.0 + 2.0 * h12(floor(uv * vec2(420.0, 170.0)))) + 40.0 * h12(floor(uv * vec2(420.0, 170.0)) + 3.0));
+	c += star * 0.8 + star * 0.8 * sin(TIME * (1.0 + 2.0 * h12(floor(uv * vec2(420.0, 170.0)))) + 40.0 * h12(floor(uv * vec2(420.0, 170.0)) + 3.0));
 	float m = max(dot(d, normalize(vec3(-0.66, 0.50, -0.60))), 0.0);
 	float veil = texture(clouds, uv + vec2(TIME * 0.00022, 0.0)).r;
 	float thick = texture(clouds, uv + vec2(TIME * 0.00022 - 0.010, -0.014)).r;      // towards the moon: how much stands in the way
