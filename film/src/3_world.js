@@ -8,11 +8,11 @@ function pchip(keys) { // monotone curve through the keys
   for (let i = 0; i < n; i++) { if (i == 0 || i == n - 1) m[i] = 0; else if (d[i - 1] * d[i] <= 0) m[i] = 0; else { const a = 2 * h[i] + h[i - 1], b = h[i] + 2 * h[i - 1]; m[i] = (a + b) / (a / d[i - 1] + b / d[i]); } }
   return t => { if (t <= x[0]) return y[0]; if (t >= x[n - 1]) return y[n - 1]; let i = 0; while (t > x[i + 1]) i++; const s = (t - x[i]) / h[i], s2 = s * s, s3 = s2 * s; return y[i] * (2 * s3 - 3 * s2 + 1) + h[i] * m[i] * (s3 - 2 * s2 + s) + y[i + 1] * (3 * s2 - 2 * s3) + h[i] * m[i + 1] * (s3 - s2); };
 }
-const beamAz = pchip([[0, -64], [2.0, -64], [2.7, -52], [3.4, -26], [4.1, 0], [4.7, 11.5], [5.3, 20], [6.0, 28.3], [6.6, 33], [7.85, 35.2], [8.45, 41], [9.05, 55], [9.7, 80], [10.4, 102], [12, 118]]);
-const beamWide = pchip([[0, 17.5], [4, 19], [7.6, 19], [8.5, 24], [12, 24]]); // opens a little as it leaves, so the fall is still seen in its light
-const lampPower = pchip([[0, 0], [1.28, 0], [1.36, .10], [1.47, .015], [1.56, .05], [1.64, .012], [1.95, .02], [2.2, .32], [2.55, 1.08], [2.9, 1], [9.7, 1], [10.15, .45], [10.75, 0], [12, 0]]);
-const windowPower = pchip([[0, 0], [6.15, 0], [6.5, .6], [6.9, 1], [8.3, 1], [9.1, 1], [10.6, 1], [11.25, .93], [11.5, 1.02], [12, .97]]);
-const otherWindows = pchip([[0, 0], [6.0, 0], [6.6, 1], [7.9, 1], [8.25, 0], [12, 0]]);
+const beamAz = pchip([[0, -64], [1.8, -64], [2.45, -52], [3.1, -26], [3.8, 0], [4.4, 11.5], [5.0, 20], [5.7, 28.3], [6.3, 33], [7.55, 35.2], [8.15, 41], [8.75, 54], [9.45, 75], [10.2, 100], [12, 118]]);
+const beamWide = pchip([[0, 17.5], [3.7, 19], [7.3, 19], [8.2, 23.5], [12, 23.5]]); // opens a little as it leaves, so the fall is still seen in its light
+const lampPower = pchip([[0, 0], [1.08, 0], [1.16, .10], [1.27, .015], [1.36, .05], [1.44, .012], [1.76, .02], [2.0, .32], [2.35, 1.08], [2.7, 1], [9.45, 1], [9.95, .45], [10.5, 0], [12, 0]]);
+const windowPower = pchip([[0, 0], [5.85, 0], [6.2, .6], [6.6, 1], [10.3, 1], [10.95, .93], [11.25, 1.02], [12, .97]]);
+const otherWindows = pchip([[0, 0], [5.7, 0], [6.3, 1], [7.6, 1], [7.95, 0], [12, 0]]);
 // when does the middle of the beam pass a given bearing
 const AZ0 = -1.4, AZ1 = 2.6, TCN = 512;
 const tcTable = (() => { const o = new Float32Array(TCN); let t = 0; for (let i = 0; i < TCN; i++) { const az = mix(AZ0, AZ1, i / (TCN - 1)) / RAD; if (az <= -64) { o[i] = -50; continue; } while (t < DUR && beamAz(t) < az) t += .002; o[i] = t >= DUR ? 60 : t; } return o; })();
@@ -140,7 +140,7 @@ const world = (() => {
   const beam = (a, b, t, o) => { const d = V.sub(b, a), L = V.len(d), z = V.mul(d, 1 / L), x = V.norm(V.cross([0, 1, .01], z)), y = V.cross(z, x); return { p: V.mix(a, b, .5), q: Q.basis(x, y, z), s: [t, t, L], ...o }; };
   const leanList = [[[-2.2, .1, .8], [-1.0, 1.35, -1.9]], [[.3, .15, .9], [1.9, 1.9, -1.8]], [[2.4, .1, -.9], [3.2, 2.6, .9]], [[-3.0, .12, 2.9], [-.9, .45, 2.3]], [[1.0, .2, 3.1], [2.6, .32, 2.4]], [[-.6, .5, -.5], [1.9, .3, .6]]];
   let li = 0; for (let i = 0; i <= 10; i++) for (const side of [1, -1]) { const x = mix(-hx + .15, hx - .15, i / 10), a = roofP(x, side, 0, -.14), b = roofP(x, side, slopeL - .05, -.14), A = beam(a, b, .1, {}); let B = {}; if (li < leanList.length && (i * 2 + (side > 0)) % 3 == 1) { const [e, f] = leanList[li++], bb = beam(house(...e), house(...f), .1, {}); B = { pb: bb.p, qb: bb.q, sb: 1 }; } else B = { pb: scatter(1), qb: Q.rand(R), sb: 0 }; timber.add({ ...A, ...B, c: WOOD, k: 0, seed: R(), delay: .70 + i * .01, out: .05 + R() * .15, dur: .5, lift: .3 }); }
-  timber.add({ ...beam(house(-hx, H + RISE - .22, 0), house(hx, H + RISE - .22, 0), .15, {}), pb: house(.2, .55, -.4), qb: Q.mul(HQ, Q.mul(Q.axis([0, 1, 0], 1.9), Q.axis([1, 0, 0], .16))), sb: 1, c: WOOD, seed: .3, delay: .6, out: .1, dur: .55, lift: .2 });
+  timber.add({ ...beam(house(-hx, H + RISE - .22, 0), house(hx, H + RISE - .22, 0), .15, {}), pb: house(.2, .55, -.4), qb: Q.mul(HQ, Q.mul(Q.axis([0, 1, 0], PI / 2 + .22), Q.axis([1, 0, 0], .10))), sb: 1, c: WOOD, seed: .3, delay: .6, out: .1, dur: .55, lift: .2 });
   // lintels
   timber.add({ p: house(hx - .12, 2.22, 0), q: HQ, s: [.3, .14, 1.45], c: GREY, seed: .7 });
   for (const s of [3.55, 1.425, 5.675]) timber.add({ p: house(-hx + s, 2.13, hz - .1), q: HQ, s: [1.3, .12, .22], c: WOOD, seed: R(), pb: scatter(0), qb: Q.rand(R), sb: s > 5 ? 1 : 0, delay: .5, dur: .5 });
