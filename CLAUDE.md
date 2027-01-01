@@ -43,6 +43,8 @@ Skills στο `.claude/skills/`: `playtest-lab` (δοκιμαστές) και `g
 - Βοήθεια: κάθε νύχτα λέει στο `hint()` πού βρίσκεται ο παίκτης, τα τρία σκαλιά είναι στο `hints.gd`. Νέο βήμα γρίφου θέλει και βοήθεια.
 - Πλήκτρα και χειριστήριο στο `keys.gd` και στο `_key`/`_stroll` του `night.gd`. Οι ρυθμίσεις φτάνουν στο παιχνίδι από το `Shell.apply`. Νέα ρύθμιση μπαίνει και στο `menu.js` και στο `desktop_menu.gd`.
 - Οι σημαντικοί ήχοι έχουν λεζάντα `cap_<όνομα ήχου>`.
+- **Η όψη της ταινίας** (`film.gd`, `film*.gdshader`): μια νύχτα την έχει αν υπάρχει το `models/film/n<αριθμός>/`. Τα μοντέλα και το ψημένο φως της βγαίνουν από το `blender/film/`: `n1.py` σχήματα, `mats.py` υλικά, `bake.py` ψήσιμο, `compose.py` αρχεία του παιχνιδιού. Τα όρια που περπατιούνται μένουν στο `land*.gd`, το `n1.py` τα ακολουθεί. Εντολές: στην αρχή του `bake.py` και στο πλάνο.
+- Κάθε shader της ταινίας τελειώνει στο `grade()` του `film.gdshaderinc`, εκεί αλλάζει το χρώμα παντού μαζί.
 - `tools/look.gd` βγάζει εικόνα από όποια γωνιά θέλεις χωρίς να παίξεις ως εκεί.
 - Ονόματα μοντέλων: `past_*` υπάρχουν μόνο στο φως, `now_*` μόνο στο σκοτάδι, `always` παντού. Το alpha στο χρώμα κάθε κορυφής είναι ψημένο ζεστό φως.
 - Αποθήκευση μέσα στη νύχτα: ό,τι αλλάζει σε μια νύχτα και πρέπει να θυμάται μπαίνει στο `kept()` της.
@@ -58,6 +60,7 @@ godot --headless --fixed-fps 60 --path game --script ../tools/play_through.gd   
 godot --headless --path game --script ../tools/test_menu.gd                         # μενού του exe, κωδικός προόδου
 # play_through με: resume     κλείνει και ανοίγει το παιχνίδι μετά από κάθε κίνηση
 # ... -- fuzz=150   τυχαίες κινήσεις, με το ίδιο κλείσιμο
+godot --headless --fixed-fps 60 --path game --script ../tools/test_dial.gd         # βελάκια της κλίμακας, λάδι και ? μακριά από τη λάμπα
 xvfb-run -a -s "-screen 0 1700x1700x24" godot --path game --rendering-driver opengl3 --fixed-fps 60 \
   --script ../tools/play_through.gd -- 1 el size=1600x900 shots=/tmp/pics         # και size=780x1688
 ```
