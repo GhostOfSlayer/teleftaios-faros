@@ -89,6 +89,8 @@ var walk_block := 0.0          # how long he has been walking into something
 var lit_mats: Array[ShaderMaterial] = []      # what the edge of the light is drawn on
 var heard := {}                # voices one can hear now, for the captions
 var shove := 0.0               # he is pushing something
+var film: Film                 # only for a night that looks like the film, see film.gd
+var small_pictures := false
 
 
 func _ready() -> void:
@@ -295,7 +297,9 @@ func test_points() -> Dictionary:           # places on the ground that tools/pl
 # ------------------------------------------------------------------ building
 
 func build_world(dir: String) -> Dictionary:
-	var info := load_models(dir)
+	if Film.exists(dir) and hour == 0: film = Film.new(self, dir)
+	if film: _material("actor")
+	var info := film.load_models() if film else load_models(dir)
 	for s: String in info.stations:
 		var p: Array = info.stations[s]
 		add_wheel(s, Vector3(p[0], p[1] + 1.15, p[2] + 0.02))
@@ -320,15 +324,15 @@ func build_world(dir: String) -> Dictionary:
 		keeper.add_child(n)
 	add_child(keeper)
 
-	parts.sea = add_sea(Vector2(230, 170), Vector3(2, -0.85, -45))
+	parts.sea = film.add_sea() if film else add_sea(Vector2(230, 170), Vector3(2, -0.85, -45))
 
 	if hour == 0: hour = number
-	for k: String in ["actor", "always", "now", "now_front", "blank"]:
-		Mood.give(hour, _material(k), ["haze", "haze_tint"])
-	Mood.give(hour, parts.sea.material_override, SEA)
-
-	var cone := tube(14, 48, "cone")
-	add_child(cone)
+	if film: film.add_beam()
+	else:
+		for k: String in ["actor", "always", "now", "now_front", "blank"]:
+			Mood.give(hour, _material(k), ["haze", "haze_tint"])
+		Mood.give(hour, parts.sea.material_override, SEA)
+		add_child(tube(14, 48, "cone"))
 
 	motes = MultiMeshInstance3D.new()
 	motes.multimesh = MultiMesh.new()
@@ -376,9 +380,15 @@ func build_world(dir: String) -> Dictionary:
 	add_child(we)
 	cam.far = 260.0
 	add_child(cam)
+	if film:
+		film.add_sky()
+		film.dress(env)
+		sun.visible = false
+		keeper.glow.visible = false
 	return info
 
 func _material(kind: String) -> ShaderMaterial:
+	if film and not mats.has(kind): mats[kind] = film.actor()
 	if not mats.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/world.gdshader")
@@ -420,7 +430,7 @@ func load_models(dir: String) -> Dictionary:
 	return info
 
 func add_wheel(rope: String, p: Vector3) -> void:
-	var m := _mesh(ACTORS + "wheel", _material("always"))
+	var m := _mesh(ACTORS + "wheel", _material("actor" if film else "always"))
 	m.position = p
 	add_child(m)
 	wheels[rope] = m
@@ -537,7 +547,7 @@ func tube(long: int, round_: int, shader: String) -> MeshInstance3D:
 
 func _mesh(n: String, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = load(n + ".res")
+	mi.mesh = film.actor_mesh(n.get_file()) if film and n.begins_with(ACTORS) else load(n + ".res")
 	mi.material_override = m
 	return mi
 
@@ -994,6 +1004,7 @@ func set_wake(v: float) -> void:
 	wake = v
 	for k: String in ["past", "front", "item", "afloat"]:
 		if mats.has(k): mats[k].set_shader_parameter("wake", v)
+	if film: film.set_wake(v)
 	motes.material_override.set_shader_parameter("burst", sin(PI * clampf(v, 0.0, 1.0)))
 	if parts.has("smoke"): parts.smoke.material_override.set_shader_parameter("strength", clampf(v - 1.0, 0.0, 1.0))
 
@@ -1079,6 +1090,7 @@ func _process(dt: float) -> void:
 	_camera(dt, false)
 	_marks(dt)
 	_animate(dt)
+	if film: film.tick()
 	if test:
 		_report(dt)
 
@@ -1240,6 +1252,7 @@ func _draw_at(q: int) -> void:
 	env.glow_enabled = quality == 0
 	parts.sea.material_override.set_shader_parameter("fine", quality < 2)
 	sun.shadow_enabled = quality < WORST
+	if film: film.draw_at(quality)
 
 func _report(dt: float) -> void:
 	test_clock -= dt

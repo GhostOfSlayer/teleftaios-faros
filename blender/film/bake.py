@@ -1,0 +1,129 @@
+"""Bakes the light of the film into a night:  python bake.py n1 OUT [scale] [samples]
+Writes OUT/*.npy, one float image for each atlas and each light, and OUT/mesh.npz. compose.py makes the game's files out of them.
+
+Atlases:  out (what the lamp brings back), room (the same, indoors), now (what is left), always (both times, so it is lit twice).
+"""
+import sys, os, importlib, json, time, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy, numpy as np, scene
+from scene import Z
+night, OUT = sys.argv[1:3]; SC = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0; SP = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
+os.makedirs(OUT, exist_ok=True); S = scene.start(); N = importlib.import_module(night); from kit import groups
+T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:6.0f}]", *a, flush=True)
+SIZE = dict(out=4096, room=2048, now=4096, always=3072)
+MOVING = ("past_door", "past_rocker", "past_swing", "past_letter", "past_jar", "now_letter", "lamp")
+era = lambda n: "past" if n.startswith("past") else "now" if n.startswith("now") else "always"
+
+# ---------------------------------------------------------------- what can ever be seen
+from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
+def soup(names):
+    P = []
+    for n in names:
+        for v, f, *_ in groups[n].parts:
+            v = v + np.array(groups[n].o); q = np.array([(a[0], a[i], a[i + 1]) for a in f for i in range(1, len(a) - 1)]); P.append(v[q])
+    return np.concatenate(P).astype('f4')
+def seen(part, o, tests):
+    """One bool for each face: does any eye see a part of it?"""
+    v, f = part[0] + np.array(o), part[1]; c = np.array([v[list(q)].mean(0) for q in f]); k = np.array([v[list((q * 2)[:4])] for q in f]); pts = np.concatenate([c[:, None], k * .86 + c[:, None] * .14], 1)
+    nn = np.array([np.cross(v[q[1]] - v[q[0]], v[q[2]] - v[q[0]]) + (np.cross(v[q[2]] - v[q[0]], v[q[3]] - v[q[0]]) if len(q) > 3 else 0) for q in f]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
+    ok = np.zeros(len(f), bool); E = np.array(N.EYES, 'f4')
+    for e in E:
+        todo = ~ok & (((e - c) * nn).sum(1) > -.05 * np.linalg.norm(e - c, axis=1))
+        if not todo.any(): continue
+        p = (pts[todo] + nn[todo][:, None] * .012).reshape(-1, 3); d = e - p; free = np.zeros(len(p), bool)
+        for t in tests: free |= t.run(p.astype('f4'), d.astype('f4'), query='OCCLUDED') < 0
+        ok[np.where(todo)[0][free.reshape(-1, 5).any(1)]] = True
+    return ok
+def tracer(names): s = rs.EmbreeScene(); TriangleMesh(s, soup(names)); return s
+al = [n for n in groups if era(n) == "always"]; pa = [n for n in groups if era(n) == "past" and groups[n].parts]; no = [n for n in groups if era(n) == "now"]; solid = lambda l: [n for n in l if n not in MOVING]
+closed, opened, ruin = tracer(al + solid(pa)), tracer(al + [n for n in solid(pa) if n != "past_cut"]), tracer(al + solid(no))
+keep = {}                                                   # (group, zone, thin) -> pieces that stay
+hidden = {}
+for n, g in groups.items():
+    tests = {"past": [closed] + ([opened] if n != "past_cut" else []), "now": [ruin], "always": [closed, opened, ruin]}[era(n)]
+    for p in g.parts:
+        v, f, m, t, pid, w, th, k = p; zn = N.zone((v + np.array(g.o)).mean(0)) if era(n) == "past" else era(n)
+        if not th and n not in MOVING: ok = seen(p, g.o, tests)
+        else: ok = np.ones(len(f), bool)
+        a, b = [q for q, s in zip(f, ok) if s], [q for q, s in zip(f, ok) if not s]
+        if a: keep.setdefault((n, zn, th), []).append((v, a, m, t, pid, w, th, k))
+        if b: hidden.setdefault(n, []).append((v, b, m, t, pid, w, th, k))
+tri = lambda ps: sum(len(q) - 2 for p in ps for q in p[1]); say("seen", sum(tri(p) for p in keep.values()), "never seen", sum(tri(p) for p in hidden.values()))
+
+# ---------------------------------------------------------------- objects, and a place on the atlas for each face
+obs, shade = {}, {"past": [], "now": [], "always": []}
+for (n, zn, th), ps in keep.items(): obs[n, zn, th] = scene.mesh_of(f"{n}|{zn}|{int(th)}", ps, groups[n].o, N.ground_mask if n.endswith("ground") else None); shade[era(n)].append(obs[n, zn, th])
+for n, ps in hidden.items(): shade[era(n)].append(scene.mesh_of(n + "|hidden", ps, groups[n].o, N.ground_mask if n.endswith("ground") else None))
+tufts = N.grass(6500); shade["past"].append(scene.grass_object("grass1", tufts, True)); shade["now"].append(scene.grass_object("grass0", tufts, False))
+json.dump(tufts, open(f"{OUT}/grass.json", "w"))
+def select(l):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in l: o.hide_set(False); o.select_set(True)
+    bpy.context.view_layer.objects.active = l[0]
+sets = {z: [o for (n, q, th), o in obs.items() if q == z and not th] for z in SIZE}
+for z, l in sets.items():
+    for o in l: o.data.uv_layers.new(name="UV")
+    small = [o for o in l if "ground" not in o.name]; select(small); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0., scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT'); say(z, "unwrapped")
+    for o in l:
+        if "ground" in o.name: u = np.zeros(len(o.data.loops) * 2, 'f4'); vi = np.zeros(len(o.data.loops), 'i4'); o.data.loops.foreach_get("vertex_index", vi); co = np.zeros(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get("co", co); o.data.uv_layers[0].data.foreach_set("uv", (co.reshape(-1, 3)[vi][:, :2] * .03 + .5).ravel())
+    select(l); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
+    for o in l:
+        k = np.zeros(len(o.data.polygons), 'f4'); o.data.attributes["wgt"].data.foreach_get("value", k); ls = np.zeros(len(k), 'i4'); o.data.polygons.foreach_get("loop_total", ls); u = np.zeros(len(o.data.loops) * 2, 'f4'); o.data.uv_layers[0].data.foreach_get("uv", u); u = u.reshape(-1, 2) * np.repeat(k * (.85 if "ground" in o.name else 1), ls)[:, None]; o.data.uv_layers[0].data.foreach_set("uv", u.ravel())
+    select(l); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, rotate_method='CARDINAL', margin_method='FRACTION', margin=2.5 / SIZE[z], shape_method='CONVEX'); bpy.ops.object.mode_set(mode='OBJECT')
+    ar = 0; a3 = 0
+    for o in l:
+        o.data.calc_loop_triangles(); lt = np.zeros(len(o.data.loop_triangles) * 3, 'i4'); o.data.loop_triangles.foreach_get("loops", lt); u = np.zeros(len(o.data.loops) * 2, 'f4'); o.data.uv_layers[0].data.foreach_get("uv", u); q = u.reshape(-1, 2)[lt].reshape(-1, 3, 2); d1, d2 = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; ar += np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum() / 2; t = np.zeros(len(o.data.loop_triangles), 'f4'); o.data.loop_triangles.foreach_get("area", t); a3 += t.sum()
+    say(z, "packed, used", round(float(ar), 3), "surface m2", round(float(a3), 1), "pixels a metre", round(math.sqrt(ar / a3) * SIZE[z]))
+
+# ---------------------------------------------------------------- light
+lights = {k: [] for k in ("moon", "key", "warm", "sun")}
+lights["moon"].append(scene.sun("moon", scene.MOON, (.34, .45, .60), 1., 1.2)); lights["key"].append(scene.sun("key", scene.LAMPDIR, (1, .66, .30), 8.6, 1.3)); lights["sun"].append(scene.sun("sun", scene.SUNRISE, (1., .56, .26), 7.5, 2.0))
+for p, w, r in N.LIGHTS: lights["warm"].append(scene.lamp(p, w, r))
+def lit(*on, sky=0.):
+    for k, l in lights.items():
+        for o in l: o.hide_render = k not in on
+    scene.sky(max(sky, 0), ) if sky >= 0 else scene.dawn_sky(1.)
+def era_on(*on):
+    for k, l in shade.items():
+        for o in l: o.hide_render = k not in on
+slots = {}
+for k, m in scene.made.items(): n = m.node_tree.nodes.new('ShaderNodeTexImage'); slots[k] = n; m.node_tree.nodes.active = n
+S.render.bake.use_clear = True; S.render.bake.margin_type = 'EXTEND'
+def bake(z, what, size, spp, kind='DIFFUSE', flt={'DIRECT', 'INDIRECT'}):
+    """The same light on the atlas and on the corners of the thin things."""
+    size = int(size * SC); im = bpy.data.images.new("b", size, size, alpha=False, float_buffer=True)
+    for n in slots.values(): n.image = im
+    S.cycles.samples = max(1, int(spp * SP)); S.render.bake.target = 'IMAGE_TEXTURES'; S.render.bake.margin = max(2, size // 512)
+    kw = dict(type=kind) if kind != 'DIFFUSE' else dict(type=kind, pass_filter=flt)
+    select(sets[z]); bpy.ops.object.bake(**kw); a = np.empty(size * size * 4, 'f4'); im.pixels.foreach_get(a); np.save(f"{OUT}/{z}_{what}.npy", a.reshape(size, size, 4)[:, :, :3].astype('f2')); bpy.data.images.remove(im)
+    thin = [o for (n, q, th), o in obs.items() if q == z and th]
+    if thin:
+        S.render.bake.target = 'VERTEX_COLORS'; S.cycles.samples = max(1, int(spp * SP * 1.5))
+        for o in thin:
+            at = o.data.color_attributes.get(what) or o.data.color_attributes.new(what, 'FLOAT_COLOR', 'CORNER'); o.data.color_attributes.active_color = at
+        select(thin); bpy.ops.object.bake(**kw)
+    say(z, what, size)
+COLOR, DIRECT, BOUNCE, ALL = {'COLOR'}, {'DIRECT'}, {'INDIRECT'}, {'DIRECT', 'INDIRECT'}
+def night_side(z):
+    era_on("always", "now"); s = SIZE[z]
+    lit("moon"); bake(z, "moon", s, 10, flt=DIRECT); lit(sky=1.); bake(z, "sky", s // 2, 56, flt=ALL)
+def lamp_side(z):
+    era_on("always", "past"); s = SIZE[z]
+    lit("key"); bake(z, "key", s, 12, flt=DIRECT); bake(z, "bounce", s // 2, 56, flt=BOUNCE); lit(sky=1.); bake(z, "dim", s // 4, 48, flt=ALL); lit("warm"); bake(z, "warm", s if z == "room" else s // 2, 64 if z == "room" else 40, flt=ALL); lit("sun", sky=-1); bake(z, "day", s // 2, 48, flt=ALL)
+for z in SIZE:
+    era_on("always", "now" if z in ("now", "always") else "past"); lit("key"); bake(z, "albedo", SIZE[z], 6, flt=COLOR)
+    if z in ("out", "room"): bake(z, "emit", SIZE[z] if z == "room" else SIZE[z] // 2, 4, kind='EMIT')
+    if z in ("now", "always"): night_side(z)
+    if z != "now": lamp_side(z)
+
+# ---------------------------------------------------------------- meshes
+out = {}
+for (n, z, th), o in obs.items():
+    me = o.data; me.calc_loop_triangles(); nl = len(me.loops); nt = len(me.loop_triangles); g = lambda c, a, k, t='f4': (lambda b: (c.foreach_get(a, b), b.reshape(-1, k) if k > 1 else b)[1])(np.zeros(len(c) * k, t))
+    vi = g(me.loops, "vertex_index", 1, 'i4'); lt = g(me.loop_triangles, "loops", 3, 'i4'); pf = g(me.loop_triangles, "polygon_index", 1, 'i4'); key = f"{n}|{z}|{int(th)}|"; r = lt.ravel()
+    out[key + "pos"] = (g(me.vertices, "co", 3) @ Z)[vi][r] - np.array(groups[n].o); out[key + "nor"] = (g(me.corner_normals, "vector", 3) @ Z)[r]; out[key + "pid"] = np.repeat(g(me.attributes["pid"].data, "value", 1, 'i4')[pf], 3); out[key + "air"] = g(me.attributes["air"].data, "value", 1)[vi][r]
+    if th:
+        for a in me.color_attributes:
+            if a.name not in ("Tint", "Grain", "Mask"): out[key + "c_" + a.name] = g(a.data, "color", 4)[r][:, :3]
+    else: out[key + "uv"] = g(me.uv_layers[0].data, "uv", 2)[r]
+np.savez_compressed(f"{OUT}/mesh.npz", **out); json.dump(dict(origins={n: list(g.o) for n, g in groups.items()}, **N.INFO), open(f"{OUT}/info.json", "w"))
+bpy.ops.wm.save_as_mainfile(filepath=f"{os.path.abspath(OUT)}/{night}.blend", compress=True); say("done")
