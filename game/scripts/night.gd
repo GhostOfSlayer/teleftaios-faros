@@ -434,7 +434,8 @@ func load_models(dir: String) -> Dictionary:
 	return info
 
 func add_wheel(rope: String, p: Vector3) -> void:
-	var m := _mesh(ACTORS + "wheel", _material("actor" if film else "always"))
+	var m := _mesh(ACTORS + "wheel", _material("wheel" if film else "always"))
+	if film: m.material_override.set_shader_parameter("shine", 1.1)
 	m.position = p
 	add_child(m)
 	wheels[rope] = m

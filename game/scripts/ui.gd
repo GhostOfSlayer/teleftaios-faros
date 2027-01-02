@@ -65,6 +65,7 @@ var veil := ColorRect.new()
 var marks: Array[Dictionary] = []    # {at: Vector2, a: float}
 var drops := 5
 var drops_a := 0.0
+var oil_plate := StyleBoxFlat.new()
 var dial := 0.0                      # 0 hidden, 1 shown
 var dial_x := 0.0
 var hand := 0.0                      # "drag here" hint
@@ -107,6 +108,8 @@ func _ready() -> void:
 	thought.remove_theme_color_override("font_shadow_color")
 
 	paper.set_corner_radius_all(5)
+	oil_plate.bg_color = Color(0.03, 0.05, 0.09, 0.5)
+	oil_plate.set_corner_radius_all(26)
 	paper.shadow_color = Color(0, 0, 0, 0.55)
 	paper.shadow_size = 26
 	letter.add_theme_stylebox_override("panel", paper)
@@ -518,6 +521,8 @@ func paint(c: Control) -> void:
 		c.draw_arc(p, 19.0, 0, TAU, 40, Color(GOLD, 0.75 * a), 2.5, true)
 		c.draw_arc(p, 19.0 + 20.0 * k, 0, TAU, 40, Color(GOLD, 0.55 * a * (1.0 - k)), 2.0, true)
 	if drops_a > 0.01:
+		oil_plate.bg_color.a = 0.5 * drops_a         # it must be read over the beam too
+		c.draw_style_box(oil_plate, Rect2(corner + Vector2(13, 15), Vector2(208, 86)))
 		c.draw_string(c.get_theme_default_font(), corner + Vector2(26, 46), Texts.t("names"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(PALE, 0.8 * drops_a))
 		for i in 5:
 			_drop(c, corner + Vector2(40 + i * 38, 76), i < drops, drops_a)

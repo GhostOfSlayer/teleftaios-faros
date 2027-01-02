@@ -10,6 +10,7 @@ uniform float kindled = 0.0;                           // are its lamps lit?
 uniform float lamp = 0.0;
 uniform bool glass = false;
 uniform bool plain_edge = false;
+uniform float shine = 0.0;                             // the wheels: worn wood that is found in the dark
 varying vec3 wp;
 varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); }
@@ -29,6 +30,7 @@ void fragment() {
 	vec3 l = lantern.xyz - wp;
 	float r2 = dot(l, l);
 	e += alb * vec3(1.0, 0.60, 0.29) * lantern.w * (max(dot(n, normalize(l)), 0.0) * 0.8 + 0.2) * 1.15 / (r2 + 0.14);
+	e += alb * vec3(1.0, 0.66, 0.34) * shine * (0.55 + 0.45 * n.z) * (0.4 + 0.6 * ao);
 	vec3 key = alb * (GOLD * 2.75 * beam_ring(d) * max(dot(n, LAMPDIR), 0.0) + vec3(0.34, 0.25, 0.155) * (0.6 + 0.4 * n.y) * ao);
 	key += GOLD * edge * max(dot(n, LAMPDIR) + 0.2, 0.0) * 0.35;
 	float near = 0.0;

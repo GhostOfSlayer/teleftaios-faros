@@ -1,5 +1,5 @@
 // Lets a playtester (see .claude/skills/playtest-lab) play the web build through Playwright, with pictures only.
-//   node tools/players/game.mjs serve web 8201 /tmp/players/first 390x844 touch    a phone; 1280x720 mouse for a computer
+//   node tools/players/game.mjs serve web 8201 /tmp/players/first 390x844 touch    a phone; 1280x720 mouse for a computer. '#2' at the end opens the second night
 //   node tools/players/game.mjs do 8201 "tap 200 400" "drag 200 600 260 600 2" "key ArrowLeft 1" "wait 3"   then it saves a picture
 // Nothing leaves the machine: comments and counting are emptied, and every other host is blocked.
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFileSync, existsSync, mkdirSync, statSync, appendFileSync } from 'node:fs'; import { join, extname, normalize } from 'node:path';
@@ -7,7 +7,7 @@ const [cmd, a, b, ...rest] = process.argv.slice(2);
 if (cmd === 'do') {
   const r = await (await fetch(`http://127.0.0.1:${a}/__do`, { method: 'POST', body: JSON.stringify([b, ...rest].filter(Boolean)) })).text(); console.log(r); process.exit(0);
 }
-const root = a, port = +b, [out, size, kind] = rest, [width, height] = size.split('x').map(Number), touch = kind === 'touch'; mkdirSync(out, { recursive: true });
+const root = a, port = +b, [out, size, kind, from = ''] = rest, [width, height] = size.split('x').map(Number), touch = kind === 'touch'; mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.webmanifest': 'application/json', '.ttf': 'font/ttf' };
 const wait = s => new Promise(r => setTimeout(r, s * 1000)), log = []; let page, cdp, n = 0, lock = Promise.resolve();
 const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -40,4 +40,4 @@ const ctx = await br.newContext({ viewport: { width, height }, deviceScaleFactor
 await ctx.route('**', r => new URL(r.request().url()).host === `127.0.0.1:${port}` ? r.continue() : r.abort());
 page = await ctx.newPage(); cdp = await ctx.newCDPSession(page);
 page.on('pageerror', e => log.push(e.message)); page.on('console', m => m.type() === 'error' && !/ERR_FAILED/.test(m.text()) && log.push(m.text()));
-await page.goto(`http://127.0.0.1:${port}/`); console.log('ready');
+await page.goto(`http://127.0.0.1:${port}/${from}`); console.log('ready');
