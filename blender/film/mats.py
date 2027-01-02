@@ -76,7 +76,7 @@ def build(kind):
         green = t.mix((.10, .125, .035), (.215, .215, .070), b) if past else t.mix((.15, .135, .10), (.25, .22, .155), b); green = t.mulc(green, t.add(.45, t.mul(1.05, d)))
         col = t.mix(dirt, green, t.mul(t.step(.38, .54, t.add(t.mul(a, .45), t.mul(b, .55))), t.mul(t.m('SUBTRACT', 1., mk[0]), .90))); col = t.mix(col, t.mulc((.34, .29, .215) if past else (.24, .215, .175), t.add(.5, c)), t.mul(mk[0], .75))
         rock = t.mulc(t.mix((.24, .23, .215), (.40, .38, .34), a), t.add(.45, t.mul(1.1, t.noise(3.4, 5, off=7.)))); rk = t.m('MAXIMUM', t.step(.35, .65, t.add(mk[1], t.mul(t.sub(b, .5), .5))), t.step(.90, .74, t.add(nz, t.mul(t.sub(b, .5), .16)))); col = t.mix(col, rock, rk)
-        wet = t.step(-.28, -.72, t.add(z, t.mul(.35, b))); col = t.mix(col, t.mulc(col, .30), wet); rough = t.add(.95, t.mul(-.5, wet))
+        wet = t.step(-.28, -.72, t.add(z, t.mul(.35, b))); col = t.mix(col, t.mulc(col, .55), wet); rough = t.add(.95, t.mul(-.5, wet))
         nor = t.bump(b, .10, .8); nor = t.bump(c, .035, .9, nor); nor = t.bump(d, .012, .9, nor)
     elif kind == "plaster":
         a, b, c = t.noise(.8, 3), t.noise(4.6, 4), t.noise(17., 3); col = t.mix((.84, .79, .70), (.80, .745, .645), a); col = t.mulc(col, t.add(.88, t.mul(.24, b))); fl = t.step(.50, .0, t.sub(t.m('ABSOLUTE', t.sub(z, FLOORS[0])), t.mul(.22, b)))
@@ -135,7 +135,7 @@ def build(kind):
         a, b, c, d = t.noise(.5, 3, off=1.), t.noise(2.6, 5), t.noise(10., 4), t.noise(60., 2)
         rip = t.wave(t.add(t.mul(yb, 1.), t.add(t.mul(x, .35), t.mul(a, 1.9))), 24.); soft = t.step(.42, .60, t.noise(.7, 3, off=6.)); rip = t.mul(t.add(t.mul(rip, .5), .5), soft)
         col = t.mix((.235, .195, .135), (.42, .355, .25), t.add(t.mul(a, .5), t.mul(b, .5))); col = t.mulc(col, t.add(.70, t.mul(.34, rip))); col = t.mulc(col, t.add(.78, t.mul(.44, d))); col = t.mix(col, (.10, .11, .05), t.mul(t.step(.56, .70, t.noise(1.1, 4, off=9.)), .6))
-        rk = t.step(.86, .68, t.add(nz, t.mul(t.sub(b, .5), .22))); rock = t.mulc(t.mix((.115, .11, .10), (.22, .205, .175), a), t.add(.45, t.mul(1.1, t.noise(3.4, 5, off=7.)))); rock = t.mix(rock, (.07, .085, .03), t.mul(t.step(.48, .62, t.noise(2.1, 4, off=3.)), .7)); col = t.mix(col, rock, rk); rough = .45
+        rk = t.step(.86, .68, t.add(nz, t.mul(t.sub(b, .5), .22))); rock = t.mulc(t.mix((.115, .11, .10), (.22, .205, .175), a), t.add(.45, t.mul(1.1, t.noise(3.4, 5, off=7.)))); rock = t.mix(rock, (.07, .085, .03), t.mul(t.step(.48, .62, t.noise(2.1, 4, off=3.)), .7)); rock = t.mix(rock, t.mulc(t.mix((.24, .23, .215), (.40, .38, .34), a), t.add(.45, t.mul(1.1, t.noise(3.4, 5, off=7.)))), t.step(-1.05, -.40, t.add(z, t.mul(.5, t.sub(b, .5))))); col = t.mix(col, rock, rk); rough = .45
         nor = t.bump(rip, .020, .8); nor = t.bump(b, .08, .8, nor); nor = t.bump(c, .03, .8, nor)
     elif kind == "pool":
         col = (.020, .030, .032); rough = .12

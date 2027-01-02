@@ -82,7 +82,7 @@ CUT_OUT = True                                               # roof and front wa
 def zone(c):
     x, y, z = c; return "room" if F - .1 < y < 3.3 and (KX0 + .1 < x < KX1 - .1 and KB + .1 < z < KF - .1 or SX0 + .1 < x < SX1 - .1 and SB + .1 < z < SF - .1) else "out"
 EYES = [(x, y, z) for x in (-14, -9, -4, 1, 6, 11, 16, 21) for y, z in ((6.0, 11), (7.5, 14), (9, 18), (10, 22))] + [(x, y, z) for x in (1.5, 3.1, 5, 14.5, 16, 17.5) for y, z in ((4.2, 2.6), (5.0, 3.8), (5.5, 7))] + [(-3.8, 6.2, 5.4), (-5.2, 7.8, 8.5), (-2.2, 7.8, 8.5), (3, 4.5, 20), (9, 5, 22)]
-SIZES = dict(out=4096, room=3072, now=4096, always=2048)
+SIZES = dict(out=4096, room=3072, now=4096, always=3072)
 SEA = dict(x0=-26., z0=-14., w=57., h=27.5)
 ROOMS = [(KX0, KX1, KB, KF), (SX0, SX1, SB, SF)]
 def wall_stones(g):

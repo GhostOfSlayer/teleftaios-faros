@@ -14,6 +14,7 @@ ground_mask = cove.path_mask(sand)
 def bed(land_h, always, **k):
     H["h"] = cove.ground(k, -27., 28., -10., 5.4, land_h, edge, .17, sand)
     cove.fallen(always, land_h, 34, -4.8, 4.8, 2.0, 2.6, .5, 1.05, .34); cove.fallen(always, land_h, 30, -5.0, 5.0, 2.7, 3.3, .6, 1.3, .0)
+    cove.fallen(always, land_h, 30, 16.4, 24.8, .95, 1.45, .45, .95, .30); cove.fallen(always, land_h, 26, -20.2, -12.5, .75, 1.10, .45, .95, .30)
 def sea(always, land_h, sea_bed, free, **k):
     def weed(x, y, z):
         if abs(z) < 1.4 and abs(x) < 13 and R.random() < .65: return
