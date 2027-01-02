@@ -48,7 +48,7 @@ static func bring(names: Array, to: Node, shown := true) -> void:
 			ask.add_child(layer)
 		for again in 4 if shown else 2:
 			if exists(d): break
-			ask.request(JavaScriptBridge.eval("new URL('film_%s.pck', location.href).href" % d))
+			ask.request(JavaScriptBridge.eval("new URL('film_%s.pck', document.baseURI).href" % d))
 			var done := [false, PackedByteArray()]
 			ask.request_completed.connect(func(r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 				done[0] = true
