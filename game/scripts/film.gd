@@ -8,7 +8,7 @@ const KIND := {past = 2, front = 2, item = 2, soil = 2, afloat = 2, now = 1, now
 
 const LATER: Array[String] = ["n2", "n3", "n4", "n5", "n6"]
 const OF_NIGHT := {1: ["n1"], 2: ["n2"], 3: ["n3"], 4: ["n1", "n4", "n6"], 5: ["n5"]}      # 5 is the rock, before the last night
-const HAZE := {3: 0.62, 5: 0.62}      # where the camera looks along the beam there is less of it in the way
+const HAZE := {3: 0.24, 5: 0.5}      # where the camera looks along the beam there is less of it in the way
 
 static var store := {}         # pictures and sounds of noise that every visit to a night shares
 
