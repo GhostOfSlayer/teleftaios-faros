@@ -52,6 +52,15 @@ func _run() -> void:
 			var lamp: Vector2 = n.ui.lamp_at
 			var r := Rect2(n.ui.corner + Vector2(20, 20), Vector2(290, 100))
 			_check(not lamp.is_finite() or lamp.distance_to(lamp.clamp(r.position, r.end)) > 55.0, "%s: light at %.0f, lamp at %s, oil and ? at %s" % [s, x, lamp.round() if lamp.is_finite() else "nowhere", r.position.round()])
+			for lang: String in ["el", "en"]:              # and the words end before the oil begins
+				Texts.lang = lang
+				n.ui.say("rope", 6.0)
+				await create_timer(1.2, false).timeout
+				var words: Rect2 = n.ui.thought.get_global_rect()
+				_check(n.ui.thought.modulate.a > 0.5 and not words.intersects(Rect2(n.ui.corner + Vector2(20, 20), Vector2(290, 100))), "%s: light at %.0f, words (%s) at %s" % [s, x, lang, words])
+				n.ui.hush()
+				await create_timer(1.0, false).timeout
+		_check(n.parts.has("cat") and n.parts.cat.is_visible_in_tree(), "%s: the cat is on its stone" % s)
 		n.queue_free()
 		await process_frame
 	print("all well" if bad == 0 else "%d wrong" % bad)

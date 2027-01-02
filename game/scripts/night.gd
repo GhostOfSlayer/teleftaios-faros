@@ -869,6 +869,10 @@ func _free_place(p: Vector2, taken: Array, way: float) -> Vector2:
 		if p == before: break
 	return p
 
+## Does something of this night stand between the eye and him?
+func hidden(_him: Vector3, _eye: Vector3) -> bool:
+	return false
+
 func _pick(p: Vector2) -> Variant:
 	var o := cam.project_ray_origin(p)
 	var d := cam.project_ray_normal(p)
@@ -1177,6 +1181,8 @@ func _marks(dt: float) -> void:
 	ui.dial = move_toward(ui.dial, 1.0 if at_rope != "" else 0.0, dt * 3.5)
 	ui.hand = move_toward(ui.hand, 1.0 if at_rope != "" and not ever_dragged else 0.0, dt * 2.0)
 	ui.dial_x = beam.x
+	var chest := keeper.position + Vector3(0, 0.75, 0)
+	ui.lost = cam.unproject_position(chest) if state == PLAY and hidden(chest, cam.position) and not cam.is_position_behind(chest) else Vector2.INF
 	ui.lamp_at = cam.unproject_position(lamp_halo.position) if beam.on > 0.05 and not cam.is_position_behind(lamp_halo.position) else Vector2.INF
 
 func _animate(dt: float) -> void:

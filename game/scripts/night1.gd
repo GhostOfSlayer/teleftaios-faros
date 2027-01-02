@@ -3,6 +3,7 @@ extends Night
 
 const DOOR_FRONT := Vector2(5.45, -0.8)
 const STAIR_FOOT := Vector2(-0.4, 0.0)
+const CAT := Vector3(-3.35, 0.32, 1.95)
 
 var land: Land1
 var seen_blank := false
@@ -33,6 +34,9 @@ func setup() -> void:
 	land = Land1.new(beam)
 	nav = land
 	build_world("n1")
+	if film:
+		film.add_earth(Rect2(-0.4, -0.9, 3.4, 1.8), -0.03)
+		add_cat(CAT)
 	set_raised(Vector4(2.6, 99.0, 1.5, 1.5))
 	add_fireflies(16)
 	add_smoke([Vector3(9.2, 5.87, -3.5)] as Array[Vector3])
@@ -117,6 +121,12 @@ func go_to(p: Vector2) -> void:
 		keeper.walk(nav.path(keeper.at, Vector2(3.0, 0.0) if up else STAIR_FOOT))
 		return
 	super(p)
+
+func hidden(him: Vector3, eye: Vector3) -> bool:      # he went round behind the stairs
+	if him.z > -0.75 or him.y > 1.2 or land.in_room(Vector2(him.x, him.z)): return false
+	var k := (him.z + 0.7) / (him.z - eye.z)
+	var at := him.lerp(eye, k)
+	return beam.lit(Vector2(at.x, -0.7)) and at.x > 0.0 and at.y < minf(2.1, 0.75 + at.x * 0.52) or at.x > 2.6 and at.y < 1.6
 
 func blocked(to: Vector2) -> String:
 	return "dark_wall" if land.in_room(to) else "stairs"

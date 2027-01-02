@@ -3,9 +3,9 @@ extends SceneTree
 ## Run: xvfb-run -a -s "-screen 0 1700x1700x24" godot --path game --rendering-driver opengl3 --fixed-fps 60 \
 ##   --script ../tools/look.gd -- night=2 place=cafe x=3 at=3,-2 cam=3,1.4,-3,7 size=1600x900 out=/tmp/look.jpg
 ## place: which jar burns. x: where the light stands. at: the keeper. cam: what is looked at, and from how far.
-## pitch, dawn, wake, wait (seconds of play before it), face, zero=1 (no light). moment=N: N pictures of the place being lit.
+## pitch, dawn, wake, wait (seconds of play before it), face, zero=1 (no light). tap=x,y;x,y (dots of the picture). moment=N: N pictures of the place being lit.
 
-var a := {night = "1", place = "", x = "", at = "", cam = "", pitch = "", dawn = "0", wake = "2", wait = "4", face = "", zero = "", size = "1600x900", out = "/tmp/look.jpg", moment = "0", crank = "1", every = "0.7", hold = "", sit = "", state = ""}
+var a := {night = "1", place = "", x = "", at = "", cam = "", pitch = "", dawn = "0", wake = "2", wait = "4", face = "", zero = "", size = "1600x900", out = "/tmp/look.jpg", moment = "0", crank = "1", every = "0.7", hold = "", sit = "", state = "", tap = ""}
 var night: Night
 
 func _init() -> void:
@@ -62,6 +62,11 @@ func _run() -> void:
 		night.set_wake(float(a.wake))
 		if float(a.dawn) > 0.0: night._set_dawn(float(a.dawn))
 		await _wait(float(a.wait))
+		for t: String in a.tap.split(";", false):          # then he goes where these dots of the picture say
+			night._tap(_v2(t) * root.get_visible_rect().size / Vector2(root.size))
+			for i in 4:
+				await _wait(1.0)
+				print("tap ", t, " -> ", night.keeper.at, " height ", night.keeper.position.y)
 		await _shot(a.out)
 	quit()
 

@@ -11,6 +11,8 @@ const INK := Color(0.16, 0.11, 0.08)
 const HELP_AT := Vector2(268, 62)
 var lamp_at := Vector2.INF           # where the burning lamp is on the screen: the oil and the ? keep off it
 var corner := Vector2.ZERO           # how far they have moved
+var lost := Vector2.INF              # where he is on the screen when something hides him: his lantern shines through
+var lost_a := 0.0
 const DIAL_WIDE := 92.0              # how much of the bottom the dial takes on a wide screen
 
 static func wide(s: Vector2) -> bool:
@@ -467,6 +469,9 @@ func _process(dt: float) -> void:
 	var side := maxf(330.0 if thought_high else 24.0, (canvas.size.x - line) / 2.0)
 	thought.offset_left = side
 	thought.offset_right = -side
+	if thought_high and corner.x > 1.0:            # the oil stands on the right: the words end before it
+		thought.offset_left = clampf(lamp_at.x + 80.0 if lamp_at.is_finite() else 330.0, 200.0, 330.0)
+		thought.offset_right = -575.0
 	thought.offset_top = 22.0 if thought_high else -thought.get_minimum_size().y
 	thought.offset_bottom = 22.0 + thought.get_minimum_size().y if thought_high else 0.0
 	# "light it here" leaves room for two lines of words above it, so that it does not move under the finger
@@ -477,6 +482,7 @@ func _process(dt: float) -> void:
 	help_button.modulate.a = move_toward(help_button.modulate.a, 0.62 + 0.38 * help_call if help_on and not ask_box.visible and letter.modulate.a < 0.1 else 0.0, dt * 1.5)
 	help_button.visible = help_button.modulate.a > 0.05
 	_keep_off_the_lamp(dt)
+	lost_a = move_toward(lost_a, 1.0 if lost.is_finite() else 0.0, dt * 2.5)
 	_keep_focus()
 	for h in heard:
 		h.left -= dt
@@ -488,6 +494,9 @@ func _process(dt: float) -> void:
 
 func paint(c: Control) -> void:
 	var s := c.size
+	if lost_a > 0.01 and lost.is_finite():
+		for i in 7: c.draw_circle(lost, 34.0 - 4.0 * i, Color(0.04, 0.07, 0.14, lost_a * 0.11), true, -1, true)
+		c.draw_circle(lost, 7.0, Color(1.0, 0.90, 0.66, lost_a * 0.95), true, -1, true)
 	for m in marks:
 		var a: float = m.a
 		if a < 0.01:

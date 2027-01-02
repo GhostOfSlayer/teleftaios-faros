@@ -225,6 +225,20 @@ func actor(glass := false) -> ShaderMaterial:
 	actors.append(m)
 	return m
 
+## Bare earth under what the light puts there: seen only through the gap at the rim of the light.
+func add_earth(r: Rect2, y: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		st.set_color(Color(0.50, 0.42, 0.32, 0.5))
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(r.position.x + r.size.x * c.x, y, r.position.y + r.size.y * c.y))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = actor()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	night.add_child(mi)
+
 func add_sky() -> void:
 	sky = MeshInstance3D.new()
 	var ball := SphereMesh.new()
@@ -335,7 +349,7 @@ func set_cut(y: float) -> void:
 func draw_at(q: int) -> void:
 	grass.multimesh.visible_instance_count = int(grass.multimesh.instance_count * ([1.0, 0.45, 0.35, 0.2, 0.12] if small else [1.0, 0.7, 0.5, 0.35, 0.2])[q])
 	if small: night.get_viewport().scaling_3d_scale = [1.0, 0.85, 0.72, 0.6, 0.5][q]        # such screens have more dots than one sees
-	if beam: beam.set_shader_parameter("steps", [22, 10, 7, 5, 4][q])
+	if beam: beam.set_shader_parameter("steps", [18, 8, 6, 5, 4][q])
 
 func tick() -> void:
 	var k := night.keeper

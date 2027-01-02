@@ -37,22 +37,31 @@ void fragment() {
 	float D = max(length(lamp_pos - ro - rd * dl), 0.06);
 	float a0 = atan(-dl / D), a1 = atan((dist - dl) / D);
 	float j = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))) + fract(TIME * 7.0) * 0.618);
+	const int FINE = 2;                                   // the shape of the light is cheap and shows its steps, the dust in it is dear and soft
 	float sum = 0.0;
 	for (int i = 0; i < steps; i++) {
-		float t = dl + D * tan(mix(a0, a1, (float(i) + j) / float(steps)));
-		vec3 p = ro + rd * t;
-		float b = air(p);
-		if (b <= 0.0 || t < 0.1) continue;
-		vec3 d = p - lamp_pos;
-		float r2 = dot(d, d);
-		vec3 l = d / sqrt(r2);
+		float some = 0.0, mid = 0.0;
+		for (int k = 0; k < FINE; k++) {
+			float t = dl + D * tan(mix(a0, a1, (float(i * FINE + k) + j) / float(steps * FINE)));
+			if (t < 0.1) continue;
+			vec3 p = ro + rd * t;
+			float b = air(p);
+			if (b <= 0.0) continue;
+			vec3 d = p - lamp_pos;
+			float r2 = dot(d, d);
+			float ph = 0.44 + 0.121 / pow(1.3 + 1.1 * dot(d, rd) / sqrt(r2), 1.5);
+			b *= ph * pow(150.0 / max(r2, 2.0), 0.78) * (D * D + (t - dl) * (t - dl));
+			some += b;
+			mid += b * t;
+		}
+		if (some <= 0.0) continue;
+		vec3 p = ro + rd * mid / some;
+		vec3 l = normalize(p - lamp_pos);
 		vec3 w = vec3(TIME * 0.05, -TIME * 0.012, TIME * 0.02);
 		float n = texture(noise3, p * vec3(0.045, 0.06, 0.045) * 1.6 + w * 0.25 + 0.37).r * 0.5 + texture(noise3, p * vec3(0.15, 0.20, 0.15) * 1.6 + w).g * 0.5;
 		float dn = 0.95 + 0.9 * smoothstep(0.34, 0.74, n) * n;
 		float rib = 0.86 + 0.28 * texture(noise3, vec3(atan(l.z, l.x) * 3.1, l.y * 1.3, 0.37)).g;
-		float ct = dot(l, -rd);
-		float ph = 0.44 + 0.121 / pow(1.3 - 1.1 * ct, 1.5);
-		sum += b * rib * dn * ph * pow(150.0 / max(r2, 2.0), 0.78) * (a1 - a0) * (D * D + (t - dl) * (t - dl)) / D;
+		sum += some / float(FINE) * rib * dn * (a1 - a0) / D;
 	}
 	vec3 s = vec3(1.0, 0.70, 0.38) * sum / float(steps) * 0.0125 * 3.1 * strength * (1.0 - 0.86 * cutaway) * mix(0.5, 1.0, smoothstep(3.0, 13.0, length(beam_c - lamp_pos.xz))) * smoothstep(0.0, 0.5, beam_on) * (1.0 - dawn);
 	s = grade_air(s, FRAGCOORD.xy, TIME);
