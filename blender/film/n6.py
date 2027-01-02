@@ -32,7 +32,7 @@ def land(h_at, PLACES):
     def h(x, z):
         y = h_at(x, z); g = .12; st = math.hypot(h_at(x + g, z) - y, h_at(x, z + g) - y) / g; s = smooth(.75, 1.5, st) * smooth(-1.3, -.9, y); near = min(math.hypot(x - p[0], (z - p[2] + .3)) for p in PLACES.values()); s *= smooth(.9, 1.4, near); y = old.ledges(y, x * 1.7, z * 1.7, s, .95)
         return y + .03 * n3(x * 3, z * 3, 4) + .012 * n3(x * 9, z * 9, 2)
-    H["h"] = h; old.sheet(("always_ground",), -8.8, 9.2, -10.6, 2.3, .105, h, lambda x, z, n: h_at(x, z) > -1.25, lambda n: "ground_past")
+    H["h"] = h; old.sheet(("always_ground",), -8.8, 9.2, -10.6, 2.3, .105, h, lambda x, z, n: max(h_at(x + a, z + b) for a in (-.06, .06) for b in (-.06, .06)) > -1.25, lambda n: "ground_past")
 def steps(always, PLACES):
     """Whitewashed steps from door to door."""
     for a, b in PATHS:
@@ -61,6 +61,13 @@ def bushes(always, h_at):
         s = r.uniform(.14, .44) * (1 if k % 5 else 1.5)
         if k % 4 == 3: wind(y, .6, .25); leaves(always, (x, y + .04, z + .05), s * .62, ("leaf", (.13, .165, .065)) if k % 8 == 3 else ("leaf", (.20, .22, .09)), int(20 + 150 * s), .070, "leaf", .2); still(); k += 1; continue
         kit.boulder(always, (x, y - s * .10, z), (s * 1.35, s * r.uniform(.6, 1.0), s), ("rock", (1.15, 1.1, 1.02)), 2 if s < .25 else 3, rotm(r.uniform(-.3, .3), r.uniform(0, 6), r.uniform(-.3, .3))); k += 1
+    k = 0
+    while k < 210:                                           # a wall of rock seen from above is thin: it needs its own share
+        x, z = r.uniform(-6.6, 7.4), r.uniform(-8.0, 1.2); y = H["h"](x, z); e = .08; gz = (H["h"](x, z + e) - y) / e
+        if y < .5 or gz > -1.7 or sand(x, z) > .05 or min(max(abs(x - p[0]) / 1.1, abs(z - p[2]) / .55) for p in PL.values()) < 1: continue
+        k += 1; s = r.uniform(.12, .36) * (1 if k % 6 else 1.5)
+        if k % 3 == 0: wind(y, .6, .25); leaves(always, (x, y + .03, z + .07), s * .7, ("leaf", (.13, .165, .065)) if k % 2 else ("leaf", (.20, .22, .09)), int(20 + 170 * s), .070, "leaf", .2); still(); continue
+        kit.boulder(always, (x, y, z + s * .1), (s * 1.3, s * r.uniform(.7, 1.1), s * .9), ("rock", (1.15, 1.1, 1.02)), 2 if s < .25 else 3, rotm(r.uniform(-.3, .3), r.uniform(0, 6), r.uniform(-.3, .3)))
     for x0, x1, z, t in ((-2.6, 1.4, -2.35, .24), (-2.0, 1.9, -3.3, .26), (-3.0, 1.6, -6.2, .28), (-1.9, 1.0, -7.1, .26), (1.2, 4.6, -5.55, .24)):
         x = x0
         while x < x1: w = r.uniform(.12, .26); zz = z + .15 * math.sin(x * 1.3); y = h_at(x, zz); [kit.stone(always, (x, y + .03 + .1 * q, zz), (w, .11, .14), ("stone", (.95, .92, .86)), rotm(0, r.gauss(0, .1)), 2) for q in range(int(t / .1))]; x += w

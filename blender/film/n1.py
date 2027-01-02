@@ -464,6 +464,7 @@ def grass(n, seed=9):
 LIGHTS = [((TX + .05, Y + 1.02, TZ), 26, .05), ((9.12, Y + .42, HB + .62), 20, .12), ((7.17, Y + 1.25, HF + .32), 9, .3), ((9.12, Y + 1.25, HF + .32), 9, .3), ((6.22, Y + 1.60, HF + .34), 7, .05), ((-4.7, .66, 1.36), 3, .04), ((-3., .66, -.24), 3, .04), ((-1.7, .66, -.49), 3, .04), ((5.55, Y + 1.17, HB + .42), 1.2, .02)]      # watts
 INFO = dict(lamp=LAMP, stations=dict(rope_a=STA, rope_b=STB))
 
+CUT_OUT = True                                               # roof and front wall: seen from outside
 def zone(c):
     """Which light map a piece goes to: the room has its own, fine where the lamp on the table falls."""
     x, y, z = c; return "room" if HX0 + .1 < x < HX1 - .1 and HB + .1 < z < HF - .1 and Y - .1 < y < Y + RY + .1 else "out"
