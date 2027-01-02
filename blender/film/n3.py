@@ -9,7 +9,7 @@ TOP, BED, FL = .35, -1.7, .5
 CX0, CX1, CF, CB = 18.7, 22.7, -1.9, -5.0
 H = {}
 def edge(x, z): return smooth(4.0, 5.2, z) + smooth(-7.6, -9.4, z) + smooth(-23, -26, x) + smooth(25.5, 27.5, x)
-def sand(x, z): return max(smooth(.3, 1.0, z) if abs(x) < 8 else 0, 1 - smooth(.5, .95, abs(z + .4 - .3 * math.sin(x))) if abs(x) < 7 else 0, smooth(4.2, 4.9, abs(x)) * (1 if abs(x) < 8 else 0), .9 * smooth(1.25, .6, math.hypot((x - 19.6) / 1.6, z + .9)), .8 * smooth(1.2, .5, math.hypot((x + 15.2) / 2.2, z + .2)))
+def sand(x, z): return max(.45 * smooth(.3, 1.0, z) if abs(x) < 8 else 0, 1 - smooth(.20, .55, abs(z + .4 - .3 * math.sin(x))) if abs(x) < 7 else 0, .45 * smooth(4.2, 4.9, abs(x)) * (1 if abs(x) < 8 else 0), .9 * smooth(1.25, .6, math.hypot((x - 19.6) / 1.6, z + .9)), .8 * smooth(1.2, .5, math.hypot((x + 15.2) / 2.2, z + .2)))
 ground_mask = cove.path_mask(sand)
 def bed(land_h, always, **k):
     H["h"] = cove.ground(k, -27., 28., -10., 5.4, land_h, edge, .17, sand)
@@ -60,10 +60,10 @@ def grass(n, seed=9):
         x, z = r.uniform(-20.3, 24.8), r.uniform(-6.9, 1.9); y = land_h(x, z)
         if y < TOP - .03 or CX0 - .25 < x < CX1 + .25 and -5.3 < z < -1.4 or -18.9 < x < -13.9 and -2.6 < z < -.6 or abs(x + 1.7) < 1.5 and z < -4.4 or 9 < x < 12 and r.random() < .6: continue
         s = sand(x, z) + .3 * n3(x * 1.6, z * 1.6, 5); dens = .55 + .6 * n3(x * .55, z * .55, 12) + .35 * n3(x * 1.7, z * 1.7, 14)
-        if s > .45 or r.random() > .45 + dens: continue
+        if s > .62 or r.random() > .55 + dens: continue
         out.append((x, H["h"](x, z) - .012, z, (.65 + .5 * max(0, dens)) * r.uniform(.75, 1.25) * (1 - .8 * max(0, s)), 1 if r.random() < .16 else 0))
     return out
-GRASS = 5000
+GRASS = 7600
 LIGHTS = [((21.74, FL + 1.25, -4.1), 20, .05), ((19.9, FL + 1.55, -3.0), 9, .1), ((21.4, FL + 1.15, CF + .33), 7, .25), ((-1.13, TOP + 1.0, -4.3), 7, .25)] + [((x, y, z + .2), 5, .05) for x, y, z, _ in old.LAMPS]
 INFO = dict(lamp=space["LAMP"], stations=space["STATIONS"])
 def zone(c): x, y, z = c; return "room" if CX0 + .1 < x < CX1 - .1 and CB + .1 < z < CF - .1 and FL - .1 < y < FL + 3.9 else "out"

@@ -7,7 +7,7 @@ import cove
 TOP, BED, CLIFF, RAIL_Z, BOAT_X = .35, -1.7, 2.5, .75, 8.2
 H = {}; N_, L_ = 9, 1.1
 def edge(x, z): return smooth(4.0, 5.2, z) + smooth(-7.6, -9.4, z) + smooth(-7.2, -8.8, x) + smooth(22.5, 24.5, x)
-def sand(x, z): return max(smooth(.3, 1.0, z) if x < 8 else 0, 1 - smooth(.5, .95, abs(z + .4 - .3 * math.sin(x))) if x < 7 else 0, smooth(4.2, 4.9, abs(x)) * (1 if abs(x) < 8 else 0), .8 * smooth(1.3, .5, math.hypot(x - 1.5, z + .4)), .7 * smooth(1.5, .7, math.hypot((x - 1.9) / 1.4, z + 3.7)))
+def sand(x, z): return max(.45 * smooth(.3, 1.0, z) if x < 8 else 0, 1 - smooth(.20, .55, abs(z + .4 - .3 * math.sin(x))) if x < 7 else 0, .45 * smooth(4.2, 4.9, abs(x)) * (1 if abs(x) < 8 else 0), .8 * smooth(1.3, .5, math.hypot(x - 1.5, z + .4)), .7 * smooth(1.5, .7, math.hypot((x - 1.9) / 1.4, z + 3.7)))
 ground_mask = cove.path_mask(sand)
 def bed(land_h, always, **k):
     H["h"] = cove.ground(k, -9., 25., -10., 5.4, land_h, edge, .155, sand)
@@ -74,10 +74,10 @@ def grass(n, seed=9):
         x, z = r.uniform(-5.8, 19.8), r.uniform(-6.9, 1.6); y = land_h(x, z)
         if y < TOP - .03 or TOP + .03 < y < CLIFF - .03 or abs(x + 1.7) < 1.6 and z < -4.3 or math.hypot(x - 1.35, z + .2) < .55 or x > 8 and y < 1 and r.random() < .5: continue
         s = (sand(x, z) if y < 1 else 0) + .3 * n3(x * 1.6, z * 1.6, 5); dens = .55 + .6 * n3(x * .55, z * .55, 12) + .35 * n3(x * 1.7, z * 1.7, 14)
-        if s > .45 or r.random() > .45 + dens: continue
+        if s > .62 or r.random() > .55 + dens: continue
         out.append((x, H["h"](x, z) - .012, z, (.65 + .5 * max(0, dens)) * r.uniform(.75, 1.25) * (1 - .8 * max(0, s)), 1 if r.random() < .16 else 0))
     return out
-GRASS = 3600
+GRASS = 6500
 LIGHTS = [((-2.1, TOP + 1.25, -5.3), 14, .15), ((1.35, TOP + .14, -.05), 9, .06), ((-.51, TOP + 1.0, -4.3), 5, .2)] + [((x, y, z + .2), 5, .05) for x, y, z, _ in old.LAMPS]
 INFO = dict(lamp=space["LAMP"], stations=space["STATIONS"])
 def zone(c): return "out"
