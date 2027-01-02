@@ -31,9 +31,12 @@ var small := false                             # phones: pictures of half the si
 
 
 ## The browser does not fetch every night at the start, only the one that is about to begin. Elsewhere they are all there.
+static var off := false
+
 static func bring(names: Array, to: Node, shown := true) -> void:
+	if shown: off = false
 	for d: String in names:
-		if exists(d) or not OS.has_feature("web"): continue
+		if off or exists(d) or not OS.has_feature("web"): continue
 		var path := "/tmp/film_%s.pck" % d
 		var ask := HTTPRequest.new()
 		to.add_child(ask)
@@ -43,7 +46,8 @@ static func bring(names: Array, to: Node, shown := true) -> void:
 			var layer := CanvasLayer.new()
 			layer.add_child(bar)
 			ask.add_child(layer)
-		while not exists(d):
+		for again in 4 if shown else 2:
+			if exists(d): break
 			ask.request(JavaScriptBridge.eval("new URL('film_%s.pck', location.href).href" % d))
 			var done := [false, PackedByteArray()]
 			ask.request_completed.connect(func(r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
@@ -60,11 +64,12 @@ static func bring(names: Array, to: Node, shown := true) -> void:
 				f.store_buffer(done[1])
 				f.close()
 				ProjectSettings.load_resource_pack(path)
-			if not exists(d): await to.get_tree().create_timer(3.0).timeout
+			if not exists(d): await to.get_tree().create_timer(2.0).timeout
+		if shown and not exists(d): off = true              # no connection: the night is played with the plain models of before
 		ask.queue_free()
 
 static func exists(d: String) -> bool:
-	return FileAccess.file_exists(DIR + d + "/film.json")
+	return not off and FileAccess.file_exists(DIR + d + "/film.json")
 
 static func globals() -> void:
 	if store.has("globals"): return

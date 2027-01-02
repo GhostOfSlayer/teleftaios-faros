@@ -4,9 +4,10 @@ extends SceneTree
 ##   --script ../tools/look.gd -- night=2 place=cafe x=3 at=3,-2 cam=3,1.4,-3,7 size=1600x900 out=/tmp/look.jpg
 ## place: which jar burns. x: where the light stands. at: the keeper. cam: what is looked at, and from how far.
 ## final=home,cafe (night 4): the last picture, with the lamps of these places. choice: home, harbour or sea.
+## old=1: the plain models a browser falls back to without a connection.
 ## pitch, dawn, wake, wait (seconds of play before it), face, zero=1 (no light). tap=x,y;x,y (dots of the picture). moment=N: N pictures of the place being lit.
 
-var a := {night = "1", place = "", x = "", at = "", cam = "", pitch = "", dawn = "0", wake = "2", wait = "4", face = "", zero = "", size = "1600x900", out = "/tmp/look.jpg", moment = "0", crank = "1", every = "0.7", hold = "", sit = "", state = "", tap = "", final = "", choice = ""}
+var a := {night = "1", place = "", x = "", at = "", cam = "", pitch = "", dawn = "0", wake = "2", wait = "4", face = "", zero = "", size = "1600x900", out = "/tmp/look.jpg", moment = "0", crank = "1", every = "0.7", hold = "", sit = "", state = "", tap = "", final = "", choice = "", old = ""}
 var night: Night
 
 func _init() -> void:
@@ -22,6 +23,7 @@ func _run() -> void:
 	Save.unlocked = 4
 	Save.rewind(Save.night)
 	Save.crank = a.crank == "1"
+	Film.off = a.old != ""
 	RenderingServer.render_loop_enabled = false
 	for k: String in ["beam_on", "beam_aim", "dawn"]: RenderingServer.global_shader_parameter_set(k, 0.0)
 	night = load("res://scripts/night%s.gd" % ("4_rock" if a.night == "4" and a.crank == "0" else a.night)).new()

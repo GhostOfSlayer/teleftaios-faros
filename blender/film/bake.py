@@ -31,7 +31,7 @@ def soup(names):
 def seen(part, o, tests):
     """One bool for each face: does any eye see a part of it?"""
     v, f = part[0] + np.array(o), part[1]; c = np.array([v[list(q)].mean(0) for q in f]); k = np.array([v[list((q * 2)[:4])] for q in f]); pts = np.concatenate([c[:, None], k * .86 + c[:, None] * .14], 1)
-    nn = np.array([np.cross(v[q[1]] - v[q[0]], v[q[2]] - v[q[0]]) + (np.cross(v[q[2]] - v[q[0]], v[q[3]] - v[q[0]]) if len(q) > 3 else 0) for q in f]); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
+    nn = np.array([np.cross(v[list(q)], np.roll(v[list(q)], -1, 0)).sum(0) for q in (np.asarray(q) for q in f)]); big = np.linalg.norm(nn, axis=1) > .0024; nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
     ok = np.zeros(len(f), bool); E = np.array(N.EYES, 'f4')
     for e in E:
         todo = ~ok & (((e - c) * nn).sum(1) > -.05 * np.linalg.norm(e - c, axis=1))
@@ -39,6 +39,8 @@ def seen(part, o, tests):
         p = (pts[todo] + nn[todo][:, None] * .012).reshape(-1, 3); d = e - p; free = np.zeros(len(p), bool)
         for t in tests: free |= t.run(p.astype('f4'), d.astype('f4'), query='OCCLUDED') < 0
         ok[np.where(todo)[0][free.reshape(-1, 5).any(1)]] = True
+    if ok.any() and len(f) < 900:                            # and what touches it: a camera stands between the eyes too
+        near = np.zeros(len(v), bool); [near.__setitem__(list(q), True) for q, s in zip(f, ok) if s]; ok |= big & np.array([near[list(q)].any() for q in f])
     return ok
 def tracer(names): s = rs.EmbreeScene(); TriangleMesh(s, soup(names)); return s
 al = [n for n in groups if era(n) == "always"]; pa = [n for n in groups if era(n) == "past" and groups[n].parts]; no = [n for n in groups if era(n) == "now"]; solid = lambda l: [n for n in l if n not in MOVING and n not in REAL]; al_ = solid(al)
