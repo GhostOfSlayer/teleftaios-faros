@@ -3,9 +3,10 @@ extends SceneTree
 ## Run: xvfb-run -a -s "-screen 0 1700x1700x24" godot --path game --rendering-driver opengl3 --fixed-fps 60 \
 ##   --script ../tools/look.gd -- night=2 place=cafe x=3 at=3,-2 cam=3,1.4,-3,7 size=1600x900 out=/tmp/look.jpg
 ## place: which jar burns. x: where the light stands. at: the keeper. cam: what is looked at, and from how far.
+## final=home,cafe (night 4): the last picture, with the lamps of these places. choice: home, harbour or sea.
 ## pitch, dawn, wake, wait (seconds of play before it), face, zero=1 (no light). tap=x,y;x,y (dots of the picture). moment=N: N pictures of the place being lit.
 
-var a := {night = "1", place = "", x = "", at = "", cam = "", pitch = "", dawn = "0", wake = "2", wait = "4", face = "", zero = "", size = "1600x900", out = "/tmp/look.jpg", moment = "0", crank = "1", every = "0.7", hold = "", sit = "", state = "", tap = ""}
+var a := {night = "1", place = "", x = "", at = "", cam = "", pitch = "", dawn = "0", wake = "2", wait = "4", face = "", zero = "", size = "1600x900", out = "/tmp/look.jpg", moment = "0", crank = "1", every = "0.7", hold = "", sit = "", state = "", tap = "", final = "", choice = ""}
 var night: Night
 
 func _init() -> void:
@@ -61,6 +62,15 @@ func _run() -> void:
 		night.set_lamp(0.0 if a.zero != "" else 1.25)
 		night.set_wake(float(a.wake))
 		if float(a.dawn) > 0.0: night._set_dawn(float(a.dawn))
+		if a.choice != "":
+			night.choice = a.choice
+			night.revealed = true
+		if a.final != "":
+			for p: String in ["home", "orchard", "cafe", "school", "chapel", "boat"]: if not Save.lit.has(p): Save.lit.append(p)
+			night._from_the_sea()
+			beam.on = 0.0
+			night.set_lamp(0.0)
+			for p: String in a.final.split(",", false): night.lamps[p] = 1.0
 		await _wait(float(a.wait))
 		for t: String in a.tap.split(";", false):          # then he goes where these dots of the picture say
 			night._tap(_v2(t) * root.get_visible_rect().size / Vector2(root.size))

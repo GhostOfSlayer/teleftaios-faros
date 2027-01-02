@@ -32,7 +32,11 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("beam_on", 0.0)
 	RenderingServer.global_shader_parameter_set("beam_aim", 0.0)
 	RenderingServer.global_shader_parameter_set("dawn", 0.0)
-	add_child(ROCK.new() if Save.night == 4 and not Save.crank else NIGHTS[Save.night - 1].new())
+	var rock: bool = Save.night == 4 and not Save.crank
+	await Film.bring(Film.OF_NIGHT[5 if rock else Save.night], self)
+	add_child(ROCK.new() if rock else NIGHTS[Save.night - 1].new())
+	if Shell.web():                                # the next one comes while this one is played
+		get_tree().create_timer(25.0).timeout.connect(func() -> void: Film.bring(Film.OF_NIGHT[[2, 3, 5, 4][Save.night - 1] if not rock else 4], self, false))
 	if not Shell.web():
 		add_child(preload("desktop_menu.gd").new())
 		# a moment of running game shows that a downloaded update works

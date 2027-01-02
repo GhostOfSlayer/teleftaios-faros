@@ -37,10 +37,9 @@ func setup() -> void:
 	}
 	loops.append_array(["chapel", "boat"])
 	pitch = 0.34
+	kinds_here = {past_bell = "front", past_votive = "item"}
 	build_world("n3")
 	set_cut(0.95)
-	parts.past_bell.material_override = _material("front")
-	parts.past_votive.material_override = _material("item")
 	add_wheel("raft", Vector3(-11.8, 0, -1.8))
 	set_raised(Vector4(-5.4, 5.4, 1.7, Land3.TOP), Land3.TOP)
 	motes.material_override.set_shader_parameter("ground", Land3.BED)

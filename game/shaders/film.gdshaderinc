@@ -1,8 +1,17 @@
 // The look of the film (film/src): its colours, its lens, its light. Every shader of a film night ends in grade().
 #include "beam.gdshaderinc"
 global uniform vec3 film_lens;        // x exposure, y how dark the corners are, z grain
+// the hour of this night, see Mood.FILM
+global uniform vec3 film_low;         // the sky at the horizon
+global uniform vec3 film_top;
+global uniform vec3 film_moon;
+global uniform vec3 film_air;         // how much of: clouds, stars, mist
+global uniform vec3 film_day_low;
+global uniform vec3 film_day_mid;
+global uniform vec3 film_day_top;
 const vec3 GOLD = vec3(1.0, 0.66, 0.30);
-const vec3 MOONLIGHT = vec3(0.34, 0.45, 0.60);
+#define MOONLIGHT film_moon
+#define NIGHT_TINT (film_moon / vec3(0.34, 0.45, 0.60))    // the baked moon was of one colour
 const vec3 MOON = vec3(-0.663, 0.599, -0.449);       // where the baked moon stands, see blender/film/scene.py
 const vec3 LAMPDIR = vec3(-0.799, 0.449, 0.400);
 
@@ -42,12 +51,12 @@ float beam_ring(float d) { return (0.90 + 0.34 * smoothstep(0.62, 0.92, d)) * (1
 vec3 sky_night(vec3 d) {
 	float h = max(d.y, 0.0);
 	float m = max(dot(d, normalize(vec3(-0.66, 0.50, -0.60))), 0.0);
-	return mix(vec3(0.082, 0.118, 0.135), vec3(0.014, 0.024, 0.040), pow(clamp(h * 1.9, 0.0, 1.0), 0.55)) + MOONLIGHT * (0.030 * pow(m, 5.0) + 0.10 * pow(m, 40.0));
+	return mix(film_low, film_top, pow(clamp(h * 1.9, 0.0, 1.0), 0.55)) + MOONLIGHT * (0.030 * pow(m, 5.0) + 0.10 * pow(m, 40.0));
 }
 const vec3 SUNRISE = vec3(0.50, 0.075, -0.86);
 vec3 sky_day(vec3 d) {
 	float h = max(d.y, 0.0);
 	float s = max(dot(d, normalize(SUNRISE)), 0.0);
-	vec3 c = mix(mix(vec3(0.95, 0.52, 0.27), vec3(0.62, 0.45, 0.42), smoothstep(0.0, 0.16, h)), vec3(0.20, 0.29, 0.44), smoothstep(0.05, 0.62, h));
+	vec3 c = mix(mix(film_day_low, film_day_mid, smoothstep(0.0, 0.16, h)), film_day_top, smoothstep(0.05, 0.62, h));
 	return c * (0.55 + 0.45 * pow(s, 2.0)) + vec3(1.0, 0.55, 0.20) * (0.55 * pow(s, 24.0) + 0.9 * pow(s, 220.0));
 }

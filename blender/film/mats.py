@@ -3,6 +3,8 @@ import bpy
 import math
 
 
+FLOORS = [1.5]                                               # heights where walls meet the ground: whitewash is dirty there
+
 class T:
     """A small language for node trees: numbers, colours and sockets add up as one would write them."""
     def __init__(s, tree): s.t = tree; s.g = s.new('ShaderNodeNewGeometry'); s.P = s.g.outputs['Position']; s.N = s.g.outputs['Normal']; s.mapped = {}
@@ -77,11 +79,13 @@ def build(kind):
         wet = t.step(-.28, -.72, t.add(z, t.mul(.35, b))); col = t.mix(col, t.mulc(col, .30), wet); rough = t.add(.95, t.mul(-.5, wet))
         nor = t.bump(b, .10, .8); nor = t.bump(c, .035, .9, nor); nor = t.bump(d, .012, .9, nor)
     elif kind == "plaster":
-        a, b, c = t.noise(.8, 3), t.noise(4.6, 4), t.noise(17., 3); col = t.mix((.84, .79, .70), (.80, .745, .645), a); col = t.mulc(col, t.add(.88, t.mul(.24, b))); low = t.mul(t.step(.50, .0, t.sub(t.m('ABSOLUTE', t.sub(z, 1.5)), t.mul(.22, b))), .32); col = t.mix(col, (.56, .47, .37), low)
+        a, b, c = t.noise(.8, 3), t.noise(4.6, 4), t.noise(17., 3); col = t.mix((.84, .79, .70), (.80, .745, .645), a); col = t.mulc(col, t.add(.88, t.mul(.24, b))); fl = t.step(.50, .0, t.sub(t.m('ABSOLUTE', t.sub(z, FLOORS[0])), t.mul(.22, b)))
+        for y in FLOORS[1:]: fl = t.m('MAXIMUM', fl, t.step(.50, .0, t.sub(t.m('ABSOLUTE', t.sub(z, y)), t.mul(.22, b))))
+        low = t.mul(fl, .32); col = t.mix(col, (.56, .47, .37), low)
         cr = t.mul(t.step(.014, .0, t.m('ABSOLUTE', t.sub(t.noise(1.5, 5, .6, 9.), .5))), t.step(.48, .62, a)); col = t.mulc(col, t.sub(1., t.mul(.32, cr)))
         st = t.step(.55, .72, t.noise(3.2, 3, stretch=(1, 1, .10))); col = t.mulc(col, t.sub(1., t.mul(.10, st))); col = t.mulc(col, tint); rough = .93; nor = t.bump(a, .11, .5); nor = t.bump(b, .035, .75, nor); nor = t.bump(c, .007, .8, nor)
     elif kind == "tower":
-        a, b = t.noise(.75, 4), t.noise(5., 5); col = t.mulc((.80, .765, .69), t.add(.72, t.mul(.5, b))); h = t.mul(t.sub(z, .42 + .22), 1 / 1.005); band = t.m('MODULO', h, 2.); red = t.mul(t.m('GREATER_THAN', band, 1.), t.m('GREATER_THAN', h, 0.)); red = t.mul(red, t.m('LESS_THAN', h, 6.02))
+        a, b = t.noise(.75, 4), t.noise(5., 5); col = t.mulc((.80, .765, .69), t.add(.72, t.mul(.5, b))); h = t.mul(t.sub(z, t.add(t.xyz(tint)[0], .22)), 1 / 1.005); h = t.mul(h, t.xyz(tint)[1]); band = t.m('MODULO', h, 2.); red = t.mul(t.m('GREATER_THAN', band, 1.), t.m('GREATER_THAN', h, 0.)); red = t.mul(red, t.m('LESS_THAN', h, 6.02))
         chip = t.step(.575, .625, t.add(t.mul(a, .5), t.mul(t.noise(9., 5, .65), .5))); col = t.mix(col, t.mulc((.50, .135, .105), t.add(.55, t.mul(.9, b))), t.mul(red, t.sub(1., t.mul(chip, .8)))); st = t.step(.50, .68, t.noise(5.2, 4, stretch=(1, 1, .07))); col = t.mulc(col, t.mix((1, 1, 1), (.66, .58, .48), t.mul(st, .75)))
         nor = t.bump(a, .10, .6); nor = t.bump(b, .03, .8, nor); nor = t.bump(chip, .008, .8, nor)
     elif kind in ("terracotta", "terracotta_old"):
@@ -124,6 +128,21 @@ def build(kind):
             sail = t.mul(t.step(.0, .05, t.sub(.34, t.add(t.mul(t.m('ABSOLUTE', t.sub(u, .15)), 2.0), w))), t.mul(t.step(-.16, -.12, w), t.step(.17, .13, t.m('ABSOLUTE', t.sub(u, .22))))); col = t.mix(col, (.86, .80, .68), sail)
     elif kind == "section":                                  # a wall cut open: never lit, so it carries a little light of its own
         a = t.noise(9., 4); col = t.mulc((.5, .43, .34), t.add(.6, t.mul(.8, a))); emit = t.mulc((.120, .085, .050), t.add(.45, t.mul(1.1, a)))
+    elif kind == "pane":                                     # a lamp behind thin curtains; the tint says where the window is: middle, height, width
+        px, py, pw = t.xyz(tint); u = t.m('DIVIDE', t.mul(t.sub(x, px), 2.), pw); w = t.m('DIVIDE', t.mul(t.sub(z, py), 2.), pw); q = t.add(t.m('POWER', t.sub(u, .22), 2.), t.mul(t.m('POWER', t.add(w, .42), 2.), 1.32)); lampg = t.add(t.mul(.62, t.m('EXPONENT', t.mul(q, -2.2))), t.mul(1.1, t.m('EXPONENT', t.mul(q, -26.))))
+        cur = t.add(.72, t.mul(.28, t.wave(t.add(u, t.mul(.06, t.wave(w, 2.))), 19.))); op = t.step(.16, .5, t.m('ABSOLUTE', t.add(u, t.add(.08, t.mul(.05, w))))); k = t.mul(t.add(.40, t.mul(1.25, lampg)), t.add(.9, t.mul(op, t.sub(t.mul(.72, cur), .9)))); emit = t.mulc(t.mix((1, .50, .16), (1, .78, .42), lampg), t.mul(k, 2.2)); col = (.02, .02, .02)
+    elif kind == "seabed":                                   # sand in ripples, rock where it is steep, all of it wet
+        a, b, c, d = t.noise(.5, 3, off=1.), t.noise(2.6, 5), t.noise(10., 4), t.noise(60., 2)
+        rip = t.wave(t.add(t.mul(yb, 1.), t.add(t.mul(x, .35), t.mul(a, 1.9))), 24.); soft = t.step(.42, .60, t.noise(.7, 3, off=6.)); rip = t.mul(t.add(t.mul(rip, .5), .5), soft)
+        col = t.mix((.235, .195, .135), (.42, .355, .25), t.add(t.mul(a, .5), t.mul(b, .5))); col = t.mulc(col, t.add(.70, t.mul(.34, rip))); col = t.mulc(col, t.add(.78, t.mul(.44, d))); col = t.mix(col, (.10, .11, .05), t.mul(t.step(.56, .70, t.noise(1.1, 4, off=9.)), .6))
+        rk = t.step(.86, .68, t.add(nz, t.mul(t.sub(b, .5), .22))); rock = t.mulc(t.mix((.115, .11, .10), (.22, .205, .175), a), t.add(.45, t.mul(1.1, t.noise(3.4, 5, off=7.)))); rock = t.mix(rock, (.07, .085, .03), t.mul(t.step(.48, .62, t.noise(2.1, 4, off=3.)), .7)); col = t.mix(col, rock, rk); rough = .45
+        nor = t.bump(rip, .020, .8); nor = t.bump(b, .08, .8, nor); nor = t.bump(c, .03, .8, nor)
+    elif kind == "pool":
+        col = (.020, .030, .032); rough = .12
+    elif kind == "tar":
+        a = t.noise(6., 4); col = t.mulc(tint, t.add(.6, a)); rough = .22; nor = t.bump(a, .02, .7)
+    elif kind == "soil":
+        a, b = t.noise(5., 5), t.noise(22., 4); col = t.mulc(tint, t.add(.4, t.mul(1.2, a))); nor = t.bump(a, .05, .9); nor = t.bump(b, .02, .9, nor); rough = .95
     elif kind in ("glow", "window"):
         emit = t.mulc(tint, 6.); col = (.02, .02, .02)
         if kind == "window":                                  # a lamp behind thin curtains

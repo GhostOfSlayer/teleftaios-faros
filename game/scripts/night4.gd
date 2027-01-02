@@ -77,12 +77,13 @@ func setup() -> void:
 	load_models("n4")
 	set_raised(Vector4(2.6, 14.0, 1.5, 1.5))
 	add_smoke([Vector3(9.2, 5.87, -3.5), Vector3(-23.3, 3.4, -6.6), Vector3(-19.4, 3.8, -6.6)] as Array[Vector3])
-	var plain := _material("soil")             # the ground gives no outline, or it would hide the rest
-	plain.set_shader_parameter("outline", false)
-	for n: String in ["past_ground", "n4_past_ground"]: parts[n].material_override = plain
-	var foam: ShaderMaterial = parts.sea.material_override
-	foam.set_shader_parameter("isle_n", 4)
-	foam.set_shader_parameter("isles", [Vector4(-19.3, -6.0, 4.7, 2.5), Vector4(-26.4, 2.0, 0.35, 0.3), Vector4(-32.6, -0.4, 0.8, 0.7), Vector4(-24.8, -11.4, 1.0, 1.0), Vector4(), Vector4()])
+	if not film:
+		var plain := _material("soil")             # the ground gives no outline, or it would hide the rest
+		plain.set_shader_parameter("outline", false)
+		for n: String in ["past_ground", "n4_past_ground"]: parts[n].material_override = plain
+		var foam: ShaderMaterial = parts.sea.material_override
+		foam.set_shader_parameter("isle_n", 4)
+		foam.set_shader_parameter("isles", [Vector4(-19.3, -6.0, 4.7, 2.5), Vector4(-26.4, 2.0, 0.35, 0.3), Vector4(-32.6, -0.4, 0.8, 0.7), Vector4(-24.8, -11.4, 1.0, 1.0), Vector4(), Vector4()])
 	her = add_traces(Traces.lenio(self, func() -> bool: return land.in_room(keeper.at)))
 	quay = add_traces({at = Vector2(-19.4, -4.6), wall = -5.42, y = 0.35, near = 99.0, shadows = [[-22.55, 7, 1.0], [-19.85, 7, 1.0], [-17.0, 6, 1.0]],
 		walks = [[Vector2(-22.4, -4.4), Vector2(-20.9, -4.0), Vector2(-19.4, -3.9)], [Vector2(-17.0, -4.6), Vector2(-18.0, -4.0), Vector2(-19.6, -3.9)]]})
@@ -286,23 +287,25 @@ func _from_the_sea() -> void:
 	final = true
 	ui.end_side = true
 	for c in get_children():
-		if c is MeshInstance3D and c != parts.sea or c is MultiMeshInstance3D: c.visible = false
+		if c is MeshInstance3D and c != parts.sea and not (film and c == film.sky) or c is MultiMeshInstance3D: c.visible = false
 	var before := parts.keys()
 	var info := load_models("n6")
 	for n: String in parts.keys():
 		if n in before: continue
 		var place := n.get_slice("_", 1)
 		if n.begins_with("past_") or n.begins_with("now_"):
-			var m := _shader("world")
-			m.set_shader_parameter("lamp", 0.0)
-			parts[n].material_override = m
+			if not film:
+				var m := _shader("world")
+				m.set_shader_parameter("lamp", 0.0)
+				parts[n].material_override = m
 			parts[n].visible = n.begins_with("now_")
-	var foam: ShaderMaterial = parts.sea.material_override
-	foam.set_shader_parameter("shore", Vector4(0.3, -4.2, 7.5, 6.1))
-	foam.set_shader_parameter("isle_n", 2)
-	foam.set_shader_parameter("isles", [Vector4(6.5, 0.6, 0.9, 0.7), Vector4(-6.2, 0.7, 0.8, 0.6), Vector4(), Vector4(), Vector4(), Vector4()])
+	if not film:
+		var foam: ShaderMaterial = parts.sea.material_override
+		foam.set_shader_parameter("shore", Vector4(0.3, -4.2, 7.5, 6.1))
+		foam.set_shader_parameter("isle_n", 2)
+		foam.set_shader_parameter("isles", [Vector4(6.5, 0.6, 0.9, 0.7), Vector4(-6.2, 0.7, 0.8, 0.6), Vector4(), Vector4(), Vector4(), Vector4()])
 	lamp_halo.position = Vector3(info.lamp[0], info.lamp[1], info.lamp[2])
-	lamp_halo.visible = true
+	lamp_halo.visible = not film
 	for p: String in LAMP_AT:
 		if Save.lit.has(p):
 			parts["glow_" + p] = _halo(LAMP_AT[p], 3.4, Vector3(1.0, 0.68, 0.34))
@@ -323,8 +326,9 @@ func _tick_final() -> void:
 		var whole: bool = lamps[p] > 0.35              # it comes back inside the first flash of its lamp
 		parts["past_" + p].visible = whole
 		parts["now_" + p].visible = not whole
-		parts["past_" + p].material_override.set_shader_parameter("lamp", 1.7 * v)
+		if not film: parts["past_" + p].material_override.set_shader_parameter("lamp", 1.7 * v)
 		parts["glow_" + p].material_override.set_shader_parameter("power", (0.75 * v + 1.3 * sin(PI * minf(lamps[p], 1.0))) * (1.0 - 0.55 * dawn))
+	if film: film.light_homes(lamps)
 	if choice != "home":
 		for i in BOATS:
 			if choice == "harbour": answers[i].position += Vector3(0.002, 0, -0.002)

@@ -34,6 +34,7 @@ var sun := DirectionalLight3D.new()
 var env := Environment.new()
 var parts := {}
 var mats := {}
+var kinds_here := {}           # name of a model: what it is this night, if not what kind_of says
 var lamp_halo: MeshInstance3D
 var answer_halo: MeshInstance3D
 var sounds := {}
@@ -297,9 +298,9 @@ func test_points() -> Dictionary:           # places on the ground that tools/pl
 # ------------------------------------------------------------------ building
 
 func build_world(dir: String) -> Dictionary:
-	if Film.exists(dir) and hour == 0: film = Film.new(self, dir)
+	if Film.exists(dir) and not film: film = Film.new(self, dir)
 	if film: _material("actor")
-	var info := film.load_models() if film else load_models(dir)
+	var info := load_models(dir)
 	for s: String in info.stations:
 		var p: Array = info.stations[s]
 		add_wheel(s, Vector3(p[0], p[1] + 1.15, p[2] + 0.02))
@@ -402,8 +403,10 @@ func _material(kind: String) -> ShaderMaterial:
 func set_cut(y: float) -> void:             # height above which the front wall can be taken away
 	for k: String in ["front", "now_front"]:
 		_material(k).set_shader_parameter("cut_y", y)
+	if film: film.set_cut(y)
 
 func kind_of(n: String) -> String:
+	if kinds_here.has(n): return kinds_here[n]
 	if n in ["past_cut", "past_door", "past_cafe_door", "past_school_door", "past_sash"]: return "front"
 	if n == "now_cut": return "now_front"
 	if n in ["past_letter", "past_note", "past_tin", "past_list", "past_slate", "past_key"]: return "item"
@@ -415,6 +418,7 @@ func kind_of(n: String) -> String:
 	return "lamp" if n == "lamp" else "always"
 
 func load_models(dir: String) -> Dictionary:
+	if film and Film.exists(dir): return film.load_models(dir)
 	_material("actor")
 	_material("lamp").set_shader_parameter("lamp", 0.0)
 	var path := "res://models/%s/" % dir
@@ -449,6 +453,10 @@ func add_sea(size: Vector2, p: Vector3, fine := 1.5) -> MeshInstance3D:
 
 ## Two seas: the one of now, and inside the light the low one of then, with a wall of water between them.
 func split_sea(rocks: Array[Array], at_high: float, at_low: float, bed: float) -> void:
+	if film:
+		film.split_sea(at_high, at_low)
+		motes.material_override.set_shader_parameter("ground", bed)
+		return
 	var high: ShaderMaterial = parts.sea.material_override
 	parts.sea.position.y = at_high
 	high.set_shader_parameter("level", 1)

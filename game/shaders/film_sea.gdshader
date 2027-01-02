@@ -3,15 +3,20 @@ render_mode unshaded, cull_back, shadows_disabled;
 #include "film.gdshaderinc"
 // The sea of the film: long swell, the moon's road on it, foam where it meets the rock.
 uniform sampler2D shore : filter_linear, repeat_disable;            // how deep it is round the island
+uniform vec4 shore_at = vec4(-15.0, -12.5, 35.0, 24.5);           // the part of the sea that picture covers
+uniform int level = 0;             // 0 plain sea, 1 the high sea with a hole in it, 2 the low sea inside the hole
+uniform float sea_y = -0.85;
 uniform sampler3D noise3 : filter_linear_mipmap, repeat_enable;
 uniform bool fine = true;
+uniform int homes_n = 0;           // the lamps of the houses, in the last picture
+uniform vec4 homes[6];
 uniform bool plain_edge = false;
 varying vec3 wp;
 varying vec3 wn;
 varying float deep;
 float depth_at(vec2 p) {
-	vec2 u = (p - vec2(-15.0, -12.5)) / vec2(35.0, 24.5);
-	float e = max(max(-u.x, u.x - 1.0) * 35.0, max(-u.y, u.y - 1.0) * 24.5);
+	vec2 u = (p - shore_at.xy) / shore_at.zw;
+	float e = max(max(-u.x, u.x - 1.0) * shore_at.z, max(-u.y, u.y - 1.0) * shore_at.w);
 	return texture(shore, clamp(u, vec2(0.0), vec2(1.0))).r * 5.0 - 1.0 + max(e, 0.0) * 0.6;
 }
 void vertex() {
@@ -49,22 +54,35 @@ void fragment() {
 	r = normalize(vec3(r.x, abs(r.y) + 0.02, r.z));
 	float rough = mix(0.30, 0.20, fa);
 	float d = beam_d(wp, TIME);
+	if (level == 1 && d < 1.0 || level == 2 && d >= 1.0) discard;
 	float in_ = (1.0 - smoothstep(0.94, 1.0, d)) * step(0.02, beam_on) * (1.0 - dawn);
 	vec3 body = mix(vec3(0.055, 0.115, 0.105), vec3(0.07, 0.17, 0.15), smoothstep(1.6, 0.0, deep));
-	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.020, 0.030, 0.036) + MOONLIGHT * 0.07);
+	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.020, 0.030, 0.036) + MOONLIGHT * 0.07) * (1.0 + 2.6 * smoothstep(0.15, 0.75, v.y) * (0.6 + 1.6 * max(dot(n, MOON), 0.0)));      // looked at from above, it is not a mirror but deep water
 	col += MOONLIGHT * ggx(n, v, normalize(vec3(-0.20, 0.33, -0.90)), rough * 0.95, 0.02) * 0.55;
 	col *= 1.85 * mix(1.0, night_eye(), 0.8);
 	vec3 tolamp = normalize(lamp_pos - wp);
 	float l2 = dot(lamp_pos - wp, lamp_pos - wp);
-	col += GOLD * beam_on * ggx(n, v, tolamp, 0.24, 0.02) * min(60.0 / l2, 1.5) * 4.0 * (1.0 - dawn);      // the lamp on the water below it
-	col += GOLD * in_ * beam_ring(d) * (vec3(0.16, 0.20, 0.17) * (0.35 + 0.65 * max(dot(n, LAMPDIR), 0.0)) * mix(1.0, 2.2, smoothstep(1.2, 0.0, deep)) + ggx(n, v, LAMPDIR, rough * 1.3, 0.02) * 5.0);
+	col += GOLD * beam_on * ggx(n, v, tolamp, 0.24, 0.02) * min(60.0 / l2, 1.5) * (level == 0 ? 2.8 : 1.3) * (1.0 - dawn);      // the lamp on the water below it
+	if (in_ > 0.0) {          // in the beam one sees into it: green glass, a net of light, sparks on the ripples
+		float s1 = texture(noise3, vec3(wp.xz * 0.34, TIME * 0.06)).g, s2 = texture(noise3, vec3(wp.zx * 0.47 + 0.3, 0.5 - TIME * 0.05)).b;
+		float net = smoothstep(0.075, 0.0, abs(s1 - 0.5)) * 0.6 + smoothstep(0.065, 0.0, abs(s2 - 0.5)) * 0.6;
+		float face = max(dot(n, LAMPDIR), 0.0), spark = pow(max(dot(normalize(v + LAMPDIR), normalize(n + vec3(b.g, 0.0, b.r) * 0.9)), 0.0), 60.0);
+		vec3 glass = mix(vec3(0.018, 0.085, 0.078), vec3(0.10, 0.21, 0.145), smoothstep(1.6, 0.0, deep)) * (0.45 + 1.5 * face * face) * (0.75 + 1.1 * net * net);
+		col *= 1.0 - 0.6 * in_;
+		col += in_ * beam_ring(d) * (glass * vec3(1.15, 1.0, 0.75) * 1.25 + GOLD * (ggx(n, v, LAMPDIR, rough * 1.3, 0.02) * 5.0 + spark * 0.9 + 0.05 * fr));
+	}
+	for (int i = 0; i < homes_n; i++) {
+		vec3 to = homes[i].xyz - wp;
+		float far2 = dot(to, to);
+		col += vec3(1.0, 0.56, 0.22) * homes[i].w * (ggx(n, v, to / sqrt(far2), 0.22, 0.02) * 9.0 + 0.10 * max(n.y, 0.0)) / (far2 * 0.35 + 1.0) * (1.0 - 0.8 * dawn);
+	}
 	if (dawn > 0.0) {
 		vec3 s = normalize(vec3(0.50, 0.12, -0.86));
 		vec3 day = sky_day(r) * (fr * 0.9 + 0.10) + vec3(0.035, 0.085, 0.10) * 0.8 + vec3(1.0, 0.56, 0.24) * ggx(n, v, s, 0.26, 0.02) * 2.2;
 		col = mix(col, day, dawn);
 	}
 	// foam: lace that the swell pulls apart
-	float e = deep + (wp.y + 0.85) * 1.4;
+	float e = deep + (wp.y - sea_y) * 1.4;
 	vec2 drift = vec2(sin(TIME * 0.31), cos(TIME * 0.27)) * 0.05;
 	float w1 = texture(noise3, vec3(wp.xz * 0.55 + drift, TIME * 0.05)).g, w2 = texture(noise3, vec3(wp.xz * 0.95 - drift, TIME * 0.09)).b, w3 = texture(noise3, vec3(wp.xz * 2.7, TIME * 0.10)).g;
 	float q = w1 * 0.55 + w2 * 0.45, lace = smoothstep(0.040, 0.0, abs(q - 0.5)) * 0.8 + smoothstep(0.050, 0.0, abs(w2 * 0.6 + w3 * 0.4 - 0.47)) * 0.55;
@@ -72,13 +90,14 @@ void fragment() {
 	float near = smoothstep(0.85, -0.05, e - 0.20 * swell + (w1 - 0.5) * 1.6);
 	float foam = near * (0.16 + 0.75 * lace + 0.55 * smoothstep(0.55, 0.0, e - 0.12 * swell + (w2 - 0.5) * 1.4) * smoothstep(0.38, 0.62, w3 * 0.5 + w2 * 0.5));
 	foam = max(foam, smoothstep(0.34, 0.0, abs(e - 1.0 - 0.5 * swell + (w1 - 0.5) * 0.8)) * lace * 0.45) * smoothstep(-0.95, -0.6, e);
+	if (level == 1) foam = max(foam, (0.55 + 0.6 * lace) * smoothstep(1.10, 1.0, d) * step(0.02, beam_on));
 	vec3 white = vec3(0.70, 0.74, 0.74) * mix((MOONLIGHT * 0.10 + vec3(0.030, 0.043, 0.052)) * 1.85, vec3(1.15, 0.78, 0.55), dawn) + vec3(0.70, 0.66, 0.55) * GOLD * 1.9 * in_;
 	col = mix(col, white, clamp(foam, 0.0, 1.0) * 0.80);
 	// distance, and banks of mist on the water
 	float m = max(dot(-v, normalize(vec3(-0.66, 0.50, -0.60))), 0.0);
 	vec3 far = mix((sky_night(vec3(-v.x, 0.03, -v.z)) * 1.05 + MOONLIGHT * 0.022 * pow(m, 4.0)) * 1.85 * night_eye(), sky_day(vec3(-v.x, 0.02, -v.z)), dawn);
 	float bank = smoothstep(0.36, 0.68, texture(noise3, vec3(wp.x * 0.035 + TIME * 0.010, 0.02, wp.z * 0.035)).r * 0.65 + texture(noise3, vec3(wp.x * 0.11 + TIME * 0.016, 0.07, wp.z * 0.11)).g * 0.35);
-	float k = 1.0 - exp(-max(cd - 8.0, 0.0) * (0.0046 + 0.017 * bank) * 0.62);
+	float k = 1.0 - exp(-max(cd - 8.0, 0.0) * (0.0046 + 0.017 * bank) * film_air.z * 0.62);
 	col = mix(col, far, clamp(k, 0.0, 1.0) * (1.0 - 0.6 * in_));
 	float rim = exp(-pow((d - 1.0) * 60.0, 2.0)) * step(0.02, beam_on) * (1.0 - dawn);
 	col += GOLD * rim * 0.35;

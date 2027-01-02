@@ -41,6 +41,16 @@ const ALL := {
 	},
 }
 
+## The same hours for the nights that look like the film: sky at the horizon and above, moonlight, how much of clouds, stars and mist, then the dawn.
+const FILM := {
+	1: [Vector3(0.082, 0.118, 0.135), Vector3(0.014, 0.024, 0.040), Vector3(0.34, 0.45, 0.60), Vector3(1, 1, 1), Vector3(0.95, 0.52, 0.27), Vector3(0.62, 0.45, 0.42), Vector3(0.20, 0.29, 0.44)],
+	2: [Vector3(0.078, 0.112, 0.146), Vector3(0.011, 0.019, 0.042), Vector3(0.37, 0.47, 0.61), Vector3(1.15, 1.0, 0.8), Vector3(0.98, 0.47, 0.36), Vector3(0.68, 0.42, 0.47), Vector3(0.24, 0.26, 0.43)],
+	3: [Vector3(0.082, 0.132, 0.138), Vector3(0.022, 0.039, 0.048), Vector3(0.31, 0.46, 0.55), Vector3(1.5, 0.4, 1.9), Vector3(0.88, 0.60, 0.44), Vector3(0.64, 0.55, 0.53), Vector3(0.33, 0.42, 0.50)],
+	4: [Vector3(0.074, 0.096, 0.142), Vector3(0.010, 0.013, 0.036), Vector3(0.34, 0.42, 0.62), Vector3(0.35, 1.5, 0.7), Vector3(1.10, 0.46, 0.17), Vector3(0.76, 0.43, 0.35), Vector3(0.19, 0.29, 0.47)],
+	5: [Vector3(0.068, 0.102, 0.126), Vector3(0.014, 0.022, 0.034), Vector3(0.33, 0.44, 0.57), Vector3(1.7, 0.3, 1.2), Vector3(0.95, 0.52, 0.30), Vector3(0.58, 0.42, 0.45), Vector3(0.18, 0.25, 0.40)],
+}
+const FILM_NAMES: Array[StringName] = [&"film_low", &"film_top", &"film_moon", &"film_air", &"film_day_low", &"film_day_mid", &"film_day_top"]
+
 static func give(hour: int, to: ShaderMaterial, names: Array) -> void:
 	for n: String in names:
 		to.set_shader_parameter(n, ALL[hour][n])

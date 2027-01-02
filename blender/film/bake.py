@@ -10,8 +10,14 @@ from scene import Z
 night, OUT = sys.argv[1:3]; SC = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0; SP = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
 os.makedirs(OUT, exist_ok=True); S = scene.start(); N = importlib.import_module(night); from kit import groups
 T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:6.0f}]", *a, flush=True)
-SIZE = dict(out=4096, room=3072, now=4096, always=3072)
-MOVING = ("past_door", "past_rocker", "past_swing", "past_letter", "past_jar", "now_letter", "lamp")
+SIZE = getattr(N, "SIZES", dict(out=4096, room=3072, now=4096, always=3072))
+VIEW = getattr(N, "VIEW", False)                             # the last picture: no beam, both times under the same moon
+MOVING = tuple(N.MOVING) + ("lamp",); REAL = getattr(N, "real", {})
+# what moves far from where it was drawn is baked out of the way of everything else, over a piece of bare ground
+AWAY = {}
+for n, w in REAL.items():
+    if n in groups: AWAY[n] = (400. + 40. * sorted(set(REAL.values())).index(w), w[1], 0.)
+at = lambda n: np.array(AWAY.get(n, groups[n].o), float)
 era = lambda n: "past" if n.startswith("past") else "now" if n.startswith("now") else "always"
 
 # ---------------------------------------------------------------- what can ever be seen
@@ -20,7 +26,7 @@ def soup(names):
     P = []
     for n in names:
         for v, f, *_ in groups[n].parts:
-            v = v + np.array(groups[n].o); q = np.array([(a[0], a[i], a[i + 1]) for a in f for i in range(1, len(a) - 1)]); P.append(v[q])
+            v = v + at(n); q = np.array([(a[0], a[i], a[i + 1]) for a in f for i in range(1, len(a) - 1)]); P.append(v[q])
     return np.concatenate(P).astype('f4')
 def seen(part, o, tests):
     """One bool for each face: does any eye see a part of it?"""
@@ -35,15 +41,15 @@ def seen(part, o, tests):
         ok[np.where(todo)[0][free.reshape(-1, 5).any(1)]] = True
     return ok
 def tracer(names): s = rs.EmbreeScene(); TriangleMesh(s, soup(names)); return s
-al = [n for n in groups if era(n) == "always"]; pa = [n for n in groups if era(n) == "past" and groups[n].parts]; no = [n for n in groups if era(n) == "now"]; solid = lambda l: [n for n in l if n not in MOVING]
-closed, opened, ruin = tracer(al + solid(pa)), tracer(al + [n for n in solid(pa) if n != "past_cut"]), tracer(al + solid(no))
+al = [n for n in groups if era(n) == "always"]; pa = [n for n in groups if era(n) == "past" and groups[n].parts]; no = [n for n in groups if era(n) == "now"]; solid = lambda l: [n for n in l if n not in MOVING and n not in REAL]; al_ = solid(al)
+closed, opened, ruin, ruin_open = tracer(al_ + solid(pa)), tracer(al_ + [n for n in solid(pa) if n != "past_cut"]), tracer(al_ + solid(no)), tracer(al_ + [n for n in solid(no) if n != "now_cut"])
 keep = {}                                                   # (group, zone, thin) -> pieces that stay
 hidden = {}
 for n, g in groups.items():
-    tests = {"past": [closed] + ([opened] if n != "past_cut" else []), "now": [ruin], "always": [closed, opened, ruin]}[era(n)]
+    tests = {"past": [closed] + ([opened] if n != "past_cut" else []), "now": [ruin] + ([ruin_open] if n != "now_cut" else []), "always": [closed, opened, ruin]}[era(n)]
     for p in g.parts:
-        v, f, m, t, pid, w, th, k = p; zn = N.zone((v + np.array(g.o)).mean(0)) if era(n) == "past" else era(n)
-        if not th and n not in MOVING: ok = seen(p, g.o, tests)
+        v, f, m, t, pid, w, th, k = p; zn = ("out" if n in REAL or n == "past_cut" and getattr(N, "CUT_OUT", False) else N.zone((v + np.array(g.o)).mean(0))) if era(n) == "past" else "always" if VIEW else era(n)
+        if not th and n not in MOVING and n not in REAL and not n.endswith("ground"): ok = seen(p, g.o, tests)
         else: ok = np.ones(len(f), bool)
         a, b = [q for q, s in zip(f, ok) if s], [q for q, s in zip(f, ok) if not s]
         if a: keep.setdefault((n, zn, th), []).append((v, a, m, t, pid, w, th, k))
@@ -52,9 +58,12 @@ tri = lambda ps: sum(len(q) - 2 for p in ps for q in p[1]); say("seen", sum(tri(
 
 # ---------------------------------------------------------------- objects, and a place on the atlas for each face
 obs, shade = {}, {"past": [], "now": [], "always": []}
-for (n, zn, th), ps in keep.items(): obs[n, zn, th] = scene.mesh_of(f"{n}|{zn}|{int(th)}", ps, groups[n].o, N.ground_mask if n.endswith("ground") else None); shade[era(n)].append(obs[n, zn, th])
+for (n, zn, th), ps in keep.items(): obs[n, zn, th] = scene.mesh_of(f"{n}|{zn}|{int(th)}", ps, at(n), N.ground_mask if n.endswith("ground") else None); shade[era(n)].append(obs[n, zn, th])
 for n, ps in hidden.items(): shade[era(n)].append(scene.mesh_of(n + "|hidden", ps, groups[n].o, N.ground_mask if n.endswith("ground") else None))
-tufts = N.grass(6500); shade["past"].append(scene.grass_object("grass1", tufts, True)); shade["now"].append(scene.grass_object("grass0", tufts, False))
+tufts = N.grass(getattr(N, "GRASS", 6500)); shade["past"].append(scene.grass_object("grass1", tufts, True)); shade["now"].append(scene.grass_object("grass0", tufts, False))
+if AWAY:
+    from kit import Group, lathe
+    for x in sorted({a[0] for a in AWAY.values()}): G = Group(f"away{int(x)}"); lathe(G, (x, -.02, 0), [(9, 0), (.001, .002)], ("plain", (.30, .27, .20)), 40); shade["always"].append(scene.mesh_of(G.name, G.parts, (0, 0, 0))); del groups[G.name]
 json.dump(tufts, open(f"{OUT}/grass.json", "w"))
 def select(l):
     bpy.ops.object.select_all(action='DESELECT')
@@ -87,7 +96,7 @@ if kept is None: np.savez_compressed(LAYOUT, **{o.name: (lambda b: (o.data.uv_la
 
 # ---------------------------------------------------------------- light
 lights = {k: [] for k in ("moon", "key", "warm", "sun")}
-lights["moon"].append(scene.sun("moon", scene.MOON, (.34, .45, .60), 1., 1.2)); lights["key"].append(scene.sun("key", scene.LAMPDIR, (1, .66, .30), 8.6, 1.3)); lights["sun"].append(scene.sun("sun", scene.SUNRISE, (1., .56, .26), 7.5, 2.0))
+lights["moon"].append(scene.sun("moon", scene.MOON, (.34, .45, .60), 1., 1.2)); lights["key"].append(scene.sun("key", scene.MOON, (.34, .45, .60), 1., 1.2) if VIEW else scene.sun("key", scene.Vector(getattr(N, "KEY", scene.LAMPDIR)).normalized(), (1, .66, .30), 8.6, 1.3)); lights["sun"].append(scene.sun("sun", scene.SUNRISE, (1., .56, .26), 7.5, 2.0))
 for p, w, r in N.LIGHTS: lights["warm"].append(scene.lamp(p, w, r))
 def lit(*on, sky=0.):
     for k, l in lights.items():
@@ -123,7 +132,7 @@ def night_side(z):
     era_on("always", "now"); s = SIZE[z]
     lit("moon"); bake(z, "moon", s, 10, flt=DIRECT); lit(sky=1.); bake(z, "sky", s // 2, 56, flt=ALL)
 def lamp_side(z):
-    era_on("always", "past"); s = SIZE[z]
+    era_on("always", "now" if VIEW and z == "always" else "past"); s = SIZE[z]
     lit("key"); bake(z, "key", s, 12, flt=DIRECT); bake(z, "bounce", s // 2, 56, flt=BOUNCE); lit(sky=1.); bake(z, "dim", s // 4, 48, flt=ALL); lit("warm"); bake(z, "warm", s if z == "room" else s // 2, 220 if z == "room" else 40, flt=ALL); lit("sun", sky=-1)
     for o in shade["past"]: o.hide_render = z == "room" and o.name.startswith("past_cut")          # the room is only ever seen cut open
     bake(z, "day", s // 2, 48, flt=ALL)
@@ -138,10 +147,10 @@ out = {}
 for (n, z, th), o in obs.items():
     me = o.data; me.calc_loop_triangles(); nl = len(me.loops); nt = len(me.loop_triangles); g = lambda c, a, k, t='f4': (lambda b: (c.foreach_get(a, b), b.reshape(-1, k) if k > 1 else b)[1])(np.zeros(len(c) * k, t))
     vi = g(me.loops, "vertex_index", 1, 'i4'); lt = g(me.loop_triangles, "loops", 3, 'i4'); pf = g(me.loop_triangles, "polygon_index", 1, 'i4'); key = f"{n}|{z}|{int(th)}|"; r = lt.ravel()
-    out[key + "pos"] = (g(me.vertices, "co", 3) @ Z)[vi][r] - np.array(groups[n].o); out[key + "nor"] = (g(me.corner_normals, "vector", 3) @ Z)[r]; out[key + "pid"] = np.repeat(g(me.attributes["pid"].data, "value", 1, 'i4')[pf], 3); out[key + "air"] = g(me.attributes["air"].data, "value", 1)[vi][r]
+    out[key + "pos"] = (g(me.vertices, "co", 3) @ Z)[vi][r] - at(n); out[key + "nor"] = (g(me.corner_normals, "vector", 3) @ Z)[r]; out[key + "pid"] = np.repeat(g(me.attributes["pid"].data, "value", 1, 'i4')[pf], 3); out[key + "air"] = g(me.attributes["air"].data, "value", 1)[vi][r]
     if th:
         for a in me.color_attributes:
             if a.name not in ("Tint", "Grain", "Mask"): out[key + "c_" + a.name] = g(a.data, "color", 4)[r][:, :3]
     else: out[key + "uv"] = g(me.uv_layers[0].data, "uv", 2)[r]
-np.savez_compressed(f"{OUT}/mesh.npz", **out); json.dump(dict(origins={n: list(g.o) for n, g in groups.items()}, **N.INFO), open(f"{OUT}/info.json", "w"))
+np.savez_compressed(f"{OUT}/mesh.npz", **out); json.dump(dict(origins={n: list(REAL.get(n, g.o)) for n, g in groups.items()}, sea=getattr(N, "SEA", None), **N.INFO), open(f"{OUT}/info.json", "w"))
 bpy.ops.wm.save_as_mainfile(filepath=f"{os.path.abspath(OUT)}/{night}.blend", compress=True); say("done")

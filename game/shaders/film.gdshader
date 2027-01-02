@@ -13,6 +13,9 @@ uniform float highlight = 0.0;
 uniform bool rises = false;
 uniform float wake = 2.0;
 uniform bool plain_edge = false;
+uniform bool view = false;      // the whole island from the sea: no beam, every place with its own lamps
+uniform vec4 homes[6];          // where they are, and how bright they burn
+uniform float water = -99.0;    // where the sea of now would stand: under it the light falls through the edge of the water
 uniform vec4 lantern = vec4(0.0, -99.0, 0.0, 0.0);    // what the keeper carries: where, how bright
 uniform vec4 who = vec4(0.0, -99.0, 0.0, 0.0);        // where he stands, for his shadow
 uniform sampler2D light_n : filter_linear_mipmap_anisotropic, repeat_disable;
@@ -69,10 +72,10 @@ void vertex() {
 }
 
 void fragment() {
-	float d = beam_d(wp, TIME);
-	if (era == 1 && (d < 1.0 || dawn > 0.5)) discard;
-	float in_ = max(1.0 - smoothstep(0.985, 1.0, d), step(0.5, dawn));
-	if (era == 2 && d >= 1.0 && dawn < 0.5) discard;
+	float d = view ? 9.0 : beam_d(wp, TIME);
+	if (!view && era == 1 && (d < 1.0 || dawn > 0.5)) discard;
+	float in_ = view ? 0.0 : max(1.0 - smoothstep(0.985, 1.0, d), step(0.5, dawn));
+	if (!view && era == 2 && d >= 1.0 && dawn < 0.5) discard;
 	if (front_wall && wp.y > cut_y && h12(floor(FRAGCOORD.xy)) < cutaway * 1.02) discard;
 	vec3 e = vec3(0.0);
 	float hot = 0.0;
@@ -85,7 +88,14 @@ void fragment() {
 	if (stones && (state.x >= 1.0 || wake >= 1.0)) discard;
 
 	vec3 night = vec3(0.0), day = vec3(0.0), lit = vec3(0.0), warm = vec3(0.0);
-	if (stones) {
+	if (view) {
+		if (thin) { night = COLOR.rgb * COLOR.rgb * 0.34; warm = COLOR.a * COLOR.a * 3.0 * vec3(1.0, 0.52, 0.20); day = c1.rgb * c1.rgb * 2.6; }
+		else {
+			night = texture(light_n, UV).rgb; night *= night * 0.34;
+			warm = texture(light_w, UV).rgb; warm *= warm * 3.0;
+			day = texture(light_d, UV).rgb; day *= day * 2.6;
+		}
+	} else if (stones) {
 		vec3 n = normalize(wn);
 		float pit = texture(noise3, wp * 1.9 + UV2.x * 0.37).g * 0.5 + texture(noise3, wp * 5.3 + UV2.x * 0.71).b * 0.5;
 		lit = COLOR.rgb * COLOR.rgb * mix(0.22, 1.05, smoothstep(0.30, 0.66, pit)) * (GOLD * 2.5 * max(dot(n, LAMPDIR), 0.0) + vec3(0.20, 0.15, 0.10));
@@ -101,8 +111,17 @@ void fragment() {
 			if (dawn > 0.0) { day = texture(light_d, UV).rgb; day *= day * 2.6; }
 		}
 	}
+	if (wp.y < water) {
+		float w1 = texture(noise3, vec3(wp.xz * 0.30, TIME * 0.06)).g, w2 = texture(noise3, vec3(wp.zx * 0.41 + 0.3, 0.5 - TIME * 0.05)).b;
+		float net = smoothstep(0.07, 0.0, abs(w1 - 0.5)) * 0.6 + smoothstep(0.06, 0.0, abs(w2 - 0.5)) * 0.6;
+		float near = smoothstep(0.35, 1.0, d) * smoothstep(0.0, 0.5, water - wp.y);
+		lit *= 1.0 + near * (net * net * vec3(0.9, 1.25, 0.95) - vec3(0.30, 0.16, 0.18));
+		vec3 wv = normalize(CAMERA_POSITION_WORLD - wp), wr = normalize(wn + (texture(noise3, wp * 1.7).rgb - 0.5) * 0.55);      // wet: it gives the lamp back
+		lit += GOLD * 0.55 * pow(max(dot(reflect(-wv, wr), LAMPDIR), 0.0), 14.0) * smoothstep(0.0, 0.15, dot(lit, vec3(0.5)));
+	}
 	float moved = 1.0 + 0.5 * state.z;
-	if (era == 2) night = lit * vec3(0.06, 0.09, 0.14);      // at dawn, where the beam has gone
+	night *= NIGHT_TINT;
+	if (!view && era == 2) night = lit * vec3(0.06, 0.09, 0.14);      // at dawn, where the beam has gone
 
 	// the shadow he throws away from the lamp, and the small one under his feet
 	vec3 q = wp - who.xyz;
@@ -138,6 +157,17 @@ void fragment() {
 	bright += warm * lamp * kindled * (1.0 - 0.75 * dawn) * (1.0 - 0.45 * foot);
 	e = mix(dark_side, bright, in_);
 	if (dawn > 0.0 && dawn < 1.0 && era != 2) e = mix(e, max(e, day * vec3(0.66, 0.54, 0.44)), smoothstep(0.0, 0.5, dawn));
+	if (view) {
+		float on = 0.0, near_ = 9.0;
+		for (int i = 0; i < 6; i++) {
+			vec3 o = (wp - homes[i].xyz - vec3(0.0, 0.3, -0.35)) * vec3(0.62, 0.5, 1.0);
+			float r = length(o);
+			if (era != 0) { if (r < near_) { near_ = r; on = homes[i].w; } }
+			else on += homes[i].w * smoothstep(1.9, 0.7, r);
+		}
+		e = dark_side * 1.15 + warm * on * 1.5 * (1.0 - 0.6 * dawn);
+		e = mix(e, day * vec3(1.72, 1.36, 1.02) + warm * on * 0.5, smoothstep(0.0, 1.0, dawn));
+	}
 	e += GOLD * hot * 1.6;
 	// the rim: a thin ember line where the two times meet
 	float rim = (exp(-pow((d - 1.0) * 95.0, 2.0)) + 0.28 * exp(-pow((d - 1.0) * 24.0, 2.0))) * step(0.02, beam_on) * (1.0 - smoothstep(0.3, 0.6, dawn));
@@ -145,7 +175,7 @@ void fragment() {
 	e += (e + 0.03) * highlight * vec3(1.1, 0.8, 0.4);
 	// the breath of the sea
 	float mist = exp(-max(wp.y + 0.7, 0.0) * 0.9) * smoothstep(0.38, 0.68, texture(noise3, vec3(wp.x * 0.045 + TIME * 0.008, wp.y * 0.08, wp.z * 0.045)).r) * smoothstep(5.0, 16.0, length(CAMERA_POSITION_WORLD - wp));
-	e = mix(e, vec3(0.072, 0.100, 0.116) * 1.4, clamp(mist * 0.34 * (1.0 - in_), 0.0, 0.5));
+	e = mix(e, film_low * 1.2, clamp(mist * 0.34 * film_air.z * (1.0 - in_), 0.0, 0.62));
 	vec3 col = grade(e, SCREEN_UV, FRAGCOORD.xy, TIME);
 	if (plain_edge) {
 		vec2 b = strong_edge(wp);
