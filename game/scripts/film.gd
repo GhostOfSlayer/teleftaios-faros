@@ -483,7 +483,11 @@ func tick() -> void:
 	for g in meadows: g.material_override.set_shader_parameter("lantern", l)
 	var b := night.beam
 	var morning := night.dawn > 0.0
-	if beam: beam.set_shader_parameter("strength", 2.7 * HAZE.get(night.hour if night.hour else night.number, 1.0) * (lerpf(1.0, 0.30, smoothstep(-5.0, -15.0, b.x)) if night.number == 4 and not night.hour else 1.0))
+	if beam:
+		var less := 1.0                     # where much of the beam stands between the eye and what it lights
+		if night.number == 4 and not night.hour: less = lerpf(1.0, 0.13, smoothstep(-5.0, -15.0, b.x))
+		elif night.number == 2: less = lerpf(1.0, 0.6, smoothstep(-3.0, -7.0, b.x))
+		beam.set_shader_parameter("strength", 2.7 * HAZE.get(night.hour if night.hour else night.number, 1.0) * less)
 	var half := b.r.x * b.on * 1.04 + (1.6 if waking < 1.0 else 0.15)
 	for s: Array in strips:
 		if s[1] == 2: s[0].visible = morning or b.on > 0.0 and s[3] > b.x - half and s[2] < b.x + half
