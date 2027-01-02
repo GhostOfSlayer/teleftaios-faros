@@ -485,7 +485,7 @@ func tick() -> void:
 	var morning := night.dawn > 0.0
 	if beam:
 		var less := 1.0                     # where much of the beam stands between the eye and what it lights
-		if night.number == 4 and not night.hour: less = lerpf(1.0, 0.13, smoothstep(-5.0, -15.0, b.x))
+		if night.hour == 4: less = lerpf(1.0, 0.3, smoothstep(-5.0, -15.0, b.x))
 		elif night.number == 2: less = lerpf(1.0, 0.6, smoothstep(-3.0, -7.0, b.x))
 		beam.set_shader_parameter("strength", 2.7 * HAZE.get(night.hour if night.hour else night.number, 1.0) * less)
 	var half := b.r.x * b.on * 1.04 + (1.6 if waking < 1.0 else 0.15)
