@@ -100,7 +100,32 @@ for z, l in sets.items():
         o.data.calc_loop_triangles(); lt = np.zeros(len(o.data.loop_triangles) * 3, 'i4'); o.data.loop_triangles.foreach_get("loops", lt); u = np.zeros(len(o.data.loops) * 2, 'f4'); o.data.uv_layers[0].data.foreach_get("uv", u); q = u.reshape(-1, 2)[lt].reshape(-1, 3, 2); d1, d2 = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; ar += np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum() / 2; t = np.zeros(len(o.data.loop_triangles), 'f4'); o.data.loop_triangles.foreach_get("area", t); a3 += t.sum()
     say(z, "packed, used", round(float(ar), 3), "surface m2", round(float(a3), 1), "pixels a metre", round(math.sqrt(ar / a3) * SIZE[z]))
 
+# ---------------------------------------------------------------- what an older run spoiled: its margins ran over the pieces of other objects
+from PIL import Image, ImageDraw
+PATCH = bool(os.environ.get("PATCH"))                       # only the faces near another object are baked, into the pictures that are there
+def raster(size, tris, val): im = Image.new("I", (size, size), -1); D = ImageDraw.Draw(im); [D.polygon([tuple(a) for a in t], fill=int(v)) for t, v in zip((tris * size).tolist(), val)]; return np.array(im)
+class Spoiled:
+    def __init__(s, l, size):
+        U, L3, ob, po, base, pb = [], [], [], [], 0, 0
+        for k, o in enumerate(l):
+            me = o.data; n = len(me.loops); u = np.zeros(n * 2, 'f4'); me.uv_layers[0].data.foreach_get("uv", u); me.calc_loop_triangles(); nt = len(me.loop_triangles); t = np.zeros(nt * 3, 'i8'); me.loop_triangles.foreach_get("loops", t); f = np.zeros(nt, 'i4'); me.loop_triangles.foreach_get("polygon_index", f); U.append(u.reshape(-1, 2)); L3.append(t.reshape(-1, 3) + base); ob.append(np.full(nt, k)); po.append(f + pb); base += n; pb += len(me.polygons)
+        s.l, s.U, s.L3, ob, po = l, np.concatenate(U), np.concatenate(L3), np.concatenate(ob), np.concatenate(po); s.q = s.U[s.L3]; I = raster(size, s.q, ob); hi = ndimage.maximum_filter(I, 19); lo = ndimage.minimum_filter(np.where(I < 0, 999, I), 19); bad = (I >= 0) & ((hi != I) | (lo != I)); T = raster(size, s.q, np.arange(len(ob))); m = np.zeros(len(ob), bool); m[np.unique(T[bad])] = True
+        c = (s.q.mean(1) * size).astype(int).clip(0, size - 1); m |= bad[c[:, 1], c[:, 0]]; s.mine = np.isin(po, np.unique(po[m])); s.maps = {}; say("spoiled", round(float(bad.sum() / (I >= 0).sum()), 4), "faces to bake", int(s.mine.sum()), "of", len(ob))
+        s.loops = np.zeros(len(s.U), bool); s.loops[s.L3[s.mine].ravel()] = True
+    def put(s, U):
+        k = 0
+        for o in s.l: n = len(o.data.loops); o.data.uv_layers[0].data.foreach_set("uv", U[k:k + n].astype('f4').ravel()); k += n
+    def merge(s, was, new, size):
+        if size not in s.maps: a, b = raster(size, s.q[s.mine], np.ones(s.mine.sum())) > 0, raster(size, s.q[~s.mine], np.ones((~s.mine).sum())) > 0; s.maps[size] = (a & ~b, a | b)
+        mine, all_ = s.maps[size]; was[mine] = new[mine]; return spread(np.where(all_[:, :, None], was, -1), size)
+def spread(a, size):
+    """What was not baked takes the colour of the nearest dot that was, as far as a piece of another thing could be."""
+    no = a[:, :, 0] < 0
+    if no.all(): return np.zeros_like(a)
+    d, (y, x) = ndimage.distance_transform_edt(no, return_indices=True); a = a[y, x]; a[d > max(3, size // 400)] = 0; return a
 if kept is None: np.savez_compressed(LAYOUT, **{o.name: (lambda b: (o.data.uv_layers[0].data.foreach_get("uv", b), b)[1])(np.zeros(len(o.data.loops) * 2, 'f4')) for l in sets.values() for o in l})
+patch = {z: Spoiled(l, SIZE[z]) for z, l in sets.items() if len(l) > 1 and z in os.environ.get("ZONES", z)} if PATCH else {}
+for p in patch.values(): p.put(np.where(p.loops[:, None], p.U, -5.))
 
 # ---------------------------------------------------------------- light
 lights = {k: [] for k in ("moon", "key", "warm", "sun")}
@@ -115,19 +140,23 @@ def era_on(*on):
         for o in l: o.hide_render = k not in on
 slots = {}
 for k, m in scene.made.items(): n = m.node_tree.nodes.new('ShaderNodeTexImage'); slots[k] = n; m.node_tree.nodes.active = n
-S.render.bake.use_clear = True; S.render.bake.margin_type = 'EXTEND'
+S.render.bake.use_clear = False                              # one object after another, so nothing may be drawn round the pieces
 def bake(z, what, size, spp, kind='DIFFUSE', flt={'DIRECT', 'INDIRECT'}):
     """The same light on the atlas and on the corners of the thin things. What an earlier run has finished is not baked again."""
     done = f"{OUT}/{z}_{what}_thin.npz"; thin = [o for (n, q, th), o in obs.items() if q == z and th and not o.hide_render]
+    fix = patch.get(z)
     if os.path.exists(done):
         d = np.load(done)
         for o in thin: o.data.color_attributes.new(what, 'FLOAT_COLOR', 'CORNER').data.foreach_set("color", d[o.name].astype('f4'))
-        return say(z, what, "was there")
+        if not fix: return say(z, what, "was there")
     size = int(size * SC); im = bpy.data.images.new("b", size, size, alpha=False, float_buffer=True)
     for n in slots.values(): n.image = im
-    S.cycles.samples = max(1, int(spp * SP)); S.render.bake.target = 'IMAGE_TEXTURES'; S.render.bake.margin = max(2, size // 512)
+    S.cycles.samples = max(1, int(spp * SP)); S.render.bake.target = 'IMAGE_TEXTURES'; S.render.bake.margin = 0; im.pixels.foreach_set(np.full(size * size * 4, -1, 'f4'))
     kw = dict(type=kind) if kind != 'DIFFUSE' else dict(type=kind, pass_filter=flt)
-    select([o for o in sets[z] if not o.hide_render]); bpy.ops.object.bake(**kw); a = np.empty(size * size * 4, 'f4'); im.pixels.foreach_get(a); np.save(f"{OUT}/{z}_{what}.npy", a.reshape(size, size, 4)[:, :, :3].astype('f2')); bpy.data.images.remove(im)
+    select([o for o in sets[z] if not o.hide_render]); bpy.ops.object.bake(**kw); a = np.empty(size * size * 4, 'f4'); im.pixels.foreach_get(a)
+    a = a.reshape(size, size, 4)[:, :, :3]; a = spread(a, size); bpy.data.images.remove(im)
+    if fix: np.save(f"{OUT}/{z}_{what}.npy", fix.merge(np.load(f"{OUT}/{z}_{what}.npy").astype('f4'), a, size).astype('f2')); return say(z, what, "patched")
+    np.save(f"{OUT}/{z}_{what}.npy", a.astype('f2'))
     if thin:
         S.render.bake.target = 'VERTEX_COLORS'; S.cycles.samples = max(1, int(spp * SP * 1.5))
         for o in thin:
@@ -152,6 +181,7 @@ for z in SIZE:
 
 # ---------------------------------------------------------------- meshes
 out = {}
+for p in patch.values(): p.put(p.U)
 for (n, z, th), o in obs.items():
     me = o.data; me.calc_loop_triangles(); nl = len(me.loops); nt = len(me.loop_triangles); g = lambda c, a, k, t='f4': (lambda b: (c.foreach_get(a, b), b.reshape(-1, k) if k > 1 else b)[1])(np.zeros(len(c) * k, t))
     vi = g(me.loops, "vertex_index", 1, 'i4'); lt = g(me.loop_triangles, "loops", 3, 'i4'); pf = g(me.loop_triangles, "polygon_index", 1, 'i4'); key = f"{n}|{z}|{int(th)}|"; r = lt.ravel()
