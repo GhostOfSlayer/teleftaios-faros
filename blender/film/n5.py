@@ -9,7 +9,11 @@ H = {}; N_, L_ = 9, 1.1
 def edge(x, z): return smooth(4.0, 5.2, z) + smooth(-7.6, -9.4, z) + smooth(-7.2, -8.8, x) + smooth(22.5, 24.5, x)
 def sand(x, z): return max(smooth(.3, 1.0, z) if x < 8 else 0, 1 - smooth(.5, .95, abs(z + .4 - .3 * math.sin(x))) if x < 7 else 0, smooth(4.2, 4.9, abs(x)) * (1 if abs(x) < 8 else 0), .8 * smooth(1.3, .5, math.hypot(x - 1.5, z + .4)), .7 * smooth(1.5, .7, math.hypot((x - 1.9) / 1.4, z + 3.7)))
 ground_mask = cove.path_mask(sand)
-def bed(land_h, always, **k): H["h"] = cove.ground(k, -9., 25., -10., 5.4, land_h, edge, .155, sand)
+def bed(land_h, always, **k):
+    H["h"] = cove.ground(k, -9., 25., -10., 5.4, land_h, edge, .155, sand)
+    row = lambda *a, **k: cove.fallen(always, land_h, *a, **k)
+    row(40, -6.9, 4.7, 2.0, 2.6, .5, 1.05, .34); row(34, -6.9, 4.4, 2.7, 3.3, .6, 1.3, .0)
+    row(12, -3.5, 2.6, -6.9, -6.0, .5, 1.1, .34, True); row(9, 12.3, 14.0, -.30, -.12, .28, .5, .15)
 def sea(always, land_h, sea_bed, **k):
     def weed(x, y, z):
         if -2.8 < z < -.6 and x < 12 and R.random() < .8: return

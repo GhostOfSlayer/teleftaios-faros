@@ -25,7 +25,7 @@ def nets(past, now):
     for x in (-20.9, -16.6): boards(now, (x, T + .02, -4.1), (.9, .03, .30), ("oldwood", (.3, .27, .24)), (.05, .4, .06))
 SAIL = ("plain", (.74, .67, .54))
 space = run("build_harbour", [
-    ("g.poly(t, C[\"cloth\"]); g.poly(t[::-1], C[\"cloth\"])", "", "grid(g, 5, 8, lambda u, v: (mix(.12, mix(-.78, .12, v), u), mix(.5, 1.48, v) + .05 * u * (1 - v), .02 + .13 * math.sin(math.pi * u) * (1 - v) + .14 * u * (1 - v)), SAIL); grid(g, 5, 8, lambda u, v: (mix(.12, mix(-.78, .12, v), u), mix(.5, 1.48, v) + .05 * u * (1 - v), .014 + .13 * math.sin(math.pi * u) * (1 - v) + .14 * u * (1 - v)), SAIL, flip=True)"),
+    ("g.poly(t, C[\"cloth\"]); g.poly(t[::-1], C[\"cloth\"])", "", "grid(g, 5, 8, lambda u, v: (mix(.12, mix(-.78, .12, v), u), mix(.5, 1.48, v) + .05 * u * (1 - v), .02 + .13 * math.sin(math.pi * u) * (1 - v) + .14 * u * (1 - v)), SAIL, flip=True); grid(g, 5, 8, lambda u, v: (mix(.12, mix(-.78, .12, v), u), mix(.5, 1.48, v) + .05 * u * (1 - v), .010 + .13 * math.sin(math.pi * u) * (1 - v) + .14 * u * (1 - v)), SAIL)"),
     ("def h_at(x, z)", "for _ in range(80):", "bed(globals())\n"),
     ("for _ in range(420):", "still()\ntree(past", "nets(past, now)\n"),
 ], dict(past_boat_a=(0, 0, 0), past_boat_b=(0, 0, .001), past_boat_c=(0, 0, .002)), dict(bed=bed, nets=nets, SAIL=SAIL))

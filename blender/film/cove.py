@@ -56,3 +56,11 @@ def caique(g, c, L, W, H, broken, cols, N=22, band=("paint", (.50, .13, .09)), p
         for i in range(1, 12): t = -1 + 2 * i / 12; tube(g, [P(t, h, s * .96, -.03) for h in (.04, .3, .6, .97)], .022, ("wood", (.30, .21, .13)) if not broken else ("oldwood", (.28, .25, .23)), 6)
     for t in (-1, 1): tube(g, [P(t, h, 1, -.02) for h in (.0, .4, .8, 1.12)], [.05, .045, .045, .04], ("wood", (.34, .23, .14)) if not broken else ("oldwood", (.3, .27, .25)), 9)
     return P, sec, M
+
+def fallen(g, land_h, n, x0, x1, z0, z1, lo, hi, top, side=False):
+    """Fallen rocks along a shore, so that it does not end in a straight wall. Never higher than top. side: x0, x1 run along z."""
+    for i in range(n):
+        x = mix(x0, x1, (i + R.random()) / n)
+        if n3(x * .9, z0 * 2, 31) < -.28: continue
+        z = R.uniform(z0, z1); s = lo * .6 + (hi * 1.45 - lo * .6) * R.random() ** 1.8; X, Z = (z, x) if side else (x, z); y = min(land_h(X, Z) + s * R.uniform(-.1, .15), top - s * .42)
+        kit.boulder(g, (X, y, Z), (s * R.uniform(1., 1.35), s * R.uniform(.7, .95), s), "rock")
