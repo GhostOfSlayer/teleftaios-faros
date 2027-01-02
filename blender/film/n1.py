@@ -428,7 +428,7 @@ def lighthouse():
     lamp = Group("lamp", LAMP); lathe(lamp, (0, 0, 0), [(.001, -.36), (.16, -.34), (.26, -.16), (.285, 0), (.26, .16), (.16, .34), (.001, .36)], "glass", 28, thin=True)
     dz = LZ + 1.30; rbox(always, (LX + .35, LY + .74, dz - .02), (.80, 1.58, .30), ("slab", (1, .96, .9)), None, .03, .012)
     with piece(), detail(1.4):
-        for k in range(4): rbox(always, (LX + .155 + k * .13, LY + .68, dz + .13), (.126, 1.32, .05), (BL[0], tuple(q * R.uniform(.88, 1.1) for q in BL[1])), None, .007)
+        for k in range(4): rbox(always, (LX + .155 + k * .13, LY + .68, dz + .13), (.126, 1.32, .05), (BL[0], tuple(q * R.uniform(.88, 1.1) for q in (.11, .19, .31))), None, .007)
         for h in (.35, 1.05): rbox(always, (LX + .35, LY + h, dz + .16), (.50, .10, .03), BL2, None, .007)
         ball(always, (LX + .53, LY + .68, dz + .18), .028, "brass", sub=2)
     for i in range(3): rbox(always, (LX + .35, LY - .09 - .14 * i, dz + .27 + .13 * i), (.9 + .12 * i, .15, .42 + .26 * i), ("slab", (.9, .87, .82)), None, .02, .014)

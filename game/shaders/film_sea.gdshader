@@ -53,7 +53,7 @@ void fragment() {
 	vec3 body = mix(vec3(0.055, 0.115, 0.105), vec3(0.07, 0.17, 0.15), smoothstep(1.6, 0.0, deep));
 	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.020, 0.030, 0.036) + MOONLIGHT * 0.07);
 	col += MOONLIGHT * ggx(n, v, normalize(vec3(-0.20, 0.33, -0.90)), rough * 0.95, 0.02) * 0.55;
-	col *= 1.85;
+	col *= 1.85 * mix(1.0, night_eye(), 0.8);
 	vec3 tolamp = normalize(lamp_pos - wp);
 	float l2 = dot(lamp_pos - wp, lamp_pos - wp);
 	col += GOLD * beam_on * ggx(n, v, tolamp, 0.24, 0.02) * min(60.0 / l2, 1.5) * 4.0 * (1.0 - dawn);      // the lamp on the water below it
@@ -76,7 +76,7 @@ void fragment() {
 	col = mix(col, white, clamp(foam, 0.0, 1.0) * 0.80);
 	// distance, and banks of mist on the water
 	float m = max(dot(-v, normalize(vec3(-0.66, 0.50, -0.60))), 0.0);
-	vec3 far = mix((sky_night(vec3(-v.x, 0.03, -v.z)) * 1.05 + MOONLIGHT * 0.022 * pow(m, 4.0)) * 1.85, sky_day(vec3(-v.x, 0.02, -v.z)), dawn);
+	vec3 far = mix((sky_night(vec3(-v.x, 0.03, -v.z)) * 1.05 + MOONLIGHT * 0.022 * pow(m, 4.0)) * 1.85 * night_eye(), sky_day(vec3(-v.x, 0.02, -v.z)), dawn);
 	float bank = smoothstep(0.36, 0.68, texture(noise3, vec3(wp.x * 0.035 + TIME * 0.010, 0.02, wp.z * 0.035)).r * 0.65 + texture(noise3, vec3(wp.x * 0.11 + TIME * 0.016, 0.07, wp.z * 0.11)).g * 0.35);
 	float k = 1.0 - exp(-max(cd - 8.0, 0.0) * (0.0046 + 0.017 * bank) * 0.62);
 	col = mix(col, far, clamp(k, 0.0, 1.0) * (1.0 - 0.6 * in_));

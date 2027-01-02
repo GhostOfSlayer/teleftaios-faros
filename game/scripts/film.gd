@@ -18,7 +18,9 @@ var beam: ShaderMaterial
 var grass: MultiMeshInstance3D
 var grass_mat: ShaderMaterial
 var stones: MeshInstance3D
+var waking := 2.0
 var sky: MeshInstance3D
+var strips := []                               # [what, its time, from x, to x]: those the beam cannot reach are not drawn
 var small := false                             # phones: pictures of half the size
 
 
@@ -115,6 +117,15 @@ func load_models() -> Dictionary:
 			mi.material_override = material(kind, m.zone, m.thin)
 			if not night.mats.has(kind): night.mats[kind] = mi.material_override
 		if m.zone == "stones": stones = mi
+		if m.has("x0"):                                 # one strip of a long thing
+			mi.extra_cull_margin = 2.0
+			strips.append([mi, KIND.get(kind, 0), float(m.x0), float(m.x1)])
+			if not night.parts.has(m.name):
+				var all := MeshInstance3D.new()
+				var at: Array = info.origins.get(m.name, [0, 0, 0])
+				all.position = Vector3(at[0], at[1], at[2])
+				night.add_child(all)
+				night.parts[m.name] = all
 		if night.parts.has(m.name):                     # a second part of the same thing: it goes where the first goes
 			night.parts[m.name].add_child(mi)
 			continue
@@ -306,13 +317,14 @@ func dress(env: Environment) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.tonemap_exposure = 1.0
 	env.adjustment_enabled = false
-	env.glow_intensity = 0.55
+	env.glow_intensity = 0.75
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 0.72
-	if OS.get_cmdline_user_args().has("noglow=1"): env.glow_enabled = false
+	env.glow_hdr_threshold = 0.58
+	for i in 7: env.set_glow_level(i, [0.0, 0.3, 0.6, 0.9, 1.0, 1.0, 0.8][i])
 
 ## What the night says to its own materials goes on to their twins.
 func set_wake(v: float) -> void:
+	waking = v
 	for m in mats: m.set_shader_parameter("wake", v)
 	for m in actors: m.set_shader_parameter("kindled", clampf(v - 1.0, 0.0, 1.0))
 	if stones: stones.visible = v < 1.0
@@ -321,7 +333,8 @@ func set_cut(y: float) -> void:
 	for m in mats: m.set_shader_parameter("cut_y", y)
 
 func draw_at(q: int) -> void:
-	grass.multimesh.visible_instance_count = int(grass.multimesh.instance_count * ([1.0, 0.45, 0.35, 0.2, 0.12] if small else [1.0, 0.85, 0.7, 0.4, 0.2])[q])
+	grass.multimesh.visible_instance_count = int(grass.multimesh.instance_count * ([1.0, 0.45, 0.35, 0.2, 0.12] if small else [1.0, 0.7, 0.5, 0.35, 0.2])[q])
+	if small: night.get_viewport().scaling_3d_scale = [1.0, 0.85, 0.72, 0.6, 0.5][q]        # such screens have more dots than one sees
 	if beam: beam.set_shader_parameter("steps", [22, 10, 7, 5, 4][q])
 
 func tick() -> void:
@@ -334,3 +347,9 @@ func tick() -> void:
 		m.set_shader_parameter("who", w)
 	for m in actors: m.set_shader_parameter("lantern", l)
 	grass_mat.set_shader_parameter("lantern", l)
+	var b := night.beam
+	var morning := night.dawn > 0.0
+	var half := b.r.x * b.on * 1.04 + (1.6 if waking < 1.0 else 0.15)
+	for s: Array in strips:
+		if s[1] == 2: s[0].visible = morning or b.on > 0.0 and s[3] > b.x - half and s[2] < b.x + half
+		elif s[1] == 1: s[0].visible = night.dawn <= 0.5

@@ -33,6 +33,9 @@ vec3 grade_air(vec3 c, vec2 frag, float t) {
 	return max(c + (h12(frag + fract(t * 7.0) * 311.0) - 0.5) * film_lens.z * step(0.004, c.r), vec3(0.0));
 }
 
+// the eye narrows when the lamp burns: the night round it grows deeper
+float night_eye() { return mix(1.0, 0.70, smoothstep(0.0, 1.0, beam_on) * (1.0 - dawn)); }
+
 // how strong the lamp is at d (1 is the edge of the light): brightest just inside the rim, as in the film
 float beam_ring(float d) { return (0.90 + 0.34 * smoothstep(0.62, 0.92, d)) * (1.0 - 0.22 * smoothstep(0.93, 1.0, d)); }
 

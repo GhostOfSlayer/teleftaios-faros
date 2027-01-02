@@ -87,7 +87,8 @@ void fragment() {
 	vec3 night = vec3(0.0), day = vec3(0.0), lit = vec3(0.0), warm = vec3(0.0);
 	if (stones) {
 		vec3 n = normalize(wn);
-		lit = COLOR.rgb * COLOR.rgb * (GOLD * 2.7 * max(dot(n, LAMPDIR), 0.0) + vec3(0.30, 0.22, 0.14));
+		float pit = texture(noise3, wp * 1.9 + UV2.x * 0.37).g * 0.5 + texture(noise3, wp * 5.3 + UV2.x * 0.71).b * 0.5;
+		lit = COLOR.rgb * COLOR.rgb * mix(0.22, 1.05, smoothstep(0.30, 0.66, pit)) * (GOLD * 2.5 * max(dot(n, LAMPDIR), 0.0) + vec3(0.20, 0.15, 0.10));
 	} else if (thin) {
 		if (era == 1) night = COLOR.rgb * COLOR.rgb * 0.34;
 		else if (era == 0) { night = COLOR.rgb * COLOR.rgb * 0.34; lit = c1.rgb * c1.rgb * 3.0; day = lit * vec3(0.75, 0.85, 1.1); }
@@ -118,7 +119,7 @@ void fragment() {
 		float turn_ = 0.72 * h12(floor(wp.xz * 0.8));
 		kindled = smoothstep(turn_, turn_ + 0.2, wake - 1.0);
 	}
-	vec3 dark_side = night * 2.1;
+	vec3 dark_side = night * 2.1 * mix(1.0, night_eye(), 0.45);
 	// what the lit ground gives back to the stones around it
 	float spill = exp(-max(d - 1.0, 0.0) * 3.4) * smoothstep(0.0, 0.6, beam_on) * (1.0 - dawn);
 	dark_side += night * vec3(5.4, 3.0, 1.1) * spill;
@@ -132,7 +133,7 @@ void fragment() {
 		dark_side += night * vec3(7.0, 3.6, 1.2) * smoothstep(0.0, 0.6, beam_on) * (1.0 - dawn) * 4.0 / (h2 + 3.0);
 	}
 	dark_side *= 1.0 - 0.55 * foot;
-	vec3 bright = lit * fall * (1.0 - 0.72 * cast) * (1.0 - 0.35 * foot) * moved;
+	vec3 bright = lit * 0.90 * fall * (1.0 - 0.72 * cast) * (1.0 - 0.35 * foot) * moved;
 	bright = mix(bright, day * vec3(1.72, 1.36, 1.02), smoothstep(0.5, 1.0, dawn));
 	bright += warm * lamp * kindled * (1.0 - 0.75 * dawn) * (1.0 - 0.45 * foot);
 	e = mix(dark_side, bright, in_);

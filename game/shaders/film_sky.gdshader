@@ -27,6 +27,6 @@ void fragment() {
 		float land = smoothstep(0.86, 0.80, dot(c, vec3(1.0)) / dot(base, vec3(1.0))) * step(d.y, 0.06);
 		day = mix(day, day * vec3(0.62, 0.60, 0.68), land);
 		c = mix(c * 1.85, day, dawn);
-	} else c *= 1.85;
+	} else c *= 1.85 * night_eye();
 	ALBEDO = grade(c, SCREEN_UV, FRAGCOORD.xy, TIME);
 }

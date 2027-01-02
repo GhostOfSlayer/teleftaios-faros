@@ -32,7 +32,8 @@ for z in ("out", "room", "now", "always"):
         L = load(z, "moon") + half("sky") * SKY; write(f"{z}_n", fill(alb * L, have), "n", n // 2); lights[z, "n"] = L
     if z != "now":
         L = load(z, "key") + half("bounce") * 1.15 + half("dim") * SKY * 1.1; lights[z, "l"] = L; write(f"{z}_l", fill(alb * L, have), "l", n // 2)
-        W = alb * (load(z, "warm") if z == "room" else half("warm")); 
+        clean = lambda a: np.stack([np.minimum(a[:, :, c], ndimage.median_filter(a[:, :, c], 3) * 1.12 + .002) for c in range(3)], 2)      # sparks of the bake
+        W = alb * (clean(load(z, "warm")) if z == "room" else half("warm"))
         if z in ("out", "room"): W = W + up(load(z, "emit"), n)
         k = 1 if z == "room" else 4; W = fill(W, have); W = W.reshape(n // k, k, n // k, k, 3).mean((1, 3)) if k > 1 else W; write(f"{z}_w", W, "w", W.shape[0] // 2, 86)
         D = fill(alb * half("day"), have); D = D.reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)); write(f"{z}_d", D, "d", n // 4, 84)
@@ -66,10 +67,16 @@ for key in names:
     else: cols += [np.round(g("uv"), 5)]
     K = np.concatenate([x.reshape(count, -1).astype('f4') for x in cols], 1); _, first, inv = np.unique(K.view([('', 'f4')] * K.shape[1]).ravel(), return_index=True, return_inverse=True); nv = len(first)
     ix = inv.reshape(-1, 3)[:, ::-1]; ok = (ix[:, 0] != ix[:, 1]) & (ix[:, 1] != ix[:, 2]) & (ix[:, 0] != ix[:, 2]); ix = ix[ok]   # Godot's front faces are clockwise
-    m = dict(name=n, zone=z, thin=th == "1", verts=nv, tris=len(ix), index=put(ix.ravel(), '<i4'), pos=put(np.round(pos[first] * 2048) / 2048, '<f4'), nor=put(np.round(g("nor")[first] * 32) / 32, '<f4'), uv2=put(np.stack([id_[first], g("air")[first]], 1), '<f4'))
-    if th == "1": m.update(c0=put(a[first], 'u1'), c1=put(b[first], 'u1'))
-    else: u = g("uv")[first]; m.update(uv=put(np.stack([u[:, 0], 1 - u[:, 1]], 1), '<f4'))
-    meta.append(m)
+    # cut into strips from left to right, so that the game leaves out those that the beam or the eye does not reach
+    x0 = json.load(open(f"{B}/info.json"))["origins"][n][0]; wx = pos[first][:, 0] + x0; px = np.array([pieces[int(i)][0] for i in id_[first]]) if past else None
+    strip = np.floor(((px[ix[:, 0]] if past else wx[ix].mean(1)) + 12) / 2.6).astype(int) if len(ix) > 1500 and not moving and n not in ("now_letter", "lamp") else np.zeros(len(ix), int)
+    for s_ in np.unique(strip):
+        iy = ix[strip == s_]; use, flat_ = np.unique(iy, return_inverse=True); iy = flat_.reshape(-1, 3); f_ = first[use]
+        m = dict(name=n, zone=z, thin=th == "1", verts=len(use), tris=len(iy), index=put(iy.ravel(), '<i4'), pos=put(np.round(pos[f_] * 2048) / 2048, '<f4'), nor=put(np.round(g("nor")[f_] * 32) / 32, '<f4'), uv2=put(np.stack([id_[f_], g("air")[f_]], 1), '<f4'))
+        if len(np.unique(strip)) > 1: m.update(x0=round(float(wx[use].min()), 2), x1=round(float(wx[use].max()), 2))
+        if th == "1": m.update(c0=put(a[f_], 'u1'), c1=put(b[f_], 'u1'))
+        else: u = g("uv")[f_]; m.update(uv=put(np.stack([u[:, 0], 1 - u[:, 1]], 1), '<f4'))
+        meta.append(m)
 # the stones of the walls: they fly together in the first light and then vanish under the plaster. Lit by the shader, not baked.
 import kit
 ps = kit.Group("stones"); n0 = len(pieces); N.wall_stones(ps); P, Nn, U, C, I = [], [], [], [], []; o = 0

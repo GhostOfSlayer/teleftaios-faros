@@ -85,7 +85,7 @@ def build(kind):
         chip = t.step(.575, .625, t.add(t.mul(a, .5), t.mul(t.noise(9., 5, .65), .5))); col = t.mix(col, t.mulc((.50, .135, .105), t.add(.55, t.mul(.9, b))), t.mul(red, t.sub(1., t.mul(chip, .8)))); st = t.step(.50, .68, t.noise(5.2, 4, stretch=(1, 1, .07))); col = t.mulc(col, t.mix((1, 1, 1), (.66, .58, .48), t.mul(st, .75)))
         nor = t.bump(a, .10, .6); nor = t.bump(b, .03, .8, nor); nor = t.bump(chip, .008, .8, nor)
     elif kind in ("terracotta", "terracotta_old"):
-        a, b, c = t.noise(3., 3), t.noise(9., 4), t.noise(1.9, 4, off=4.); col = t.mix((.36, .145, .085), (.47, .235, .145), a); col = t.mulc(t.mulc(col, tint), t.add(.45, t.mul(.95, b))); col = t.mix(col, (.30, .275, .19), t.mul(t.step(.50, .66, c), .62))
+        a, b, c = t.noise(3., 3), t.noise(9., 4), t.noise(1.9, 4, off=4.); col = t.mix((.245, .112, .072), (.33, .180, .118), a); col = t.mulc(t.mulc(col, tint), t.add(.45, t.mul(.95, b))); col = t.mix(col, (.22, .205, .145), t.mul(t.step(.50, .66, c), .62))
         if kind == "terracotta_old": col = t.mix(t.mulc(col, .55), (.20, .17, .13), .35)
         nor = t.bump(b, .02, .8); rough = .8
     elif kind in ("wood", "oldwood", "wood_out", "paint", "paint_old", "bark", "bark_now"):
