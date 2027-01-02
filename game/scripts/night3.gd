@@ -251,6 +251,7 @@ func hint() -> String:
 func view(tall: float) -> Array:
 	var at := keeper.at
 	pitch_want = 0.34 if state == TITLE else 0.60
+	if film: pitch_want = 0.25 if state == TITLE else lerpf(0.53, 0.22, smoothstep(0.0, 0.8, dawn))      # the sky of the morning is part of it
 	match state:
 		TITLE:
 			return [Vector3(lerpf(4.5, 1.2, tall), lerpf(3.6, 4.4, tall), -2.5), lerpf(21.0, 25.0, tall)]

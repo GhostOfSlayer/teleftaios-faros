@@ -33,7 +33,7 @@ for z in [q for q in ("out", "room", "now", "always") if q in getattr(N, "SIZES"
     if z != "now":
         L = load(z, "key") + half("bounce") * 1.15 + half("dim") * SKY * 1.1; lights[z, "l"] = L; write(f"{z}_l", fill(alb * L, have), "n" if VIEW else "l", n // 2)
         clean = lambda a: np.stack([np.minimum(a[:, :, c], ndimage.median_filter(a[:, :, c], 3) * 1.12 + .002) for c in range(3)], 2)      # sparks of the bake
-        W = alb * (clean(load(z, "warm")) if z == "room" else half("warm"))
+        W = alb * (clean(load(z, "warm")) if load(z, "warm").shape[0] == n else half("warm"))
         if z in ("out", "room"): W = W + up(load(z, "emit"), n)
         k = 1 if z == "room" else 4; W = fill(W, have); W = W.reshape(n // k, k, n // k, k, 3).mean((1, 3)) if k > 1 else W; write(f"{z}_w", W, "w", W.shape[0] // 2, 86)
         lights[z, "d"] = half("day"); D = fill(alb * lights[z, "d"], have); D = D.reshape(n // 2, 2, n // 2, 2, 3).mean((1, 3)); write(f"{z}_d", D, "d", n // 4, 84)

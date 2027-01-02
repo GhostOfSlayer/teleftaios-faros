@@ -13,6 +13,7 @@ uniform float highlight = 0.0;
 uniform bool rises = false;
 uniform float wake = 2.0;
 uniform bool plain_edge = false;
+uniform float lift = 0.0;      // opens the deepest shadows, where a night is full of walls
 uniform bool view = false;      // the whole island from the sea: no beam, every place with its own lamps
 uniform vec4 homes[6];          // where they are, and how bright they burn
 uniform float water = -99.0;    // where the sea of now would stand: under it the light falls through the edge of the water
@@ -112,6 +113,8 @@ void fragment() {
 		}
 	}
 	if (wp.y < water) {
+		lit += (lit + 0.0015) * vec3(1.6, 2.2, 1.9) * smoothstep(0.16, 0.0, dot(lit, vec3(0.3, 0.6, 0.1)));      // the walls of water give their light to the shadows
+		day += day * 0.9 * smoothstep(0.2, 0.0, dot(day, vec3(0.3, 0.6, 0.1)));
 		float w1 = texture(noise3, vec3(wp.xz * 0.30, TIME * 0.06)).g, w2 = texture(noise3, vec3(wp.zx * 0.41 + 0.3, 0.5 - TIME * 0.05)).b;
 		float net = smoothstep(0.07, 0.0, abs(w1 - 0.5)) * 0.6 + smoothstep(0.06, 0.0, abs(w2 - 0.5)) * 0.6;
 		float near = smoothstep(0.35, 1.0, d) * smoothstep(0.0, 0.5, water - wp.y);
@@ -121,6 +124,7 @@ void fragment() {
 	}
 	float moved = 1.0 + 0.5 * state.z;
 	night *= NIGHT_TINT;
+	night *= 1.0 + lift * smoothstep(0.014, 0.0, dot(night, vec3(0.3, 0.6, 0.1)));
 	if (!view && era == 2) night = lit * vec3(0.06, 0.09, 0.14);      // at dawn, where the beam has gone
 
 	// the shadow he throws away from the lamp, and the small one under his feet

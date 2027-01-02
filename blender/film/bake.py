@@ -49,7 +49,7 @@ for n, g in groups.items():
     tests = {"past": [closed] + ([opened] if n != "past_cut" else []), "now": [ruin] + ([ruin_open] if n != "now_cut" else []), "always": [closed, opened, ruin]}[era(n)]
     for p in g.parts:
         v, f, m, t, pid, w, th, k = p; zn = ("out" if n in REAL or n == "past_cut" and getattr(N, "CUT_OUT", False) else N.zone((v + np.array(g.o)).mean(0))) if era(n) == "past" else "always" if VIEW else era(n)
-        if not th and n not in MOVING and n not in REAL and not n.endswith("ground"): ok = seen(p, g.o, tests)
+        if not th and n not in MOVING and n not in REAL and not (n.endswith("ground") and not os.environ.get("OLD_GROUND")): ok = seen(p, g.o, tests)
         else: ok = np.ones(len(f), bool)
         a, b = [q for q, s in zip(f, ok) if s], [q for q, s in zip(f, ok) if not s]
         if a: keep.setdefault((n, zn, th), []).append((v, a, m, t, pid, w, th, k))
@@ -79,9 +79,15 @@ for z, l in sets.items():
     small = [o for o in l if "ground" not in o.name]; select(small); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0., scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT'); say(z, "unwrapped")
     for o in l:
         if "ground" in o.name:                              # laid out along the slope, so that the cliffs are not stretched
-            vi = np.zeros(len(o.data.loops), 'i4'); o.data.loops.foreach_get("vertex_index", vi); co = np.zeros(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3); st = np.sort(np.unique(np.round(co[:, 0], 3))); st = np.median(np.diff(st)); ij = np.round((co[:, :2] - co[:, :2].min(0)) / st).astype(int); H = np.full(ij.max(0) + 1, np.nan); H[ij[:, 0], ij[:, 1]] = co[:, 2]; uv2 = []
-            for ax in (0, 1):
-                d = np.diff(H, axis=ax); L = np.sqrt(np.where(np.isnan(d), 0, d) ** 2 + st * st); L = ndimage.gaussian_filter(L, 1.5); C = np.concatenate([np.zeros_like(np.take(L, [0], ax)), np.cumsum(L, ax)], ax); C = C - np.take(C, [C.shape[ax] // 2], ax); uv2.append(C[ij[:, 0], ij[:, 1]])
+            vi = np.zeros(len(o.data.loops), 'i4'); o.data.loops.foreach_get("vertex_index", vi); co = np.zeros(len(o.data.vertices) * 3, 'f4'); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3); st = np.sort(np.unique(np.round(co[:, 0], 3))); st = np.median(np.diff(st)); ij = np.round((co[:, :2] - co[:, :2].min(0)) / st).astype(int); H = np.full(ij.max(0) + 1, np.nan); H[ij[:, 0], ij[:, 1]] = co[:, 2]
+            o.data.calc_loop_triangles(); tv = np.zeros(len(o.data.loop_triangles) * 3, 'i4'); o.data.loop_triangles.foreach_get("vertices", tv); tv = tv.reshape(-1, 3)
+            for sigma in (1.5, 2.5, 4., 7., 12., 25.):         # smoother until no part of it lies over another
+                uv2 = []
+                for ax in (0, 1):
+                    d = np.diff(H, axis=ax); L = np.sqrt(np.where(np.isnan(d), 0, d) ** 2 + st * st); L = ndimage.gaussian_filter(L, sigma); C = np.concatenate([np.zeros_like(np.take(L, [0], ax)), np.cumsum(L, ax)], ax); C = C - np.take(C, [C.shape[ax] // 2], ax); uv2.append(C[ij[:, 0], ij[:, 1]])
+                q = np.stack(uv2, 1)[tv]; e1, e2 = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; area = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]; bad = (area * np.sign(np.median(area)) < .15 * st * st).mean()
+                if bad < 2e-4: break
+            say(o.name, "smoothed by", sigma, "folded", round(float(bad), 5))
             o.data.uv_layers[0].data.foreach_set("uv", (np.stack(uv2, 1)[vi] * .025 + .5).astype('f4').ravel())
     select(l); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     for o in l:
@@ -133,7 +139,7 @@ def night_side(z):
     lit("moon"); bake(z, "moon", s, 10, flt=DIRECT); lit(sky=1.); bake(z, "sky", s // 2, 56, flt=ALL)
 def lamp_side(z):
     era_on("always", "now" if VIEW and z == "always" else "past"); s = SIZE[z]
-    lit("key"); bake(z, "key", s, 12, flt=DIRECT); bake(z, "bounce", s // 2, 56, flt=BOUNCE); lit(sky=1.); bake(z, "dim", s // 4, 48, flt=ALL); lit("warm"); bake(z, "warm", s if z == "room" else s // 2, 220 if z == "room" else 40, flt=ALL); lit("sun", sky=-1)
+    lit("key"); bake(z, "key", s, 12, flt=DIRECT); bake(z, "bounce", s // 2, 56, flt=BOUNCE); lit(sky=1.); bake(z, "dim", s // 4, 48, flt=ALL); lit("warm"); bake(z, "warm", s // 2, 150 if z == "room" else 40, flt=ALL); lit("sun", sky=-1)
     for o in shade["past"]: o.hide_render = z == "room" and o.name.startswith("past_cut")          # the room is only ever seen cut open
     bake(z, "day", s // 2, 48, flt=ALL)
 for z in SIZE:

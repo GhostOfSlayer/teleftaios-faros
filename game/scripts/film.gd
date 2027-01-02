@@ -113,6 +113,7 @@ func material(kind: String, zone: String, thin: bool) -> ShaderMaterial:
 	m.set_shader_parameter("rises", kind in ["past", "front", "item"])
 	m.set_shader_parameter("front_wall", kind in ["front", "now_front"])
 	m.set_shader_parameter("noise3", noise3())
+	if not dir.ends_with("/n1/"): m.set_shader_parameter("lift", 1.5)
 	m.set_shader_parameter("pieces", store[dir + "pieces"])
 	if info.get("view", false):
 		m.set_shader_parameter("view", true)

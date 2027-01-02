@@ -57,7 +57,7 @@ void fragment() {
 	if (level == 1 && d < 1.0 || level == 2 && d >= 1.0) discard;
 	float in_ = (1.0 - smoothstep(0.94, 1.0, d)) * step(0.02, beam_on) * (1.0 - dawn);
 	vec3 body = mix(vec3(0.055, 0.115, 0.105), vec3(0.07, 0.17, 0.15), smoothstep(1.6, 0.0, deep));
-	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.020, 0.030, 0.036) + MOONLIGHT * 0.07) * (1.0 + 2.6 * smoothstep(0.15, 0.75, v.y) * (0.6 + 1.6 * max(dot(n, MOON), 0.0)));      // looked at from above, it is not a mirror but deep water
+	vec3 col = sky_night(r) * fr * 1.1 + body * (vec3(0.020, 0.030, 0.036) + MOONLIGHT * 0.07) * (1.0 + 1.8 * smoothstep(0.15, 0.75, v.y) * (0.5 + 1.7 * max(dot(n, MOON), 0.0)) * (1.0 + 1.4 * a.r + 1.7 * b.g));      // looked at from above, it is not a mirror but deep water
 	col += MOONLIGHT * ggx(n, v, normalize(vec3(-0.20, 0.33, -0.90)), rough * 0.95, 0.02) * 0.55;
 	col *= 1.85 * mix(1.0, night_eye(), 0.8);
 	vec3 tolamp = normalize(lamp_pos - wp);
@@ -69,7 +69,7 @@ void fragment() {
 		float face = max(dot(n, LAMPDIR), 0.0), spark = pow(max(dot(normalize(v + LAMPDIR), normalize(n + vec3(b.g, 0.0, b.r) * 0.9)), 0.0), 60.0);
 		vec3 glass = mix(vec3(0.018, 0.085, 0.078), vec3(0.10, 0.21, 0.145), smoothstep(1.6, 0.0, deep)) * (0.45 + 1.5 * face * face) * (0.75 + 1.1 * net * net);
 		col *= 1.0 - 0.6 * in_;
-		col += in_ * beam_ring(d) * (glass * vec3(1.15, 1.0, 0.75) * 1.25 + GOLD * (ggx(n, v, LAMPDIR, rough * 1.3, 0.02) * 5.0 + spark * 0.9 + 0.05 * fr));
+		col += in_ * beam_ring(d) * (glass * vec3(1.45, 0.92, 0.85) * 1.2 + GOLD * (ggx(n, v, LAMPDIR, rough * 1.3, 0.02) * 5.0 + spark * 0.9 + 0.05 * fr));
 	}
 	for (int i = 0; i < homes_n; i++) {
 		vec3 to = homes[i].xyz - wp;
@@ -78,7 +78,7 @@ void fragment() {
 	}
 	if (dawn > 0.0) {
 		vec3 s = normalize(vec3(0.50, 0.12, -0.86));
-		vec3 day = sky_day(r) * (fr * 0.9 + 0.10) + vec3(0.035, 0.085, 0.10) * 0.8 + vec3(1.0, 0.56, 0.24) * ggx(n, v, s, 0.26, 0.02) * 2.2;
+		vec3 day = sky_day(r) * (fr * 0.95 + 0.045) + vec3(0.022, 0.085, 0.105) * (0.8 + 0.9 * a.r + 0.7 * b.g) + vec3(1.0, 0.56, 0.24) * ggx(n, v, s, 0.26, 0.02) * 2.2;
 		col = mix(col, day, dawn);
 	}
 	// foam: lace that the swell pulls apart
@@ -97,7 +97,7 @@ void fragment() {
 	float m = max(dot(-v, normalize(vec3(-0.66, 0.50, -0.60))), 0.0);
 	vec3 far = mix((sky_night(vec3(-v.x, 0.03, -v.z)) * 1.05 + MOONLIGHT * 0.022 * pow(m, 4.0)) * 1.85 * night_eye(), sky_day(vec3(-v.x, 0.02, -v.z)), dawn);
 	float bank = smoothstep(0.36, 0.68, texture(noise3, vec3(wp.x * 0.035 + TIME * 0.010, 0.02, wp.z * 0.035)).r * 0.65 + texture(noise3, vec3(wp.x * 0.11 + TIME * 0.016, 0.07, wp.z * 0.11)).g * 0.35);
-	float k = 1.0 - exp(-max(cd - 8.0, 0.0) * (0.0046 + 0.017 * bank) * film_air.z * 0.62);
+	float k = 1.0 - exp(-max(cd - 8.0, 0.0) * (0.0046 + 0.017 * bank) * mix(film_air.z, min(film_air.z, 0.7), dawn) * 0.62);
 	col = mix(col, far, clamp(k, 0.0, 1.0) * (1.0 - 0.6 * in_));
 	float rim = exp(-pow((d - 1.0) * 60.0, 2.0)) * step(0.02, beam_on) * (1.0 - dawn);
 	col += GOLD * rim * 0.35;
